@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import dayjs from 'dayjs';
 import { Button, ButtonSet, ComboBox, InlineNotification, Select, SelectItem, Tag, TextInput } from '@carbon/react';
 import styles from './send-to-triage.modal.scss';
@@ -23,6 +23,7 @@ import {
   type VisitAttribute,
   HieIdentificationType,
   UpdateVisitDto,
+  type Scheme,
 } from '../../types';
 import { createQueueEntry, getFacilityServiceQueues } from '../../../resources/queue.resource';
 import { QUEUE_PRIORITIES_UUIDS, QUEUE_STATUS_UUIDS } from '../../../shared/constants/concepts';
@@ -36,7 +37,6 @@ import {
   updateBillLineItem,
 } from '../../../shared/services/billing.resource';
 import {
-  type PayableBillableService,
   type ServicePrice,
   type BillableService,
   type PaymentMode,
@@ -59,7 +59,9 @@ import {
   type Intervention,
   type VisitType,
 } from '../../../claims';
-import { getServiceType } from '../../../shared/services/claims.resource';
+import { getPaymentMode, getServiceType } from '../../../shared/services/claims.resource';
+import { getClientEligibityStatus } from '../../../shared/services/eligibility.resource';
+import { getActiveSchemePaymentModeUuids, isShaPaymentModeUuid } from '../../insurance-payment-mode.util';
 import PaymentMethodComponent from './payment-method.component';
 import ClaimsConsentExtension from '../otp-verification-modal/extension/claims-consent.extension';
 import { type Order } from '@openmrs/esm-patient-common-lib';
@@ -116,6 +118,8 @@ const SendToQueueModal: React.FC<SendToQueueModalProps> = ({
   const [cashPoints, setCashPoints] = useState<CashPoint[]>([]);
   const [selectedCashPoint, setSelectedCashPoint] = useState<CashPoint>(null);
   const [servicePrices, setServicePrices] = useState<ServicePrice[]>([]);
+  const [eligibilitySchemes, setEligibilitySchemes] = useState<Scheme[]>([]);
+  const [eligibilityLoading, setEligibilityLoading] = useState(false);
   const [filteredBillableServices, setFilteredBillableServices] = useState<ServicePrice[]>(null);
   const [selectedBillableService, setSelectedBillableService] = useState<ServicePrice | null>(null);
   const [selectedPatientCategory, setSelectedPatientCategory] = useState<string>('');
@@ -149,12 +153,17 @@ const SendToQueueModal: React.FC<SendToQueueModalProps> = ({
     outPatientCareSettingUuid,
     orderEncounterTypeUuid,
     registrationServicequeues,
-    shaVariantPaymentModeUuids,
+    shaPaymentModes,
   } = useConfig<ConfigObject>();
 
-  const { registrationBillableServices,error, isLoading} = useRegistrationBillableServices({ locationUuid: locationUuid ?? ''});
-  const registrationBillableServicesUuid = registrationBillableServices?.map((r)=>r.billableServiceUuid) ?? [];
-  
+  const { registrationBillableServices, error, isLoading } = useRegistrationBillableServices({
+    locationUuid: locationUuid ?? '',
+  });
+  const registrationBillableServicesUuid = useMemo(
+    () => registrationBillableServices?.map((service) => service.billableServiceUuid) ?? [],
+    [registrationBillableServices],
+  );
+
   const facilityCashPoints = useMemo(() => getfacilityCashpoints(), [cashPoints, locationUuid]);
 
   const visitType: VisitType = useMemo(() => {
@@ -228,13 +237,79 @@ const SendToQueueModal: React.FC<SendToQueueModalProps> = ({
       }
     }
     if (activeVisit) {
-      const paymentMode =
-        activeVisit.attributes?.find((atr) => atr?.attributeType?.uuid === '8553afa0-bdb9-4d3c-8a98-05fa9350aa85')
-          ?.value ?? '';
-      return paymentMode;
+      return getPaymentMode(activeVisit);
     }
     return '';
   }, [activeVisit, initialUnitPriceUuid]);
+
+  useEffect(() => {
+    let active = true;
+    if (!isShaPaymentModeUuid(selectedPaymentMode, shaPaymentModes)) {
+      setEligibilitySchemes([]);
+      setEligibilityLoading(false);
+      return () => {
+        active = false;
+      };
+    }
+
+    if (!patientIdentifiers) {
+      setEligibilitySchemes([]);
+      setEligibilityLoading(false);
+      return () => {
+        active = false;
+      };
+    }
+
+    const crIdentifierId = patientIdentifiers.crIdentifierId;
+    if (!crIdentifierId || !locationUuid) {
+      setEligibilitySchemes([]);
+      setEligibilityLoading(false);
+      showSnackbar({
+        kind: 'error',
+        title: 'Cannot load active insurance schemes',
+        subtitle: 'A Client Registry ID and location are required to check scheme eligibility.',
+      });
+      return () => {
+        active = false;
+      };
+    }
+
+    setEligibilitySchemes([]);
+    setEligibilityLoading(true);
+    getClientEligibityStatus({
+      requestIdNumber: String(crIdentifierId),
+      requestIdType: '3',
+      locationUuid,
+    })
+      .then((response) => {
+        if (active) {
+          setEligibilitySchemes(response?.schemes ?? []);
+        }
+      })
+      .catch((error) => {
+        if (active) {
+          showSnackbar({
+            kind: 'error',
+            title: 'Failed to load active insurance schemes',
+            subtitle: error instanceof Error ? error.message : 'Please try again or contact support.',
+          });
+        }
+      })
+      .finally(() => {
+        if (active) {
+          setEligibilityLoading(false);
+        }
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [patientIdentifiers, locationUuid, selectedPaymentMode, shaPaymentModes]);
+
+  const activeSchemePaymentModeUuids = useMemo(
+    () => getActiveSchemePaymentModeUuids(eligibilitySchemes, shaPaymentModes),
+    [eligibilitySchemes, shaPaymentModes],
+  );
 
   const selectedPaymentDetail: PaymentDetail = useMemo(() => {
     if (activeVisit) {
@@ -248,14 +323,34 @@ const SendToQueueModal: React.FC<SendToQueueModalProps> = ({
     return PaymentDetail.Paying;
   }, [activeVisit]);
 
-  const selectedServicePrice = useMemo(
-    () =>
-      servicePrices.find(
-        (servicePrice) =>
-          servicePrice.billableService.uuid === selectedBillableService?.billableService.uuid &&
-          servicePrice.paymentMode?.uuid === selectedPaymentMode,
-      ),
-    [servicePrices, selectedBillableService, selectedPaymentMode],
+  const selectedServicePrice = selectedBillableService;
+  const billableServiceLabel = (service: ServicePrice) =>
+    `${service.billableService.display} (${service.name}: ${service.price} · ${service.paymentMode?.name ?? ''})`;
+  const getBillableServiceByPaymentMode = useCallback(
+    (paymentModeUuid: string, prices: ServicePrice[]): ServicePrice[] => {
+      const paymentBillableServices: ServicePrice[] = [];
+      const useOrderBillableFilter = !!order && !!billableItem;
+      const selectedModeIsSha = isShaPaymentModeUuid(paymentModeUuid, shaPaymentModes);
+
+      prices.forEach((servicePrice) => {
+        const matchesSelectedMode = servicePrice.paymentMode?.uuid === paymentModeUuid;
+        const matchesActiveScheme =
+          selectedModeIsSha && activeSchemePaymentModeUuids.includes(servicePrice.paymentMode?.uuid ?? '');
+        if (selectedModeIsSha ? !matchesActiveScheme : !matchesSelectedMode) {
+          return;
+        }
+
+        if (useOrderBillableFilter) {
+          if (servicePrice.billableService.uuid === billableItem.uuid) {
+            paymentBillableServices.push(servicePrice);
+          }
+        } else if (registrationBillableServicesUuid.includes(servicePrice.billableService.uuid)) {
+          paymentBillableServices.push(servicePrice);
+        }
+      });
+      return paymentBillableServices;
+    },
+    [order, billableItem, registrationBillableServicesUuid, shaPaymentModes, activeSchemePaymentModeUuids],
   );
 
   useEffect(() => {
@@ -269,7 +364,7 @@ const SendToQueueModal: React.FC<SendToQueueModalProps> = ({
       const paymentModeBillableServices = getBillableServiceByPaymentMode(selectedPaymentMode, servicePrices);
       setFilteredBillableServices(paymentModeBillableServices);
     }
-  }, [selectedPaymentMode, servicePrices]);
+  }, [selectedPaymentMode, servicePrices, getBillableServiceByPaymentMode]);
 
   // Preselect the first cash point for the logged-in location (default index 0).
   useEffect(() => {
@@ -278,23 +373,20 @@ const SendToQueueModal: React.FC<SendToQueueModalProps> = ({
     }
   }, [facilityCashPoints, selectedCashPoint]);
 
-  // Preselect the first billable service for the payment mode (default index 0).
+  // Preselect the first billable service for an active payment mode (default index 0).
   useEffect(() => {
-    if (filteredBillableServices?.length) {
-      if (billableItem) {
-        const preselectedBillableService = filteredBillableServices.find(
-          (sp) => sp.billableService.uuid === billableItem.uuid,
-        );
-        if (preselectedBillableService) {
-          setSelectedBillableService(preselectedBillableService);
-          return;
-        }
-      }
-
-      if (!selectedBillableService) {
-        setSelectedBillableService(filteredBillableServices[0]);
+    const selectableServices = filteredBillableServices ?? [];
+    if (billableItem) {
+      const preselectedBillableService = selectableServices.find((sp) => sp.billableService.uuid === billableItem.uuid);
+      if (preselectedBillableService) {
+        setSelectedBillableService(preselectedBillableService);
+        return;
       }
     }
+    if (selectedBillableService && selectableServices.some((sp) => sp.uuid === selectedBillableService.uuid)) {
+      return;
+    }
+    setSelectedBillableService(selectableServices[0] ?? null);
   }, [filteredBillableServices, selectedBillableService, billableItem]);
 
   useEffect(() => {
@@ -473,28 +565,6 @@ const SendToQueueModal: React.FC<SendToQueueModalProps> = ({
     return payload;
   };
 
-  function getBillableServiceByPaymentMode(
-    paymentModeUuid: string,
-    servicePrices: ServicePrice[],
-  ): PayableBillableService[] {
-    const paymentBillableServices: ServicePrice[] = [];
-    const useOrderBillableFilter = !!order && !!billableItem;
-
-    servicePrices.forEach((sp) => {
-      if (sp.paymentMode?.uuid !== paymentModeUuid) {
-        return;
-      }
-
-      if (useOrderBillableFilter) {
-        if (sp.billableService.uuid === billableItem.uuid) {
-          paymentBillableServices.push(sp);
-        }
-      } else if (registrationBillableServicesUuid.includes(sp.billableService.uuid)) {
-        paymentBillableServices.push(sp);
-      }
-    });
-    return paymentBillableServices;
-  }
   const billableServicesHandler = (selectedBillableServiceUuid: string) => {
     const sB = servicePrices.find((sp) => {
       return sp.uuid === selectedBillableServiceUuid;
@@ -594,6 +664,16 @@ const SendToQueueModal: React.FC<SendToQueueModalProps> = ({
         value: claimResult.service_type,
       });
     }
+
+    const billablePaymentModeUuid = selectedBillableService?.paymentMode?.uuid;
+    const visitPaymentModeUuid = activeVisit ? getPaymentMode(activeVisit) : '';
+    if (billablePaymentModeUuid && billablePaymentModeUuid !== visitPaymentModeUuid) {
+      attributes.push({
+        attributeType: '8553afa0-bdb9-4d3c-8a98-05fa9350aa85',
+        value: billablePaymentModeUuid,
+      });
+    }
+
     return attributes;
   }
 
@@ -668,7 +748,7 @@ const SendToQueueModal: React.FC<SendToQueueModalProps> = ({
       return false;
     }
     if (paymentMode.trim().toUpperCase() === 'SHA') {
-      return shaVariantPaymentModeUuids.includes(selectedPaymentMode);
+      return isShaPaymentModeUuid(selectedPaymentMode, shaPaymentModes);
     }
     return false;
   }
@@ -919,7 +999,7 @@ const SendToQueueModal: React.FC<SendToQueueModalProps> = ({
                       if (!selectedBillableService || e.ctrlKey || e.metaKey || e.altKey) {
                         return;
                       }
-                      const label = `${selectedBillableService.billableService.display} (${selectedBillableService.name}: ${selectedBillableService.price})`;
+                      const label = billableServiceLabel(selectedBillableService);
                       const showingLabel = (e.target as HTMLInputElement)?.value === label;
                       if (showingLabel && (e.key === 'Backspace' || e.key === 'Delete')) {
                         e.preventDefault();
@@ -931,27 +1011,28 @@ const SendToQueueModal: React.FC<SendToQueueModalProps> = ({
                     <ComboBox
                       id="billable-service"
                       titleText="Billable service"
-                      placeholder="Search billable service"
+                      placeholder={eligibilityLoading ? 'Loading active schemes…' : 'Search billable service'}
                       items={filteredBillableServices ?? []}
-                      itemToString={(item) =>
-                        item ? `${item.billableService.display} (${item.name}: ${item.price})` : ''
-                      }
+                      itemToString={(item) => (item ? billableServiceLabel(item) : '')}
                       shouldFilterItem={({ item, inputValue }) => {
                         const selectedLabel = selectedBillableService
-                          ? `${selectedBillableService.billableService.display} (${selectedBillableService.name}: ${selectedBillableService.price})`
+                          ? billableServiceLabel(selectedBillableService)
                           : '';
                         if (!inputValue || inputValue === selectedLabel) {
                           return true;
                         }
-                        const text = item
-                          ? `${item.billableService.display} ${item.name} ${item.price}`.toLowerCase()
-                          : '';
+                        const text = item ? billableServiceLabel(item).toLowerCase() : '';
                         return text.includes(inputValue.toLowerCase());
                       }}
                       selectedItem={selectedBillableService ?? null}
-                      onChange={({ selectedItem }) =>
-                        selectedItem ? billableServicesHandler(selectedItem.uuid) : setSelectedBillableService(null)
-                      }
+                      disabled={eligibilityLoading}
+                      onChange={({ selectedItem }) => {
+                        if (!selectedItem) {
+                          setSelectedBillableService(null);
+                          return;
+                        }
+                        billableServicesHandler(selectedItem.uuid);
+                      }}
                     />
                   </div>
                 </div>

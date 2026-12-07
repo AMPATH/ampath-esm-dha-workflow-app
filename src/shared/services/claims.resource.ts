@@ -8,11 +8,11 @@ export const getConsentToken = (activeVisit: Visit | null | undefined) => {
   return consentToken;
 };
 
-export const getPaymentMode = (activeVisit: Visit) => {
-  const consentToken =
-    activeVisit?.attributes?.find((atr) => atr?.attributeType?.uuid === '8553afa0-bdb9-4d3c-8a98-05fa9350aa85')?.value ??
-    '';
-  return consentToken;
+export const getPaymentMode = (activeVisit: Visit): string => {
+  const paymentMode =
+    activeVisit?.attributes?.find((atr) => atr?.attributeType?.uuid === '8553afa0-bdb9-4d3c-8a98-05fa9350aa85')
+      ?.value ?? '';
+  return typeof paymentMode === 'string' ? paymentMode : (paymentMode?.uuid ?? '');
 };
 
 export const getServiceType = (

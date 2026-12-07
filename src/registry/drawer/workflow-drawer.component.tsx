@@ -36,6 +36,7 @@ import { type Patient, showSnackbar } from '@openmrs/esm-framework';
 import styles from './workflow-drawer.component.scss';
 import { type HieClient, type RequestCustomOtpDto, type Scheme } from '../types';
 import { getClientEligibityStatus } from '../../shared/services/eligibility.resource';
+import { isActiveScheme } from '../insurance-payment-mode.util';
 import { maskCrNumber, maskExceptFirstAndLast } from '../utils/mask-data';
 import OtpVerificationStep from './otp-verification-step.component';
 import EmrCompare from './emr-compare.component';
@@ -250,8 +251,6 @@ const WorkflowDrawer: React.FC<WorkflowDrawerProps> = ({
   // Maps each triage room label to its service-queue uuid, needed to enqueue the patient.
   const [triageQueueByRoom, setTriageQueueByRoom] = useState<Record<string, string>>({});
   const [loadingRooms, setLoadingRooms] = useState(false);
-  const [insuranceSchemes, setInsuranceSchemes] = useState<string[]>([]);
-  const [loadingSchemes, setLoadingSchemes] = useState(false);
   const [hasCashPoint, setHasCashPoint] = useState<boolean | null>(null);
   const [hasCashMode, setHasCashMode] = useState<boolean | null>(null);
   const [schemes, setSchemes] = useState<Scheme[]>([]);
@@ -294,7 +293,6 @@ const WorkflowDrawer: React.FC<WorkflowDrawerProps> = ({
       setInsuranceError('');
       setTriageRooms([]);
       setTriageQueueByRoom({});
-      setInsuranceSchemes([]);
       setHasCashPoint(null);
       setHasCashMode(null);
       setEligibilityChecked(false);
@@ -420,13 +418,12 @@ const WorkflowDrawer: React.FC<WorkflowDrawerProps> = ({
 
   // Payment modes are global; cash points are what's tied to a location. So we
   // (1) check the logged-in location has a cash point (can it collect payment),
-  // and (2) load the global insurance schemes for the dropdown.
+  // and (2) whether a cash payment mode is configured on the backend.
   useEffect(() => {
     if (!open || !locationUuid) {
       return;
     }
     let active = true;
-    setLoadingSchemes(true);
     Promise.all([fetchCashPoints(), fetchPaymentModes()])
       .then(([cashPoints, modes]) => {
         if (!active) {
@@ -435,13 +432,7 @@ const WorkflowDrawer: React.FC<WorkflowDrawerProps> = ({
         const facilityCashPoints = (cashPoints ?? []).filter((cp) => !cp.retired && cp.location?.uuid === locationUuid);
         setHasCashPoint(facilityCashPoints.length > 0);
 
-        // Whether a "cash" payment mode is configured on the backend.
         setHasCashMode((modes ?? []).some((m) => !m.retired && /cash/i.test(m.name ?? '')));
-
-        const schemes = (modes ?? [])
-          .filter((m) => !m.retired && m.name && !NON_INSURANCE_PAYMENT_MODES.test(m.name))
-          .map((m) => decodeHtmlEntities(m.name));
-        setInsuranceSchemes(Array.from(new Set(schemes)));
       })
       .catch((err) => {
         if (active) {
@@ -450,11 +441,6 @@ const WorkflowDrawer: React.FC<WorkflowDrawerProps> = ({
             title: 'Couldn’t load payment options',
             subtitle: getReadableErrorMessage(err, 'Please try again.'),
           });
-        }
-      })
-      .finally(() => {
-        if (active) {
-          setLoadingSchemes(false);
         }
       });
     return () => {
@@ -779,9 +765,6 @@ const WorkflowDrawer: React.FC<WorkflowDrawerProps> = ({
   const insuranceInvalidText =
     insuranceError || (method === 'insurance' && touched.insurance && !insurance ? 'Select an insurance scheme' : '');
 
-  // A scheme is active/eligible when its coverage status is '1'.
-  const isActiveScheme = (s: Scheme) => s.coverage?.status === '1';
-
   // Balance for the benefit line matching the current Visit type, picked from
   // the POMSF balance response fetched above — see pomsf-balance.util.ts for the
   // PMF-07/PMF-12 mapping and the rest of the gating rules.
@@ -800,22 +783,16 @@ const WorkflowDrawer: React.FC<WorkflowDrawerProps> = ({
   // has at least one active scheme.
   const shaActive = eligibleSchemes.length > 0;
 
-  // Insurance dropdown items. SHA carries its eligibility in the name and is not
-  // selectable unless the patient is eligible (has an active eligible scheme).
-  const insuranceItems = insuranceSchemes.map((name) => {
-    const isSha = /sha|shif|phc/i.test(name);
-    if (!isSha) {
-      return { id: name, label: name, isSha: false, eligible: true, disabled: false };
-    }
-    const suffix = loadingEligibility
-      ? ' · checking eligibility…'
-      : shaActive
-        ? ' · eligible'
-        : eligibilityChecked
-          ? ' · not eligible'
-          : ' · eligibility unknown';
-    return { id: name, label: `${name}${suffix}`, isSha: true, eligible: shaActive, disabled: !shaActive };
-  });
+  // Insurance dropdown items include only active names returned by the eligibility request.
+  const insuranceItems = eligibleSchemes
+    .filter((scheme) => scheme.schemeName)
+    .map(({ schemeName }) => {
+      const isSha = /sha|shif|phc/i.test(schemeName);
+      if (!isSha) {
+        return { id: schemeName, label: schemeName, isSha: false, eligible: true, disabled: false };
+      }
+      return { id: schemeName, label: schemeName, isSha: true, eligible: shaActive, disabled: !shaActive };
+    });
 
   const shaEligibilityTag = loadingEligibility ? (
     <InlineLoading className={styles.eligibilityLoading} description="Checking SHA eligibility…" />
@@ -1348,7 +1325,11 @@ const WorkflowDrawer: React.FC<WorkflowDrawerProps> = ({
                     ) : null}
 
                     {method === 'insurance' && !isCccPatient ? (
-                      <div {...lockSelection(!!insurance)} onBlurCapture={markTouched('insurance')}>
+                      <div
+                        className={styles.insuranceSchemeDropdown}
+                        {...lockSelection(!!insurance)}
+                        onBlurCapture={markTouched('insurance')}
+                      >
                         <ComboBox
                           id="insurance-scheme"
                           titleText={
@@ -1357,9 +1338,9 @@ const WorkflowDrawer: React.FC<WorkflowDrawerProps> = ({
                             </span>
                           }
                           placeholder={
-                            loadingSchemes
+                            loadingEligibility
                               ? 'Loading insurance schemes…'
-                              : insuranceSchemes.length === 0
+                              : insuranceItems.length === 0
                                 ? 'No insurance schemes available'
                                 : 'Search or select insurance scheme'
                           }
@@ -1380,11 +1361,13 @@ const WorkflowDrawer: React.FC<WorkflowDrawerProps> = ({
                                   {item.label}
                                 </span>
                               ) : (
-                                <span>{item.label}</span>
+                                <span className={`${styles.schemePill} ${styles.schemePillEligible}`}>
+                                  {item.label}
+                                </span>
                               )
                             ) : null
                           }
-                          disabled={loadingSchemes || insuranceSchemes.length === 0}
+                          disabled={loadingEligibility || insuranceItems.length === 0}
                           selectedItem={insuranceItems.find((i) => i.id === insurance) ?? null}
                           invalid={!!insuranceInvalidText}
                           invalidText={insuranceInvalidText}

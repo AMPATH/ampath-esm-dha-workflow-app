@@ -58,6 +58,7 @@ import { usePatient } from '../context/patient-context';
 import FacilityAndWorkerSlot from '../shared/ui/facility-worker-slot/facility-worker.component-slot.component';
 import RegistrationList from './registration-list/registration-list.component';
 import { type ConfigObject } from '../config-schema';
+import { getInsurancePaymentModeUuid } from './insurance-payment-mode.util';
 import { type ClaimResult, type Intervention } from 'src/claims';
 import UnidentifiedRegistrationComponent from './emergency/unidentified/unidentified-registration.component';
 
@@ -84,7 +85,7 @@ const RegistryComponent: React.FC<RegistryComponentProps> = () => {
   const { setPatient } = usePatient();
   const {
     cashPaymentModeUuid,
-    shaPaymentModeUuid,
+    shaPaymentModes,
     outPatientCareSettingUuid,
     orderEncounterTypeUuid,
     emergencyConceptUuid,
@@ -382,16 +383,12 @@ const RegistryComponent: React.FC<RegistryComponentProps> = () => {
   // Create the AMRS visit for the verified client once the workflow drawer is submitted,
   // add them to the selected triage queue, and raise the consultation clearance so they
   // wait "Awaiting clearance" until Accounting settles the fee (exempt patients auto-clear).
-  const getVisitAttributes = (
-    paymentMethod: 'cash' | 'insurance',
-    insurance: string,
-    emergencyResponse?: ClaimResult,
-  ) => {
+  const getVisitAttributes = (paymentModeUuid?: string, emergencyResponse?: ClaimResult) => {
     const attributes: VisitAttribute[] = [];
-    if (paymentMethod) {
+    if (paymentModeUuid) {
       attributes.push({
         attributeType: '8553afa0-bdb9-4d3c-8a98-05fa9350aa85',
-        value: paymentMethod === 'cash' ? cashPaymentModeUuid : shaPaymentModeUuid, // /sha|shif/i.test(insurance) ? shaPaymentModeUuid : "",
+        value: paymentModeUuid,
       });
     }
     if (emergencyResponse && Object.keys(emergencyResponse).length !== 0) {
@@ -427,6 +424,21 @@ const RegistryComponent: React.FC<RegistryComponentProps> = () => {
     emergencyIntervention?: Intervention;
     protocolCode?: string;
   }) => {
+    const paymentModeUuid =
+      details.method === 'cash'
+        ? cashPaymentModeUuid
+        : details.method === 'insurance'
+          ? getInsurancePaymentModeUuid(details.insurance, shaPaymentModes)
+          : undefined;
+    if (details.method === 'insurance' && !paymentModeUuid) {
+      showAlert(
+        'error',
+        'Could not determine a payment mode for the selected scheme',
+        'Configure the SHA, PHC/UHC, SHIF, and POMSF UUIDs in shaPaymentModes.',
+      );
+      return;
+    }
+
     // Ensure the client exists in AMRS before starting a visit.
     let amrsPatient = amrsPatients[0];
     if (!amrsPatient) {
@@ -454,8 +466,7 @@ const RegistryComponent: React.FC<RegistryComponentProps> = () => {
       patient: amrsPatient.uuid,
     };
     const visitAttributes = getVisitAttributes(
-      details.method,
-      details.insurance,
+      paymentModeUuid,
       details.emergencyResponse ? details.emergencyResponse : undefined,
     );
     if (visitAttributes.length > 0) {
@@ -834,13 +845,9 @@ const RegistryComponent: React.FC<RegistryComponentProps> = () => {
                                     {maskExceptFirstAndLast(dependant.first_name)}{' '}
                                     {maskExceptFirstAndLast(dependant.middle_name)}{' '}
                                     {maskExceptFirstAndLast(dependant.last_name)}
-                                    
                                   </span>
                                   <span className={styles.optionName}>
-                                    {
-                                      dependant?.date_of_birth && <>({dependant?.date_of_birth ?? ''})</>
-                                    }
-                                      
+                                    {dependant?.date_of_birth && <>({dependant?.date_of_birth ?? ''})</>}
                                   </span>
                                   <Tag type="teal" size="sm">
                                     {relationship || 'Dependant'}
