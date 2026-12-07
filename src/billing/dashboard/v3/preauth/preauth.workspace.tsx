@@ -48,7 +48,8 @@ import {
 } from './elective/elective-authorize.resource';
 import { addClaimDiagnosis, fetchPatientDiagnosesForBilling, preferredDiagnosisForPreauth } from '../../../billing-claims.resource';
 import { ensureInterventionOnVisit } from '../../../../claims/interventions.resource';
-import type { ConfigObject } from '../../../../config-schema';
+import type { ConfigObject, ShaPaymentModes } from '../../../../config-schema';
+import { isShaPaymentModeUuid } from '../../../../registry/insurance-payment-mode.util';
 import { type AmrsVisitDiagnosis } from '../../../types';
 import { type PatientFacilityBillDetails } from '../types';
 import PreauthAttachments, { type PreauthAttachmentRow } from './preauth-attachments.component';
@@ -92,11 +93,11 @@ type BillableServiceOption = {
 
 function unitPriceFromBillableService(
   item: BillableServiceOption | null | undefined,
-  shaPaymentModeUuid: string,
+  shaPaymentModes: ShaPaymentModes,
 ): string {
   const prices = item?.servicePrices ?? [];
   if (!prices.length) return '';
-  const sha = prices.find((sp) => sp.paymentMode?.uuid === shaPaymentModeUuid);
+  const sha = prices.find((sp) => isShaPaymentModeUuid(sp.paymentMode?.uuid, shaPaymentModes));
   const pick = sha ?? prices[0];
   if (pick?.price == null || Number.isNaN(Number(pick.price))) return '';
   return String(pick.price);
@@ -257,7 +258,7 @@ const PreauthForm: React.FC<PreauthFormProps> = ({
 }) => {
   const { t } = useTranslation();
   const session = useSession();
-  const { shaPaymentModeUuid } = useConfig<ConfigObject>();
+  const { shaPaymentModes } = useConfig<ConfigObject>();
   const { lineItems: billableItems, isLoading: loadingBillableItems } = usePreauthBillableServices();
   const [dirty, setDirty] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -1821,7 +1822,7 @@ const PreauthForm: React.FC<PreauthFormProps> = ({
                     markDirty();
                     const item = (selectedItem as BillableServiceOption | null) ?? null;
                     setSelectedBillableService(item);
-                    const price = unitPriceFromBillableService(item, shaPaymentModeUuid);
+                    const price = unitPriceFromBillableService(item, shaPaymentModes);
                     setUnitPrice(price);
                     if (price) {
                       setCostPerSession((prev) => (prev.trim() ? prev : price));

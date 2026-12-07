@@ -165,17 +165,24 @@ export const configSchema = {
     _type: Type.ConceptUuid,
     _default: 'e3c2a17f-4d58-4725-b702-a5d75a2231d0',
   },
-  shaPaymentModeUuid: {
-    _type: Type.ConceptUuid,
-    _default: '1be55f87-2931-41e0-89c8-8f5652c7c303',
-  },
-  shaVariantPaymentModeUuids: {
-    _type: Type.Array,
-    _default: [
-      '1be55f87-2931-41e0-89c8-8f5652c7c303',
-      '18763f02-16f7-4dfc-aff9-15b53eea20b2',
-      '783ddd3c-52bb-489a-9b39-937eccc6c55c',
-    ],
+  shaPaymentModes: {
+    sha: {
+      _type: Type.ConceptUuid,
+      _default: '1be55f87-2931-41e0-89c8-8f5652c7c303',
+    },
+    phcUhc: {
+      _type: Type.ConceptUuid,
+      _description: 'Shared payment mode UUID for PHC and UHC',
+      _default: '482b9515-489c-4d62-9a83-60404afb92fb',
+    },
+    shif: {
+      _type: Type.ConceptUuid,
+      _default: '783ddd3c-52bb-489a-9b39-937eccc6c55c',
+    },
+    pomsf: {
+      _type: Type.ConceptUuid,
+      _default: '66e549f7-9de5-4557-ace7-53e64a663e18',
+    },
   },
   cashPaymentModeUuid: {
     _type: Type.ConceptUuid,
@@ -274,22 +281,22 @@ export const configSchema = {
     deathReportingEncounterTypeUuid: {
       _type: Type.UUID,
       _description: 'Death Reporting Encounter type UUID',
-      _default: '9ff78ba9-1338-446c-917a-c49368a102e8'
-    }
+      _default: '9ff78ba9-1338-446c-917a-c49368a102e8',
+    },
   },
   observationValueCodableConcepts: {
     deceasedUuid: {
       _type: Type.UUID,
       _description: 'Deceased outcome',
-      _default: 'a89335d6-1350-11df-a1f1-0026b9348838'
-    }
+      _default: 'a89335d6-1350-11df-a1f1-0026b9348838',
+    },
   },
   formUuids: {
     deathReportingFormUuid: {
       _type: Type.UUID,
       _description: 'Death reporting form',
-      _default: 'b7750932-7fcb-3d1c-9561-faf6772d4d71'
-    }
+      _default: 'b7750932-7fcb-3d1c-9561-faf6772d4d71',
+    },
   },
   logo: {
     src: {
@@ -400,8 +407,7 @@ export interface ConfigObject {
   consultationBillableServiceNames: Array<string>;
   maternityDischargeFormUuid: string;
   maternityDischargeEncounterTypeUuid: string;
-  shaPaymentModeUuid: string;
-  shaVariantPaymentModeUuids: Array<string>;
+  shaPaymentModes: ShaPaymentModes;
   cashPaymentModeUuid: string;
   subBenefitCodesWithHiddenClaimWidget: Array<string>;
   startClaimVisitLocationAttributeUuid: string;
@@ -418,19 +424,26 @@ export interface ConfigObject {
     clinicalEncounterTypeUuid: Type.UUID;
     inpatientDischargeEncounterTypeUuid: Type.UUID;
     deathReportingEncounterTypeUuid: Type.UUID;
-  },
+  };
   observationValueCodableConcepts: {
     deceasedUuid: Type.UUID;
-  }
+  };
   formUuids: {
     deathReportingFormUuid: Type.UUID;
-  },
+  };
   logo: {
     src: string;
     alt: string;
   };
   country: string;
   defaultCurrency: string;
+}
+
+export interface ShaPaymentModes {
+  sha: string;
+  phcUhc: string;
+  shif: string;
+  pomsf: string;
 }
 
 const queueEntryActions = ['move', 'call', 'edit', 'transition', 'signOff', 'remove', 'delete', 'undo'] as const;

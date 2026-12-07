@@ -29,6 +29,7 @@ import { switchClaimIntervention } from '../../../../billing-claims.resource';
 import { useClientSubBenefits, useInterventions } from '../../../../../claims/claims.resource';
 import { type ClientSubBenefit, type Intervention } from '../../../../../claims';
 import { type ConfigObject } from '../../../../../config-schema';
+import { isShaPaymentModeUuid } from '../../../../../registry/insurance-payment-mode.util';
 import { type CreateBillDto } from '../../../../../shared/types';
 import {
   createOrderBillInHie,
@@ -84,7 +85,7 @@ const SwitchInterventionForm: React.FC<SwitchInterventionFormProps> = ({
     orderEncounterTypeUuid,
     outPatientCareSettingUuid,
     shaInterventionSwitchingUuid,
-    shaPaymentModeUuid,
+    shaPaymentModes,
   } = useConfig<ConfigObject>();
 
   // Step 1 — the intervention being switched FROM.
@@ -129,10 +130,10 @@ const SwitchInterventionForm: React.FC<SwitchInterventionFormProps> = ({
   );
   const shaPrice = useMemo(
     () =>
-      (selectedBillableItem?.servicePrices as ServicePrice[] | undefined)?.find(
-        (sp) => sp.paymentMode?.uuid === shaPaymentModeUuid,
+      (selectedBillableItem?.servicePrices as ServicePrice[] | undefined)?.find((sp) =>
+        isShaPaymentModeUuid(sp.paymentMode?.uuid, shaPaymentModes),
       ),
-    [selectedBillableItem, shaPaymentModeUuid],
+    [selectedBillableItem, shaPaymentModes],
   );
 
   // Sub-benefits load once; interventions load lazily only after a sub-benefit

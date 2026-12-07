@@ -5,6 +5,7 @@ import useSWR from 'swr';
 import { type ConfigObject } from '../../../../config-schema';
 import { fetchFacilityClaimVisits } from '../../../billing-claims.resource';
 import { getConsentToken } from '../../../../shared/services/claims.resource';
+import { isShaPaymentModeUuid } from '../../../../registry/insurance-payment-mode.util';
 
 // Visit attribute that records the payment mode chosen at registration.
 const PAYMENT_MODE_ATTRIBUTE_UUID = '8553afa0-bdb9-4d3c-8a98-05fa9350aa85';
@@ -67,7 +68,7 @@ const visitHasClaim = (visit: Visit, claimedPatientIds: Set<string>): boolean =>
 // claim. Shared by the ActiveVisits list and the tab count so they stay in sync.
 export const usePendingClearanceVisits = (date?: string) => {
   const { activeVisits, isLoading, error } = useActiveVisits(date);
-  const { shaPaymentModeUuid } = useConfig<ConfigObject>();
+  const { shaPaymentModes } = useConfig<ConfigObject>();
   const sessionLocation = useSession();
   const locationUuid = sessionLocation?.sessionLocation?.uuid ?? '';
   const claimedPatientIds = useClaimedPatientIds(locationUuid, date);
@@ -75,7 +76,7 @@ export const usePendingClearanceVisits = (date?: string) => {
   const dayFilter = date ? dayjs(date) : null;
   const visits = (activeVisits ?? [])
     .filter((visit) => !dayFilter || dayjs(visit.startDatetime).isSame(dayFilter, 'day'))
-    .filter((visit) => readPaymentModeUuid(visit) === shaPaymentModeUuid)
+    .filter((visit) => isShaPaymentModeUuid(readPaymentModeUuid(visit), shaPaymentModes))
     .filter((visit) => !getConsentToken(visit));
   // Drop visits that already have an associated SHA claim visit — those have
   // left "pending clearance" and are being handled in the claims workflow.

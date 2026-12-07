@@ -2,6 +2,7 @@ import { openmrsFetch, restBaseUrl, useConfig, useSession, Visit } from "@openmr
 import dayjs from "dayjs";
 import useSWR from "swr";
 import { type ConfigObject } from "../../../../config-schema";
+import { isShaPaymentModeUuid } from "../../../../registry/insurance-payment-mode.util";
 
 // Visit attribute that records the payment mode chosen at registration.
 const PAYMENT_MODE_ATTRIBUTE_UUID = '8553afa0-bdb9-4d3c-8a98-05fa9350aa85';
@@ -46,12 +47,12 @@ export const useActiveVisits = (date?: string) => {
 // claim. Shared by the ActiveVisits list and the tab count so they stay in sync.
 export const usePendingClearanceVisits = (date?: string) => {
     const { activeVisits, isLoading, error } = useActiveVisits(date);
-    const { shaPaymentModeUuid } = useConfig<ConfigObject>();
+    const { shaPaymentModes } = useConfig<ConfigObject>();
 
     const dayFilter = date ? dayjs(date) : null;
     const visits = (activeVisits ?? [])
         .filter((visit) => !dayFilter || dayjs(visit.startDatetime).isSame(dayFilter, 'day'))
-        .filter((visit) => readPaymentModeUuid(visit) === shaPaymentModeUuid);
+        .filter((visit) => isShaPaymentModeUuid(readPaymentModeUuid(visit), shaPaymentModes));
 
     return { visits, count: visits.length, isLoading, error };
 };

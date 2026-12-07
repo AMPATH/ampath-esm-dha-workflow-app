@@ -32,6 +32,7 @@ import {
 } from '../shared/types';
 import { getConsentToken, getPaymentMode } from '../shared/services/claims.resource';
 import { type ConfigObject } from '../config-schema';
+import { isShaPaymentModeUuid } from '../registry/insurance-payment-mode.util';
 
 export function serveQueueEntry(servicePointName: string, ticketNumber: string, status: string) {
   const abortController = new AbortController();
@@ -418,8 +419,7 @@ export const useActiveVisitBills = (visitUuid: string | null) => {
 
 export const usePatientBill = (patientUuid: string) => {
   const { activeVisit, isLoading: isLoadingVisit, isValidating: isValidatingVisit } = useVisit(patientUuid);
-  const { cashPaymentModeUuid, shaVariantPaymentModeUuids, consultationBillableServiceNames } =
-    useConfig<ConfigObject>();
+  const { cashPaymentModeUuid, shaPaymentModes, consultationBillableServiceNames } = useConfig<ConfigObject>();
   const paymentMode = activeVisit ? getPaymentMode(activeVisit) : null;
   const isCash = paymentMode === cashPaymentModeUuid;
   const { bills, error, isLoading, isValidating } = useActiveVisitBills(
@@ -441,7 +441,7 @@ export const usePatientBill = (patientUuid: string) => {
         return hasPaidConsultation ? null : 'Awaiting Cash Payment';
       }
 
-      const isSha = shaVariantPaymentModeUuids?.includes(paymentMode);
+      const isSha = isShaPaymentModeUuid(paymentMode ?? undefined, shaPaymentModes);
       if (isSha && !getConsentToken(activeVisit)) {
         return 'Awaiting Start of SHA Visit';
       }
@@ -455,7 +455,7 @@ export const usePatientBill = (patientUuid: string) => {
     isCash,
     isLoadingVisit,
     paymentMode,
-    shaVariantPaymentModeUuids,
+    shaPaymentModes,
   ]);
 
   return {

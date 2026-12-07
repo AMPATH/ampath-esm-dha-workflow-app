@@ -3,6 +3,7 @@ import { act, useEffect, useMemo, useRef, useState } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Controller, useForm, useWatch } from 'react-hook-form';
 import { createValidationSchema, type CreateOrderBillFormSchema } from './schema';
+import { isShaPaymentModeUuid } from '../../../registry/insurance-payment-mode.util';
 import {
   ExtensionSlot,
   FetchResponse,
@@ -107,7 +108,7 @@ const CreateOrderBillForm: React.FC<Workspace2DefinitionProps<CreateOrderBillFor
     consultationBillableServiceNames,
     subBenefitCodesWithHiddenClaimWidget,
     startClaimVisitLocationAttributeUuid,
-    shaVariantPaymentModeUuids,
+    shaPaymentModes,
   } = useConfig<ConfigObject>();
   const [searchTerm, setSearchTerm] = useState('');
   const [triggerAddIntervention, setTriggerAddIntervention] = useState<boolean>(false);
@@ -273,13 +274,13 @@ const CreateOrderBillForm: React.FC<Workspace2DefinitionProps<CreateOrderBillFor
   }, [billableItem, identifiers, isSHAEligible, isDrug]);
 
   const isSHAPaymentMode = useMemo(() => {
-    if (servicePrices && selectedServicePriceUuid && shaVariantPaymentModeUuids) {
+    if (servicePrices && selectedServicePriceUuid && shaPaymentModes) {
       return servicePrices?.some(
-        (v) => v?.uuid === selectedServicePriceUuid && shaVariantPaymentModeUuids.includes(v?.paymentMode?.uuid),
+        (v) => v?.uuid === selectedServicePriceUuid && isShaPaymentModeUuid(v?.paymentMode?.uuid, shaPaymentModes),
       );
     }
     return false;
-  }, [servicePrices, selectedServicePriceUuid, shaVariantPaymentModeUuids]);
+  }, [servicePrices, selectedServicePriceUuid, shaPaymentModes]);
 
   const initialUnitPriceUuid = useMemo(() => {
     if (billableItem && billableItem.length) {
