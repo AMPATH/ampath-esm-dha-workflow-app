@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
-  cancelAllPendingAuthorizations,
+  cancelPendingAuthorizations,
   getOtpWhitelistingStatus,
   getOtpWhitelistRequests,
   getPatientContacts,
@@ -79,6 +79,7 @@ interface OTPWhitlistingModalProps {
   otpSent: boolean;
   whitelistRequest: any;
   crId: string;
+  biometricToken?: string;
   isMinor?: boolean;
 }
 
@@ -92,6 +93,7 @@ const OTPWhitlistingModal: React.FC<OTPWhitlistingModalProps> = ({
   whitelistRequest,
   onOtpVerificationStatusChange,
   crId,
+  biometricToken = '',
   isMinor = false,
 }) => {
   const [whitelisted, setWhitelisted] = useState<boolean | null>(isMinor ? true : null);
@@ -149,14 +151,14 @@ const OTPWhitlistingModal: React.FC<OTPWhitlistingModalProps> = ({
 
     const cancelPending = async () => {
       try {
-        await cancelAllPendingAuthorizations(locationUuid, crId);
+        await cancelPendingAuthorizations(biometricToken, locationUuid);
       } catch (error) {
         console.error('Failed to cancel pending authorizations:', error);
       }
     };
 
     cancelPending();
-  }, [crId, locationUuid]);
+  }, [crId, locationUuid, biometricToken]);
 
   const checkAgeLessThan18years = (dateOfBirth: string): boolean => {
     const birthDate = new Date(dateOfBirth);
