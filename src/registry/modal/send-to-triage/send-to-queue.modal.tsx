@@ -67,8 +67,6 @@ import ClaimsConsentExtension from '../otp-verification-modal/extension/claims-c
 import { type Order } from '@openmrs/esm-patient-common-lib';
 import { useRegistrationBillableServices } from '../../../shared/services/registration-billable-services.resource';
 
-type BillableServiceOption = ServicePrice & { disabled?: boolean };
-
 /** Registration name, shared with whoever opens this panel. */
 export const SEND_TO_QUEUE_WORKSPACE = 'send-to-queue-workspace';
 
