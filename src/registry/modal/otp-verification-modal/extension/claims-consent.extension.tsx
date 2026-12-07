@@ -20,6 +20,7 @@ interface ClaimsConsentExtensionProps {
   isMinor?: boolean;
   onClientConsent: ({ otp, authGuid }: { otp?: string; authGuid?: string }) => void;
   onAuthGuidReceived?: (authGuid: string) => void;
+  onBiometricTokenChange?: (token: string) => void;
 }
 
 const ClaimsConsentExtension: React.FC<ClaimsConsentExtensionProps> = ({
@@ -32,6 +33,7 @@ const ClaimsConsentExtension: React.FC<ClaimsConsentExtensionProps> = ({
   isMinor = false,
   onClientConsent,
   onAuthGuidReceived,
+  onBiometricTokenChange,
 }) => {
   const [submitting, setSubmitting] = useState(false);
   const [otpSent, setOtpSent] = useState(false);
@@ -120,6 +122,7 @@ const ClaimsConsentExtension: React.FC<ClaimsConsentExtensionProps> = ({
             isDischarge={isDischarge}
             isMinor={isMinor}
             onScanStatusChange={setAuthGuid}
+            onBiometricTokenChange={onBiometricTokenChange}
           />
         </ModalBody>
       </>

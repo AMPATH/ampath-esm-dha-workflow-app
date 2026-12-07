@@ -16,6 +16,8 @@ type BiometricsVerificationModalProps = {
   interventionCode: string;
   isDischarge?: boolean;
   onScanStatusChange?: (status: string) => void;
+  /** Receives the authorization token created for this biometric attempt. */
+  onTokenChange?: (token: string) => void;
   /** Fired when this biometric attempt fails (rejected/expired/timeout/error). */
   onFailure?: (reason: string) => void;
   /** Fired as the panel moves between connecting / ready / error. */
@@ -29,6 +31,7 @@ const BiometricsVerificationModal: React.FC<BiometricsVerificationModalProps> = 
   interventionCode,
   isDischarge,
   onScanStatusChange,
+  onTokenChange,
   onFailure,
   onStatusChange,
 }) => {
@@ -98,6 +101,7 @@ const BiometricsVerificationModal: React.FC<BiometricsVerificationModalProps> = 
     try {
       setError(null);
       setBiometricIframeUrl('');
+      onTokenChange?.('');
       const workstation: BiometricsStatus = await getWorkstationId();
       setWorkstationId(workstation.workstationID);
 
@@ -112,6 +116,7 @@ const BiometricsVerificationModal: React.FC<BiometricsVerificationModalProps> = 
         },
       );
       const token = urlData.token;
+      onTokenChange?.(token);
 
       const url = urlData?.shaVerificationRequest?.requestUrl;
 
@@ -128,7 +133,7 @@ const BiometricsVerificationModal: React.FC<BiometricsVerificationModalProps> = 
 
   useEffect(() => {
     initialize();
-  }, [patient, locationUuid, interventionCode, serviceType, onScanStatusChange]);
+  }, [patient, locationUuid, interventionCode, serviceType, onScanStatusChange, onTokenChange]);
 
   const config = useMemo(
     () => ({
