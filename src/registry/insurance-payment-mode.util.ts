@@ -1,4 +1,5 @@
 import { type ShaPaymentModes } from '../config-schema';
+import { type Scheme } from './types';
 
 const PAYMENT_MODE_KEY = {
   SHA: 'sha',
@@ -15,7 +16,7 @@ export function getInsurancePaymentModeUuid(
     return undefined;
   }
 
-  const paymentModeKey = /pomsf/i.test(schemeName)
+  const paymentModeKey = /^(pomsf(?:[-\s].*)?|usalama|tsc)$/i.test(schemeName.trim())
     ? PAYMENT_MODE_KEY.POMSF
     : /phc|uhc/i.test(schemeName)
       ? PAYMENT_MODE_KEY.PHC
@@ -30,7 +31,21 @@ export function getInsurancePaymentModeUuid(
 
 export function isShaPaymentModeUuid(
   paymentModeUuid: string | undefined,
-  paymentModes: ShaPaymentModes,
+  paymentModes: ShaPaymentModes | undefined,
 ): boolean {
-  return !!paymentModeUuid && Object.values(paymentModes).includes(paymentModeUuid);
+  return !!paymentModeUuid && !!paymentModes && Object.values(paymentModes).includes(paymentModeUuid);
+}
+
+export function isActiveScheme(scheme: Scheme): boolean {
+  return scheme.coverage?.status === '1';
+}
+
+export function getActiveSchemePaymentModeUuids(
+  schemes: Scheme[] | undefined,
+  paymentModes: ShaPaymentModes | undefined,
+): string[] {
+  return (schemes ?? [])
+    .filter(isActiveScheme)
+    .map((scheme) => getInsurancePaymentModeUuid(scheme.schemeName, paymentModes))
+    .filter((paymentModeUuid): paymentModeUuid is string => !!paymentModeUuid);
 }

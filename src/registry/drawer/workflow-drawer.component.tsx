@@ -36,6 +36,7 @@ import { type Patient, showSnackbar } from '@openmrs/esm-framework';
 import styles from './workflow-drawer.component.scss';
 import { type HieClient, type RequestCustomOtpDto, type Scheme } from '../types';
 import { getClientEligibityStatus } from '../../shared/services/eligibility.resource';
+import { isActiveScheme } from '../insurance-payment-mode.util';
 import { maskCrNumber, maskExceptFirstAndLast } from '../utils/mask-data';
 import OtpVerificationStep from './otp-verification-step.component';
 import EmrCompare from './emr-compare.component';
@@ -763,9 +764,6 @@ const WorkflowDrawer: React.FC<WorkflowDrawerProps> = ({
 
   const insuranceInvalidText =
     insuranceError || (method === 'insurance' && touched.insurance && !insurance ? 'Select an insurance scheme' : '');
-
-  // A scheme is active/eligible when its coverage status is '1'.
-  const isActiveScheme = (s: Scheme) => s.coverage?.status === '1';
 
   // Balance for the benefit line matching the current Visit type, picked from
   // the POMSF balance response fetched above — see pomsf-balance.util.ts for the

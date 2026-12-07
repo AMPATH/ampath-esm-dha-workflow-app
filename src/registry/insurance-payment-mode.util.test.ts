@@ -1,4 +1,27 @@
-import { getInsurancePaymentModeUuid } from './insurance-payment-mode.util';
+import {
+  getActiveSchemePaymentModeUuids,
+  getInsurancePaymentModeUuid,
+  isActiveScheme,
+} from './insurance-payment-mode.util';
+import { type Scheme } from './types';
+
+function makeScheme(schemeName: string, status: string): Scheme {
+  return {
+    schemeName,
+    memberType: 'BENEFICIARY',
+    coverageType: 'SHIF',
+    policy: { startDate: '', endDate: '', number: '' },
+    coverage: { startDate: '', endDate: '', message: '', reason: '', possibleSolution: null, status },
+    principalContributor: {
+      idNumber: '',
+      name: '',
+      crNumber: '',
+      relationship: '',
+      employmentType: '',
+      employerDetails: { name: '', jobGroup: '' },
+    },
+  };
+}
 
 describe('getInsurancePaymentModeUuid', () => {
   const paymentModes = {
@@ -23,6 +46,8 @@ describe('getInsurancePaymentModeUuid', () => {
 
   it('uses the POMSF payment mode UUID', () => {
     expect(getInsurancePaymentModeUuid('POMSF', paymentModes)).toBe('pomsf-uuid');
+    expect(getInsurancePaymentModeUuid('Usalama', paymentModes)).toBe('pomsf-uuid');
+    expect(getInsurancePaymentModeUuid('TSC', paymentModes)).toBe('pomsf-uuid');
   });
 
   it('uses the named UUID for a scheme regardless of key order', () => {
@@ -38,5 +63,19 @@ describe('getInsurancePaymentModeUuid', () => {
   it('returns undefined for unknown schemes or missing configured UUIDs', () => {
     expect(getInsurancePaymentModeUuid('Other scheme', paymentModes)).toBeUndefined();
     expect(getInsurancePaymentModeUuid('POMSF', { ...paymentModes, pomsf: '' })).toBeUndefined();
+  });
+
+  it('treats a scheme as active only when its coverage status is 1', () => {
+    expect(isActiveScheme(makeScheme('SHA', '1'))).toBe(true);
+    expect(isActiveScheme(makeScheme('SHA', '0'))).toBe(false);
+  });
+
+  it('returns payment modes only for active schemes', () => {
+    expect(
+      getActiveSchemePaymentModeUuids(
+        [makeScheme('SHA', '1'), makeScheme('PHC', '0'), makeScheme('SHIF', '1')],
+        paymentModes,
+      ),
+    ).toEqual(['sha-uuid', 'shif-uuid']);
   });
 });
