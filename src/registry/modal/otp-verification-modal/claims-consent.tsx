@@ -1,4 +1,4 @@
-import React, { useCallback, useState } from 'react';
+import React, { useState } from 'react';
 import { Button, InlineNotification } from '@carbon/react';
 import { Mobile } from '@carbon/react/icons';
 import BiometricsVerificationModal from '../biometrics-verification-modal/biometrics-verification-modal';
@@ -25,7 +25,6 @@ interface ClaimsConsentModalProps {
   isDischarge?: boolean;
   isMinor?: boolean;
   onScanStatusChange: (status: string) => void;
-  onBiometricTokenChange?: (token: string) => void;
 }
 const ClaimsConsentModal: React.FC<ClaimsConsentModalProps> = ({
   onSendClaimsOtp,
@@ -40,7 +39,6 @@ const ClaimsConsentModal: React.FC<ClaimsConsentModalProps> = ({
   isDischarge = false,
   isMinor = false,
   onScanStatusChange,
-  onBiometricTokenChange,
 }) => {
   // Under-18 clients skip biometric verification entirely and go straight to OTP
   // (whitelisting is bypassed further down, in OTPWhitlistingModal).
@@ -49,15 +47,6 @@ const ClaimsConsentModal: React.FC<ClaimsConsentModalProps> = ({
   const [bioStatus, setBioStatus] = useState<'connecting' | 'ready' | 'error'>('connecting');
   const [whiteListed, setIsWhitelisted] = useState<boolean>();
   const [otpVerified, setOtpVerified] = useState(false);
-  const [biometricToken, setBiometricToken] = useState('');
-
-  const handleBiometricTokenChange = useCallback(
-    (token: string) => {
-      setBiometricToken(token);
-      onBiometricTokenChange?.(token);
-    },
-    [onBiometricTokenChange],
-  );
 
   const handleBiometricFailure = (reason: string) => {
     // An init/service error (device or biometric service unavailable) must NOT
@@ -87,7 +76,6 @@ const ClaimsConsentModal: React.FC<ClaimsConsentModalProps> = ({
         onSendClaimsOtp={onSendClaimsOtp}
         onOtpVerified={onOtpVerified}
         onOtpVerificationStatusChange={setOtpVerified}
-        biometricToken={biometricToken}
         crId={crId}
         isMinor={isMinor}
       />
@@ -125,12 +113,11 @@ const ClaimsConsentModal: React.FC<ClaimsConsentModalProps> = ({
       <BiometricsVerificationModal
         key={attempts}
         open
-        onClose={() => { }}
+        onClose={() => {}}
         serviceType={serviceType}
         interventionCode={interventionCode}
         isDischarge={isDischarge}
         onScanStatusChange={onScanStatusChange}
-        onTokenChange={handleBiometricTokenChange}
         onFailure={handleBiometricFailure}
         onStatusChange={setBioStatus}
       />
