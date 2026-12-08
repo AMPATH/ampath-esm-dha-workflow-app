@@ -1,6 +1,8 @@
 {
   "addInterventionError": "Error adding intervention",
   "addInterventionSuccess": "Intervention added successfully",
+  "batch": "Batch",
+  "batchChosenWhenDispensing": "Chosen when dispensing",
   "billPeriod": "Bill period",
   "cancel": "Cancel",
   "casualGreeting": "hey",
@@ -46,6 +48,7 @@
   "missingConsentToken": "No claim token on visit",
   "missingConsentTokenDetail": "Start a claim visit first, then raise normal preauth from facility bill Claim details.",
   "nextPage": "Next page",
+  "noBatchFoundForItem": "No batch found for this item.",
   "noLoginLocation": "No login location selected",
   "noPatientSelected": "No patient selected",
   "noPreauth": "None",
