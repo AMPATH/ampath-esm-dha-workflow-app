@@ -57,6 +57,7 @@ import {
   usePatientBills,
   usePatientIdentifiers,
 } from './create-order-bill-form.resource';
+import { resolveInventoryItem } from './inventory-item';
 import { generateUpdateBillLineItems } from '../../utils';
 import { IdentifierTypesUuids } from '../../../resources/identifier-types';
 import { type ConfigObject } from '../../../config-schema';
@@ -74,11 +75,27 @@ interface CreateOrderBillFormProps {
   mutated: () => void;
   serviceTypeUuid: string;
   servicePointName?: string;
+  /**
+   * For stock-tracked commodities (medical supply, nutrition): the OpenMRS uuid of the Odoo product,
+   * i.e. the order concept. Drugs are identified by the order's drug instead.
+   */
+  inventoryProductUuid?: string;
+  /** The batch already chosen when dispensing a commodity; recorded on the bill line as is. */
+  batchNumber?: string;
 }
 
 const CreateOrderBillForm: React.FC<Workspace2DefinitionProps<CreateOrderBillFormProps>> = ({
   closeWorkspace,
-  workspaceProps: { workspaceTitle, quantity, order, mutated, serviceTypeUuid, servicePointName },
+  workspaceProps: {
+    workspaceTitle,
+    quantity,
+    order,
+    mutated,
+    serviceTypeUuid,
+    servicePointName,
+    inventoryProductUuid,
+    batchNumber: dispensedBatchNumber,
+  },
 }) => {
   const { t } = useTranslation();
   const isTablet = useLayoutType() === 'tablet';
@@ -89,13 +106,23 @@ const CreateOrderBillForm: React.FC<Workspace2DefinitionProps<CreateOrderBillFor
   const { cashPoints } = useCashPoint();
   const sessionLocation = useSession();
   const [drugUuid, setDrugUuid] = useState(order?.drug?.uuid);
-  const isDrug = servicePointName === 'PHARMACY' && Boolean(drugUuid);
+  const inventoryItem = resolveInventoryItem({
+    servicePointName,
+    drugUuid,
+    inventoryProductUuid,
+    batchNumber: dispensedBatchNumber,
+  });
+  const { isDrug, requiresBatch, lockedBatchNumber } = inventoryItem;
   const { isLoadingDrugFormulations, drugFormulations } = useDrugFormulations(order?.drug?.display, isDrug);
   const { lineItems, isLoading: isLoadingOrderBillItems } = useOrderBillableItems(
     sessionLocation?.sessionLocation?.uuid,
     drugUuid,
   );
-  const { drugBatches, isLoadingBatches } = useInventoryBatches(drugUuid, sessionLocation?.sessionLocation?.uuid);
+  // A batch chosen when dispensing is not offered again, so there is nothing to look up.
+  const { drugBatches, isLoadingBatches } = useInventoryBatches(
+    lockedBatchNumber ? undefined : inventoryItem.productUuid,
+    sessionLocation?.sessionLocation?.uuid,
+  );
   const [switchDrug, setSwitchDrug] = useState(false);
   const { claimVisit, isLoading: isLoadingClaimVisits } = useProviderClaimPreview(
     getConsentToken(activeVisit),
@@ -143,8 +170,8 @@ const CreateOrderBillForm: React.FC<Workspace2DefinitionProps<CreateOrderBillFor
     return false;
   }, [locationAttributes]);
 
-  const schemaRef = useRef(createValidationSchema({ isDrug, switchDrug }));
-  schemaRef.current = createValidationSchema({ isDrug, switchDrug });
+  const schemaRef = useRef(createValidationSchema({ isDrug, switchDrug, requiresBatch }));
+  schemaRef.current = createValidationSchema({ isDrug, switchDrug, requiresBatch });
 
   const {
     control,
@@ -158,6 +185,7 @@ const CreateOrderBillForm: React.FC<Workspace2DefinitionProps<CreateOrderBillFor
     mode: 'onChange',
     defaultValues: {
       quantity: quantity ?? 1,
+      batchNumber: lockedBatchNumber,
     },
   });
 
@@ -188,7 +216,7 @@ const CreateOrderBillForm: React.FC<Workspace2DefinitionProps<CreateOrderBillFor
 
   useEffect(() => {
     void trigger();
-  }, [switchDrug, isDrug, drugUuid, trigger]);
+  }, [switchDrug, isDrug, requiresBatch, drugUuid, trigger]);
 
   const selectedServicePriceUuid = useMemo(() => {
     if (selectedServicePrice) {
@@ -368,8 +396,8 @@ const CreateOrderBillForm: React.FC<Workspace2DefinitionProps<CreateOrderBillFor
       status: price == 0 ? 'PAID' : 'PENDING',
     };
 
-    if (isDrug) {
-      // Only for Drugs
+    if (requiresBatch) {
+      // Drugs and stock-tracked commodities: the Odoo lot the quantity is taken from
       billLineItem['batchNumber'] = data.batchNumber;
     }
     let billPayload = {};
@@ -623,7 +651,19 @@ const CreateOrderBillForm: React.FC<Workspace2DefinitionProps<CreateOrderBillFor
                 </Column>
               )}
 
-              {isDrug && (
+              {requiresBatch && lockedBatchNumber && (
+                <Column>
+                  <TextInput
+                    id="batchNumber"
+                    labelText={t('batch', 'Batch')}
+                    value={lockedBatchNumber}
+                    helperText={t('batchChosenWhenDispensing', 'Chosen when dispensing')}
+                    readOnly
+                  />
+                </Column>
+              )}
+
+              {requiresBatch && !lockedBatchNumber && (
                 <Column>
                   <Controller
                     control={control}
@@ -654,7 +694,11 @@ const CreateOrderBillForm: React.FC<Workspace2DefinitionProps<CreateOrderBillFor
                           ) : (
                             <InlineNotification
                               kind="warning"
-                              title={t('noBatchFound', 'No batch found for this drug.')}
+                              title={
+                                isDrug
+                                  ? t('noBatchFound', 'No batch found for this drug.')
+                                  : t('noBatchFoundForItem', 'No batch found for this item.')
+                              }
                               lowContrast
                               hideCloseButton
                             />
