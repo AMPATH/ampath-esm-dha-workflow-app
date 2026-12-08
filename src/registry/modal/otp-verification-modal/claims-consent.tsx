@@ -125,7 +125,7 @@ const ClaimsConsentModal: React.FC<ClaimsConsentModalProps> = ({
       <BiometricsVerificationModal
         key={attempts}
         open
-        onClose={() => { }}
+        onClose={() => {}}
         serviceType={serviceType}
         interventionCode={interventionCode}
         isDischarge={isDischarge}
