@@ -274,22 +274,22 @@ export const configSchema = {
     deathReportingEncounterTypeUuid: {
       _type: Type.UUID,
       _description: 'Death Reporting Encounter type UUID',
-      _default: '9ff78ba9-1338-446c-917a-c49368a102e8'
-    }
+      _default: '9ff78ba9-1338-446c-917a-c49368a102e8',
+    },
   },
   observationValueCodableConcepts: {
     deceasedUuid: {
       _type: Type.UUID,
       _description: 'Deceased outcome',
-      _default: 'a89335d6-1350-11df-a1f1-0026b9348838'
-    }
+      _default: 'a89335d6-1350-11df-a1f1-0026b9348838',
+    },
   },
   formUuids: {
     deathReportingFormUuid: {
       _type: Type.UUID,
       _description: 'Death reporting form',
-      _default: 'b7750932-7fcb-3d1c-9561-faf6772d4d71'
-    }
+      _default: 'b7750932-7fcb-3d1c-9561-faf6772d4d71',
+    },
   },
   logo: {
     src: {
@@ -418,13 +418,13 @@ export interface ConfigObject {
     clinicalEncounterTypeUuid: Type.UUID;
     inpatientDischargeEncounterTypeUuid: Type.UUID;
     deathReportingEncounterTypeUuid: Type.UUID;
-  },
+  };
   observationValueCodableConcepts: {
     deceasedUuid: Type.UUID;
-  }
+  };
   formUuids: {
     deathReportingFormUuid: Type.UUID;
-  },
+  };
   logo: {
     src: string;
     alt: string;
