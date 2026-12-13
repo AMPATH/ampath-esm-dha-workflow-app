@@ -85,12 +85,12 @@ export const configSchema = {
   etlBaseUrl: {
     _type: Type.String,
     _description: 'ETL Endpoint',
-    _default: '',
+    _default: '/etl',
   },
   hieBaseUrl: {
     _type: Type.String,
     _description: 'HIE Endpoint',
-    _default: '',
+    _default: '/hie',
   },
   claimsBaseUrl: {
     _type: Type.String,
@@ -173,7 +173,7 @@ export const configSchema = {
     phcUhc: {
       _type: Type.ConceptUuid,
       _description: 'Shared payment mode UUID for PHC and UHC',
-      _default: '482b9515-489c-4d62-9a83-60404afb92fb',
+      _default: '18763f02-16f7-4dfc-aff9-15b53eea20b2',
     },
     shif: {
       _type: Type.ConceptUuid,
@@ -187,6 +187,10 @@ export const configSchema = {
   cashPaymentModeUuid: {
     _type: Type.ConceptUuid,
     _default: '63eff7a4-6f82-43c4-a333-dbcc58fe9f74',
+  },
+  mobileMoneyPaymentModeUuid: {
+    _type: Type.ConceptUuid,
+    _default: '69ba50ac-2ac0-4d60-9291-ec9fc2f7fd08',
   },
   subBenefitCodesWithHiddenClaimWidget: {
     _type: Type.Array,
@@ -409,6 +413,7 @@ export interface ConfigObject {
   maternityDischargeEncounterTypeUuid: string;
   shaPaymentModes: ShaPaymentModes;
   cashPaymentModeUuid: string;
+  mobileMoneyPaymentModeUuid: string;
   subBenefitCodesWithHiddenClaimWidget: Array<string>;
   startClaimVisitLocationAttributeUuid: string;
   pmfSchemeNames: Array<string>;
