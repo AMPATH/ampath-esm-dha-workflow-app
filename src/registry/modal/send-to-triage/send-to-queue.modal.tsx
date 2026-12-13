@@ -659,8 +659,8 @@ const SendToQueueModal: React.FC<SendToQueueModalProps> = ({
     });
   };
 
-  function getVisitAttributes(): VisitAttribute[] {
-    const attributes: VisitAttribute[] = [];
+  function getVisitAttributes(): Array<VisitAttribute & { uuid?: string }> {
+    const attributes: Array<VisitAttribute & { uuid?: string }> = [];
     if (selectedPatientType) {
       attributes.push({
         attributeType: 'fbc0702d-b4c9-4968-be63-af8ad3ad6239',
@@ -689,9 +689,16 @@ const SendToQueueModal: React.FC<SendToQueueModalProps> = ({
     }
 
     const billablePaymentModeUuid = selectedBillableService?.paymentMode?.uuid;
+    const paymentModeAttribute = activeVisit?.attributes?.find(
+      (attribute) => attribute?.attributeType?.uuid === '8553afa0-bdb9-4d3c-8a98-05fa9350aa85',
+    );
     const visitPaymentModeUuid = activeVisit ? getPaymentMode(activeVisit) : '';
     if (billablePaymentModeUuid && billablePaymentModeUuid !== visitPaymentModeUuid) {
+      if (!paymentModeAttribute?.uuid) {
+        throw new Error('The existing visit payment-mode attribute could not be found to update.');
+      }
       attributes.push({
+        uuid: paymentModeAttribute.uuid,
         attributeType: '8553afa0-bdb9-4d3c-8a98-05fa9350aa85',
         value: billablePaymentModeUuid,
       });
