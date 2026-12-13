@@ -419,16 +419,19 @@ export const useActiveVisitBills = (visitUuid: string | null) => {
 
 export const usePatientBill = (patientUuid: string) => {
   const { activeVisit, isLoading: isLoadingVisit, isValidating: isValidatingVisit } = useVisit(patientUuid);
-  const { cashPaymentModeUuid, shaPaymentModes, consultationBillableServiceNames } = useConfig<ConfigObject>();
+  const { cashPaymentModeUuid, mobileMoneyPaymentModeUuid, shaPaymentModes, consultationBillableServiceNames } =
+    useConfig<ConfigObject>();
   const paymentMode = activeVisit ? getPaymentMode(activeVisit) : null;
   const isCash = paymentMode === cashPaymentModeUuid;
+  const isMobileMoney = paymentMode === mobileMoneyPaymentModeUuid;
+  const isDirectPayment = isCash || isMobileMoney;
   const { bills, error, isLoading, isValidating } = useActiveVisitBills(
-    isCash ? activeVisit?.uuid ?? null : null,
+    isDirectPayment ? (activeVisit?.uuid ?? null) : null,
   );
 
   const message = useMemo(() => {
     if (!isLoadingVisit && activeVisit) {
-      if (isCash) {
+      if (isDirectPayment) {
         const hasPaidConsultation = bills?.some((bill) =>
           bill?.lineItems?.some(
             (lineItem) =>
@@ -438,7 +441,7 @@ export const usePatientBill = (patientUuid: string) => {
           ),
         );
 
-        return hasPaidConsultation ? null : 'Awaiting Cash Payment';
+        return hasPaidConsultation ? null : `Awaiting ${isMobileMoney ? 'Mobile-Money' : 'Cash'} Payment`;
       }
 
       const isSha = isShaPaymentModeUuid(paymentMode ?? undefined, shaPaymentModes);
@@ -452,7 +455,8 @@ export const usePatientBill = (patientUuid: string) => {
     activeVisit,
     bills,
     consultationBillableServiceNames,
-    isCash,
+    isDirectPayment,
+    isMobileMoney,
     isLoadingVisit,
     paymentMode,
     shaPaymentModes,

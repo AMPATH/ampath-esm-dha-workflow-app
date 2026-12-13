@@ -62,7 +62,7 @@ type Phase =
   // | 'biometric-not-setup'
   'otp-gate' | 'whitelist-request' | 'whitelist-pending' | 'otp' | 'consent' | 'visit';
 
-type Method = 'cash' | 'insurance';
+type Method = 'cash' | 'mobile-money' | 'insurance';
 
 type RequiredField = 'visitType' | 'room' | 'insurance';
 
@@ -253,6 +253,7 @@ const WorkflowDrawer: React.FC<WorkflowDrawerProps> = ({
   const [loadingRooms, setLoadingRooms] = useState(false);
   const [hasCashPoint, setHasCashPoint] = useState<boolean | null>(null);
   const [hasCashMode, setHasCashMode] = useState<boolean | null>(null);
+  const [hasMobileMoneyMode, setHasMobileMoneyMode] = useState<boolean | null>(null);
   const [schemes, setSchemes] = useState<Scheme[]>([]);
   const [loadingEligibility, setLoadingEligibility] = useState(false);
   const [eligibilityChecked, setEligibilityChecked] = useState(false);
@@ -295,6 +296,7 @@ const WorkflowDrawer: React.FC<WorkflowDrawerProps> = ({
       setTriageQueueByRoom({});
       setHasCashPoint(null);
       setHasCashMode(null);
+      setHasMobileMoneyMode(null);
       setEligibilityChecked(false);
       setTouched({ visitType: false, room: false, insurance: false });
       setStartingVisit(false);
@@ -418,7 +420,7 @@ const WorkflowDrawer: React.FC<WorkflowDrawerProps> = ({
 
   // Payment modes are global; cash points are what's tied to a location. So we
   // (1) check the logged-in location has a cash point (can it collect payment),
-  // and (2) whether a cash payment mode is configured on the backend.
+  // and (2) whether direct payment modes are configured on the backend.
   useEffect(() => {
     if (!open || !locationUuid) {
       return;
@@ -433,6 +435,7 @@ const WorkflowDrawer: React.FC<WorkflowDrawerProps> = ({
         setHasCashPoint(facilityCashPoints.length > 0);
 
         setHasCashMode((modes ?? []).some((m) => !m.retired && /cash/i.test(m.name ?? '')));
+        setHasMobileMoneyMode((modes ?? []).some((m) => !m.retired && /mobile[\s-]?money|m-?pesa/i.test(m.name ?? '')));
       })
       .catch((err) => {
         if (active) {
@@ -1304,8 +1307,7 @@ const WorkflowDrawer: React.FC<WorkflowDrawerProps> = ({
                       disabled={isCccPatient || hasCashPoint === false}
                       onChange={(v) => {
                         // Switching payment method clears any preselected
-                        // insurance so it can't carry into the payer mapping —
-                        // insurance→cash and cash→insurance both start fresh.
+                        // insurance so it can't carry into the payer mapping.
                         setMethod(v as Method);
                         setInsurance('');
                         setInsuranceError('');
@@ -1313,6 +1315,7 @@ const WorkflowDrawer: React.FC<WorkflowDrawerProps> = ({
                     >
                       <RadioButton id="method-insurance" labelText="Insurance" value="insurance" />
                       <RadioButton id="method-cash" labelText="Cash" value="cash" />
+                      <RadioButton id="method-mobile-money" labelText="Mobile-Money" value="mobile-money" />
                     </RadioButtonGroup>
 
                     {method === 'cash' && hasCashMode === false ? (
@@ -1320,6 +1323,15 @@ const WorkflowDrawer: React.FC<WorkflowDrawerProps> = ({
                         <WarningAltFilled size={20} className={styles.errorNoteIcon} />
                         <p className={styles.errorNoteText}>
                           Cash payment mode is not set. Contact your system administrator.
+                        </p>
+                      </div>
+                    ) : null}
+
+                    {method === 'mobile-money' && hasMobileMoneyMode === false ? (
+                      <div className={styles.errorNote}>
+                        <WarningAltFilled size={20} className={styles.errorNoteIcon} />
+                        <p className={styles.errorNoteText}>
+                          Mobile-Money payment mode is not set. Contact your system administrator.
                         </p>
                       </div>
                     ) : null}
@@ -1501,6 +1513,7 @@ const WorkflowDrawer: React.FC<WorkflowDrawerProps> = ({
                   !visitType ||
                   hasCashPoint === false ||
                   (method === 'cash' && hasCashMode === false) ||
+                  (method === 'mobile-money' && hasMobileMoneyMode === false) ||
                   (method === 'insurance' && !insurance) ||
                   (visitType === 'Emergency' && !emergencyFormValid)
                 }

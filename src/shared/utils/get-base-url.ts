@@ -30,3 +30,8 @@ export async function getCashPaymentModeUuid() {
   const { cashPaymentModeUuid } = await getConfig(moduleName);
   return cashPaymentModeUuid ?? null;
 }
+
+export async function getMobileMoneyPaymentModeUuid() {
+  const { mobileMoneyPaymentModeUuid } = await getConfig(moduleName);
+  return mobileMoneyPaymentModeUuid ?? null;
+}

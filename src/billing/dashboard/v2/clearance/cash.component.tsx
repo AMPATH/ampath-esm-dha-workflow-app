@@ -67,24 +67,26 @@ const CashPatients: React.FC<CashPatientsProps> = ({ billingDate, onCountChange,
     visitTypeUuid: string,
     visitUuid: string,
     billUuid: string,
-    cashModeUuid: string,
+    paymentModeUuid: string,
   ) => {
     if ('cash_point' in visit) {
       launchWorkspace2('pay-cash-workspace', {
         lineItems: visit.pending_line_items,
         billUuid: billUuid,
-        cashModeUuid: cashModeUuid,
+        paymentModeUuid,
+        paymentMethod: visit.payment_method,
         onPaymentSuccess: fetchAll,
       });
       return;
     }
 
     void launchWorkspace2(SEND_TO_QUEUE_WORKSPACE, {
-      workspaceTitle: 'Cash billing',
+      workspaceTitle: `${visit.payment_method} billing`,
       patientUuid,
       visitUuid,
       visitTypeUuid,
-      isCash: true,
+      isCash: /cash/i.test(visit.payment_method),
+      isMobileMoney: /mobile[\s-]?money|m-?pesa/i.test(visit.payment_method),
       onModalClose,
     });
   };

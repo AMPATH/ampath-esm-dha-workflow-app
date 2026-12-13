@@ -85,6 +85,7 @@ const RegistryComponent: React.FC<RegistryComponentProps> = () => {
   const { setPatient } = usePatient();
   const {
     cashPaymentModeUuid,
+    mobileMoneyPaymentModeUuid,
     shaPaymentModes,
     outPatientCareSettingUuid,
     orderEncounterTypeUuid,
@@ -416,7 +417,7 @@ const RegistryComponent: React.FC<RegistryComponentProps> = () => {
     room: string;
     roomUuid: string;
     visitType: string;
-    method?: 'cash' | 'insurance';
+    method?: 'cash' | 'mobile-money' | 'insurance';
     insurance?: string;
     emergencyResponse?: ClaimResult;
     emergencyServicePriceUuid?: string;
@@ -427,9 +428,11 @@ const RegistryComponent: React.FC<RegistryComponentProps> = () => {
     const paymentModeUuid =
       details.method === 'cash'
         ? cashPaymentModeUuid
-        : details.method === 'insurance'
-          ? getInsurancePaymentModeUuid(details.insurance, shaPaymentModes)
-          : undefined;
+        : details.method === 'mobile-money'
+          ? mobileMoneyPaymentModeUuid
+          : details.method === 'insurance'
+            ? getInsurancePaymentModeUuid(details.insurance, shaPaymentModes)
+            : undefined;
     if (details.method === 'insurance' && !paymentModeUuid) {
       showAlert(
         'error',
