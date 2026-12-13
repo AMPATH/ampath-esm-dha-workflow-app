@@ -14,7 +14,7 @@ interface ChartProps {
 const Chart: React.FC<ChartProps> = ({ dashboardId }) => {
   const ref = useRef<HTMLDivElement>(null);
   const session = useSession();
-  const locationUuid = session.sessionLocation.uuid;
+  const locationUuid = session?.sessionLocation?.uuid;
   const [subDomainUrl, setSubDomainUrl] = useState<string | null>(null);
   useEffect(() => {
     const fetchSubDomainUrl = async () => {

@@ -120,6 +120,7 @@ const SendToQueueModal: React.FC<SendToQueueModalProps> = ({
   const [cashPoints, setCashPoints] = useState<CashPoint[]>([]);
   const [selectedCashPoint, setSelectedCashPoint] = useState<CashPoint>(null);
   const [servicePrices, setServicePrices] = useState<ServicePrice[]>([]);
+  const [loadingBillableServices, setLoadingBillableServices] = useState(true);
   const [eligibilitySchemes, setEligibilitySchemes] = useState<Scheme[]>([]);
   const [eligibilityLoading, setEligibilityLoading] = useState(false);
   const [filteredBillableServices, setFilteredBillableServices] = useState<ServicePrice[]>(null);
@@ -160,9 +161,10 @@ const SendToQueueModal: React.FC<SendToQueueModalProps> = ({
     shaPaymentModes,
   } = useConfig<ConfigObject>();
 
-  const { registrationBillableServices, error, isLoading } = useRegistrationBillableServices({
-    locationUuid: locationUuid ?? '',
-  });
+  const { registrationBillableServices, isLoading: isLoadingRegistrationBillableServices } =
+    useRegistrationBillableServices({
+      locationUuid: locationUuid ?? '',
+    });
   const registrationBillableServicesUuid = useMemo(
     () => registrationBillableServices?.map((service) => service.billableServiceUuid) ?? [],
     [registrationBillableServices],
@@ -240,6 +242,7 @@ const SendToQueueModal: React.FC<SendToQueueModalProps> = ({
   const isDirectPayment =
     isCash || isMobileMoneyPayment || (!!cashPaymentModeUuid && selectedPaymentMode === cashPaymentModeUuid);
   const paymentMethodLabel = isMobileMoneyPayment ? 'Mobile-Money' : 'Cash';
+  const isLoadingBillableServices = loadingBillableServices || isLoadingRegistrationBillableServices;
   const showBillableServices = useMemo(() => {
     if (isDirectPayment) {
       return true;
@@ -339,8 +342,16 @@ const SendToQueueModal: React.FC<SendToQueueModalProps> = ({
       const paymentBillableServices: ServicePrice[] = [];
       const useOrderBillableFilter = !!order && !!billableItem;
       const selectedModeIsSha = !isDirectPayment && isShaPaymentModeUuid(paymentModeUuid, shaPaymentModes);
+      const selectedPaymentModeName = prices
+        .find((servicePrice) => servicePrice.paymentMode?.uuid === paymentModeUuid)
+        ?.paymentMode?.name?.trim()
+        .toLowerCase();
 
       prices.forEach((servicePrice) => {
+        if (isDirectPayment && servicePrice.paymentMode?.name?.trim().toLowerCase() !== selectedPaymentModeName) {
+          return;
+        }
+
         if (selectedModeIsSha && !activeSchemePaymentModeUuids.includes(servicePrice.paymentMode?.uuid ?? '')) {
           return;
         }
@@ -349,7 +360,7 @@ const SendToQueueModal: React.FC<SendToQueueModalProps> = ({
           if (servicePrice.billableService.uuid === billableItem.uuid) {
             paymentBillableServices.push(servicePrice);
           }
-        } else if (isDirectPayment || registrationBillableServicesUuid.includes(servicePrice.billableService.uuid)) {
+        } else if (registrationBillableServicesUuid.includes(servicePrice.billableService.uuid)) {
           paymentBillableServices.push(servicePrice);
         }
       });
@@ -690,8 +701,19 @@ const SendToQueueModal: React.FC<SendToQueueModalProps> = ({
   }
 
   async function getBillableServices() {
-    const billableServices = await fetchBillableServices();
-    generateServiceTypesList(billableServices);
+    setLoadingBillableServices(true);
+    try {
+      const billableServices = await fetchBillableServices();
+      generateServiceTypesList(billableServices);
+    } catch (error) {
+      showSnackbar({
+        kind: 'error',
+        title: 'Failed to load billable services',
+        subtitle: error instanceof Error ? error.message : 'Please try again or contact support.',
+      });
+    } finally {
+      setLoadingBillableServices(false);
+    }
   }
 
   async function getCashPoints() {
@@ -1023,7 +1045,15 @@ const SendToQueueModal: React.FC<SendToQueueModalProps> = ({
                     <ComboBox
                       id="billable-service"
                       titleText="Billable service"
-                      placeholder={eligibilityLoading ? 'Loading active schemes…' : 'Search billable service'}
+                      placeholder={
+                        isDirectPayment && isLoadingBillableServices
+                          ? 'Loading billable services…'
+                          : eligibilityLoading
+                            ? 'Loading active schemes…'
+                            : filteredBillableServices?.length === 0
+                              ? 'No billable services available'
+                              : 'Search billable service'
+                      }
                       items={filteredBillableServices ?? []}
                       itemToString={(item) => (item ? billableServiceLabel(item) : '')}
                       shouldFilterItem={({ item, inputValue }) => {
@@ -1037,7 +1067,7 @@ const SendToQueueModal: React.FC<SendToQueueModalProps> = ({
                         return text.includes(inputValue.toLowerCase());
                       }}
                       selectedItem={selectedBillableService ?? null}
-                      disabled={eligibilityLoading}
+                      disabled={eligibilityLoading || (isDirectPayment && isLoadingBillableServices)}
                       onChange={({ selectedItem }) => {
                         if (!selectedItem) {
                           setSelectedBillableService(null);
