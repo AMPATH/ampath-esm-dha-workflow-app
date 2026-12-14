@@ -551,6 +551,21 @@
       "name": "shr-consent-workspace",
       "component": "shrConsentWorkspace",
       "window": "shr-consent-window"
+    },
+    {
+      "name": "checked-in-patients-workspace",
+      "component": "checkedInPatientsWorkspace",
+      "window": "checked-in-patients-window"
+    },
+    {
+      "name": "registered-patients-workspace",
+      "component": "registeredPatientsWorkspace",
+      "window": "registered-patients-window"
+    },
+    {
+      "name": "health-worker-workspace",
+      "component": "healthWorkerWorkspace",
+      "window": "health-worker-window"
     }
   ],
   "workspaceWindows2": [
@@ -643,6 +658,24 @@
       "group": "patient-chart",
       "canMaximize": false,
       "width": "narrow"
+    },
+    {
+      "name": "checked-in-patients-window",
+      "group": "checked-in-patients-group",
+      "canMaximize": true,
+      "width": "extra-wide"
+    },
+    {
+      "name": "registered-patients-window",
+      "group": "registered-patients-group",
+      "canMaximize": true,
+      "width": "extra-wide"
+    },
+    {
+      "name": "health-worker-window",
+      "group": "health-worker-group",
+      "canMaximize": true,
+      "width": "extra-wide"
     }
   ],
   "workspaceGroups2": [
@@ -710,6 +743,21 @@
       "name": "admissions-form-group",
       "scopePattern": "/admissions-clinical-forms",
       "persistence": "closable",
+      "overlay": false
+    },
+    {
+      "name": "checked-in-patients-group",
+      "persistence": "app-wide",
+      "overlay": false
+    },
+    {
+      "name": "registered-patients-group",
+      "persistence": "app-wide",
+      "overlay": false
+    },
+    {
+      "name": "health-worker-group",
+      "persistence": "app-wide",
       "overlay": false
     }
   ],

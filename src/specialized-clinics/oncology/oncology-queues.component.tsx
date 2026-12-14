@@ -1,35 +1,23 @@
+import { ServiceQueuesPictogram } from '@openmrs/esm-framework';
 import React from 'react';
 import styles from './oncology-queues.component.scss';
-import { Tab, TabList, TabPanel, TabPanels, Tabs } from '@carbon/react';
 import FacilityAndWorkerSlot from '../../shared/ui/facility-worker-slot/facility-worker.component-slot.component';
+import ServiceTabs from '../../shared/ui/service-tabs/service-tabs.component';
 import OncologyTriage from './queues/triage/oncology-triage';
 import OncologyConsultation from './queues/consultation/oncology-consultation';
-interface OncologyQueuesProps {}
-const OncologyQueues: React.FC<OncologyQueuesProps> = () => {
+
+/** Same layout as MCH: header, then Triage · Consultation service tabs with a Triage-style queue in each. */
+const OncologyQueues: React.FC = () => {
   return (
     <div className={styles.OncologyLayout}>
-      <div className={styles.hwrSection}>
-            <FacilityAndWorkerSlot />
-      </div>
-      <div className={styles.OncologyHeader}>
-        <h4>Oncology</h4>
-      </div>
-      <div className={styles.OncologyContent}>
-        <Tabs>
-          <TabList contained>
-            <Tab>Triage</Tab>
-            <Tab>Consultation</Tab>
-          </TabList>
-          <TabPanels>
-            <TabPanel>
-              <OncologyTriage />
-            </TabPanel>
-             <TabPanel>
-              <OncologyConsultation />
-            </TabPanel>
-          </TabPanels>
-        </Tabs>
-      </div>
+      <FacilityAndWorkerSlot title="Oncology" illustration={<ServiceQueuesPictogram />} />
+      <ServiceTabs
+        ariaLabel="Oncology services"
+        tabs={[
+          { label: 'Triage', render: () => <OncologyTriage /> },
+          { label: 'Consultation', render: () => <OncologyConsultation /> },
+        ]}
+      />
     </div>
   );
 };

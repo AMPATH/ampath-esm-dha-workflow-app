@@ -2,11 +2,10 @@ import React from 'react';
 import { InlineNotification } from '@carbon/react';
 import styles from './alert-banner.scss';
 
-
-interface alertBannerProps  {
+interface alertBannerProps {
   kind: 'info' | 'error' | 'warning';
-  title:string;
-  message:string;
+  title: string;
+  message: string;
   isOpen: boolean;
   hideCloseButton: boolean;
   onClose: any;

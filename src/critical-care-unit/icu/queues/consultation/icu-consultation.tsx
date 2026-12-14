@@ -9,6 +9,8 @@ const ICUConsultation: React.FC = () => {
         <ServiceQueueComponent
           serviceTypeUuid={QUEUE_SERVICE_UUIDS.ICU_CONSULTATION_SERVICE_UUID}
           title="ICU Consultation"
+          showTitle={false}
+          fullBleed
         />
       </div>
     </>

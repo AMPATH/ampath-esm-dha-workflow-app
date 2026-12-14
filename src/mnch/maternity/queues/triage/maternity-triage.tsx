@@ -7,7 +7,12 @@ const MaternityTriage: React.FC<TriageProps> = () => {
   return (
     <>
       <div>
-        <ServiceQueueComponent serviceTypeUuid={QUEUE_SERVICE_UUIDS.MATERNITY_TRIAGE_SERVICE_UUID} title="Maternity Triage" />
+        <ServiceQueueComponent
+          serviceTypeUuid={QUEUE_SERVICE_UUIDS.MATERNITY_TRIAGE_SERVICE_UUID}
+          title="Maternity Triage"
+          showTitle={false}
+          fullBleed
+        />
       </div>
     </>
   );

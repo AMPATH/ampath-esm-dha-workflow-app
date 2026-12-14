@@ -1,12 +1,18 @@
-import { OverflowMenuItem } from "@carbon/react";
-import { useTranslation } from "react-i18next";
-import React from "react";
-import { type QueueEntryAction } from "../config-schema";
-import { useActionPropsByKey } from "../hooks/useActions";
-import { type QueueEntry } from "../types/types";
+import { OverflowMenuItem } from '@carbon/react';
+import { useTranslation } from 'react-i18next';
+import React from 'react';
+import { type QueueEntryAction } from '../config-schema';
+import { useActionPropsByKey } from '../hooks/useActions';
+import { type QueueEntry } from '../types/types';
 import styles from './service-queue.scss';
 
-export function ActionOverflowMenuItem({ actionKey, queueEntry }: { actionKey: QueueEntryAction; queueEntry: QueueEntry }) {
+export function ActionOverflowMenuItem({
+  actionKey,
+  queueEntry,
+}: {
+  actionKey: QueueEntryAction;
+  queueEntry: QueueEntry;
+}) {
   const { t } = useTranslation();
   const actionPropsByKey = useActionPropsByKey();
 

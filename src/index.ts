@@ -250,6 +250,21 @@ export const generateOrderBillButton = getAsyncLifecycle(
   options,
 );
 
+export const registeredPatientsWorkspace = getAsyncLifecycle(
+  () => import('./registry/registration-list/registered-patients.workspace'),
+  options,
+);
+
+export const healthWorkerWorkspace = getAsyncLifecycle(
+  () => import('./shared/ui/health-worker/health-worker.workspace'),
+  options,
+);
+
+export const checkedInPatientsWorkspace = getAsyncLifecycle(
+  () => import('./service-queues/checked-in-patients/checked-in-patients.workspace'),
+  options,
+);
+
 export const payerPreviewWorkspace = getAsyncLifecycle(
   () => import('./billing/dashboard/v3/claim-visits/payer-preview/payer-preview-workspace.component'),
   options,

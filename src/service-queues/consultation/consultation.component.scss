@@ -1,7 +1,8 @@
+@use '../../shared/styles/page-layout' as page;
 .consultationLayout{
     display: flex;
     flex-direction: column;
     width: 100%;
-    padding: 15px 15px;
-    row-gap: 15px;
+    padding: page.$page-padding;
+
 }

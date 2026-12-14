@@ -5,6 +5,8 @@ import {
   Dropdown,
   Layer,
   Loading,
+  SkeletonIcon,
+  SkeletonText,
   RadioButton,
   Tag,
   TextInput,
@@ -45,7 +47,7 @@ import {
   fulfillPrepaidService,
 } from '../shared/services/consultation-clearance.resource';
 import { fetchClientRegistryData } from './registry.resource';
-import { type Patient, showSnackbar, useConfig, useSession } from '@openmrs/esm-framework';
+import { type Patient, showSnackbar, useConfig, useSession, RegistrationPictogram } from '@openmrs/esm-framework';
 import { maskCrNumber, maskExceptFirstAndLast } from './utils/mask-data';
 import { searchPatientByCrNumber } from '../resources/patient-search.resource';
 import SendToTriageModal from './modal/send-to-triage/send-to-triage.modal';
@@ -635,14 +637,8 @@ const RegistryComponent: React.FC<RegistryComponentProps> = () => {
   return (
     <>
       <div className={styles.registryLayout}>
-        <div className={styles.headerSection}>
-          <FacilityAndWorkerSlot />
-        </div>
+        <FacilityAndWorkerSlot title="Registration" illustration={<RegistrationPictogram />} />
         <div className={styles.mainContent}>
-          <div className={styles.registryHeader}>
-            <h4>Registration</h4>
-            <p>Please enter identification number to begin</p>
-          </div>
           <div className={styles.registryContent}>
             <Layer className={styles.card}>
               <div className={styles.sectionHeader}>
@@ -772,7 +768,27 @@ const RegistryComponent: React.FC<RegistryComponentProps> = () => {
             ) : (
               <></>
             )}
-            {principal ? (
+            {loading && (
+              <Layer className={styles.card} aria-busy="true" aria-label="Searching the Client Registry">
+                <div className={styles.sectionHeader}>
+                  <UserMultiple size={20} className={styles.sectionIcon} />
+                  <h5 className={styles.sectionTitle}>Principal &amp; dependants</h5>
+                </div>
+                <div className={styles.resultSkeleton} aria-hidden>
+                  <SkeletonText width="45%" />
+                  {[0, 1].map((row) => (
+                    <div key={row} className={styles.optionSkeleton}>
+                      <SkeletonIcon className={styles.optionSkeletonIcon} />
+                      <div className={styles.optionSkeletonText}>
+                        <SkeletonText heading width="40%" />
+                        <SkeletonText width="70%" />
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </Layer>
+            )}
+            {principal && !loading ? (
               <Layer className={styles.card}>
                 <div className={styles.hieData}>
                   <div className={styles.sectionHeader}>
@@ -909,10 +925,9 @@ const RegistryComponent: React.FC<RegistryComponentProps> = () => {
               <></>
             )}
           </div>
-          <div className={styles.registeredPatientsSection}>
-            <RegistrationList />
-          </div>
         </div>
+        {/* Same structure as Triage: overview row, stat tiles, tabbed table — below the search card */}
+        <RegistrationList />
       </div>
     </>
   );

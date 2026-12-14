@@ -1,5 +1,6 @@
+@use '../shared/styles/page-layout' as page;
   .container {
-    padding: 1rem;
+    padding: page.$page-padding;
     display: flex;
     flex-direction: column;
     gap: 0.75rem;

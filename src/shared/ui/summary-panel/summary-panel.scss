@@ -1,0 +1,91 @@
+@use '@carbon/layout';
+@use '@carbon/type';
+@use '@carbon/colors';
+@use '@openmrs/esm-styleguide/src/vars' as *;
+
+/* Grey inner panel, like the Search client form box */
+.summaries {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin: 0;
+  padding: 0 layout.$spacing-03;
+  border: 1px solid $ui-03;
+  border-radius: 0;
+  background-color: $ui-01;
+}
+
+.summary {
+  display: flex;
+  flex-direction: column;
+  row-gap: layout.$spacing-01;
+  min-width: 0;
+  padding: layout.$spacing-03 layout.$spacing-04;
+
+  /* light dividers between cells */
+  &:not(:nth-child(3n + 1)) {
+    border-left: 1px solid $ui-03;
+  }
+
+  &:nth-child(n + 4) {
+    border-top: 1px solid $ui-03;
+  }
+
+  dd {
+    margin: 0;
+  }
+}
+
+.label {
+  @include type.type-style('label-01');
+  color: $text-02;
+}
+
+.value {
+  @include type.type-style('heading-03');
+  color: $ui-05;
+  white-space: nowrap;
+}
+
+.note {
+  @include type.type-style('label-01');
+  color: $text-02;
+}
+
+.valueSkeleton {
+  width: 3.5rem !important;
+  height: 1.75rem !important;
+  margin: 0 !important;
+}
+
+.noteSkeleton {
+  width: 7rem !important;
+  margin: layout.$spacing-01 0 0 !important;
+}
+
+.attention .value {
+  color: colors.$orange-60;
+}
+
+@media (max-width: 42rem) {
+  .summaries {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .summary {
+    &:not(:nth-child(3n + 1)) {
+      border-left: 0;
+    }
+
+    &:nth-child(n + 4) {
+      border-top: 0;
+    }
+
+    &:nth-child(even) {
+      border-left: 1px solid $ui-03;
+    }
+
+    &:nth-child(n + 3) {
+      border-top: 1px solid $ui-03;
+    }
+  }
+}

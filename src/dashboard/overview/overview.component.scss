@@ -1,51 +1,96 @@
+@use '../../shared/styles/tabbed-section';
+@use '../../shared/styles/page-layout' as page;
 @use '@carbon/layout';
 @use '@carbon/type';
+@use '@carbon/colors';
 @use '@openmrs/esm-styleguide/src/vars' as *;
 
-/* Shared MetricsCard counts (plain, uniform with the accounting dashboard), full width. */
-.container {
+/* ---------- Main tile · key summaries (same layout as the Registration overview) ---------- */
+.tiles {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr);
   gap: layout.$spacing-05;
-  width: 100%;
+  align-items: stretch;
+}
 
-  /* Slim the shared card down (the default metric tile is tall). */
-  :global(.cds--tile) {
-    min-height: 0;
-    padding: layout.$spacing-03 layout.$spacing-05;
+/* Square corners, like the rest of the page */
+.tiles .mainTile {
+  border-radius: 0;
+}
 
-    /* Tighten the header row — Carbon forces a 2rem-tall label row. */
-    > div:first-child {
-      margin-bottom: layout.$spacing-02;
+.messageTile {
+  display: flex;
+  align-items: center;
+  column-gap: layout.$spacing-04;
+  padding: layout.$spacing-05;
+  border: 1px dashed $ui-03;
+  background-color: $ui-01;
+}
 
-      > div {
-        height: auto;
-      }
-    }
+.errorIcon {
+  flex-shrink: 0;
+  color: colors.$red-60;
+}
 
-    /* Slimmer value. */
-    p {
-      @include type.type-style('heading-03');
-    }
+.messageTitle {
+  @include type.type-style('heading-compact-01');
+  margin: 0 0 layout.$spacing-02;
+  color: $ui-05;
+}
+
+.messageText {
+  @include type.type-style('body-compact-01');
+  margin: 0;
+  color: $text-02;
+}
+
+/* ---------- Trends: same tab band as the Triage room tabs ---------- */
+.tabbedSection {
+  @include tabbed-section.section;
+
+  /* Equal-width tabs so Daily / Weekly / Monthly line up neatly */
+  :global(.cds--tabs__nav-item) {
+    width: 8rem;
+    min-width: 8rem;
+    justify-content: center;
+  }
+
+  :global(.cds--tabs__nav-item-label-wrapper) {
+    justify-content: center;
+    width: 100%;
+  }
+
+  /* Charts sit inside with the page gutter, like the Triage table */
+  :global(.cds--tab-content) {
+    padding: layout.$spacing-05 page.$page-gutter;
   }
 }
 
-.tabsContainer {
-  margin-top: layout.$spacing-06;
-  background-color: $ui-02;
-  border: 1px solid $ui-03;
-  border-radius: 6px;
-  padding: layout.$spacing-05;
+.fullBleed {
+  @include tabbed-section.full-bleed;
 }
 
 @media (max-width: 66rem) {
-  .container {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+  .tiles {
+    grid-template-columns: 1fr;
   }
 }
 
+/* Phones: three 8rem tabs are wider than the screen; share the width instead */
 @media (max-width: 42rem) {
-  .container {
-    grid-template-columns: minmax(0, 1fr);
+  .tabbedSection {
+    :global(.cds--tab--list) {
+      width: 100%;
+    }
+
+    :global(.cds--tabs__nav-item) {
+      flex: 1 1 0;
+      width: auto;
+      min-width: 0;
+    }
+
+    :global(.cds--tab-content) {
+      padding: layout.$spacing-04 layout.$spacing-03;
+    }
   }
 }

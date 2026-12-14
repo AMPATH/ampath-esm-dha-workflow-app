@@ -7,8 +7,10 @@ const PICUConsultation: React.FC = () => {
     <>
       <div>
         <ServiceQueueComponent
-          serviceTypeUuid={QUEUE_SERVICE_UUIDS.NICU_NBU_CONSULTATION_SERVICE_UUID}
+          serviceTypeUuid={QUEUE_SERVICE_UUIDS.PICU_CONSULTATION_SERVICE_UUID}
           title="PICU Consultation"
+          showTitle={false}
+          fullBleed
         />
       </div>
     </>

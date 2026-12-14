@@ -1,8 +1,8 @@
 import React, { useEffect, useMemo, useState, useCallback } from 'react';
 import styles from './admissions-dashboard.component.scss';
 import StatCard from '../shared/ui/stat-card/stat-card.component';
-import { InlineLoading, Tab, TabList, TabPanel, TabPanels, Tabs } from '@carbon/react';
-import { type Patient, useConfig, useSession } from '@openmrs/esm-framework';
+import { DataTableSkeleton, SkeletonText, Tab, TabList, TabPanel, TabPanels, Tabs } from '@carbon/react';
+import { type Patient, useConfig, useSession, InPatientPictogram } from '@openmrs/esm-framework';
 import {
   fetchFacilityEncounterBills,
   getAdmissionLoactionData,
@@ -29,6 +29,7 @@ import AwaitingDischargeList from './awaiting-discharge-list/awaiting-discharge-
 import { type ConfigObject } from '../config-schema';
 import dayjs from 'dayjs';
 import FacilityAndWorkerSlot from '../shared/ui/facility-worker-slot/facility-worker.component-slot.component';
+import LiveStatus from '../shared/ui/live-status/live-status.component';
 import AdmittedList from './bed-assigment-request/bed-assignment-request-list';
 import BedAssignmentRequestList from './bed-assigment-request/bed-assignment-request-list';
 
@@ -41,6 +42,8 @@ const AdmissionsDashboard: React.FC = () => {
   const [dischargeEncounterBundle, setDischargeEncounterBundle] = useState<FhirEncounterBundle>();
   const [awaitingDischargeEncounterBundle, setAwaitingDischargeEncounterBundle] = useState<FhirEncounterBundle>();
   const [loading, setLoading] = useState<boolean>(false);
+  const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
+  const [refreshFailed, setRefreshFailed] = useState(false);
   const session = useSession();
   const locationUuid = session.sessionLocation.uuid;
   const { maternityDischargeEncounterTypeUuid } = useConfig<ConfigObject>();
@@ -93,14 +96,20 @@ const AdmissionsDashboard: React.FC = () => {
     }
   }, [activeVisitEncounterUuids]);
 
-  const fetchData = () => {
+  const fetchData = async () => {
     setLoading(true);
-    getDashboardData();
-    getAdmissionRequests(), getFacilityEncounterBills();
-    // getAdmissionListData();
-    getAwaitingDischargeEncounters();
-    getAdmittedPatients();
-    getDisachargedEncounters();
+    // Same requests as before, run together; the status line reports when they've all answered.
+    const results = await Promise.allSettled([
+      getDashboardData(),
+      getAdmissionRequests(),
+      getFacilityEncounterBills(),
+      getAwaitingDischargeEncounters(),
+      getAdmittedPatients(),
+      getDisachargedEncounters(),
+    ]);
+    setRefreshFailed(results.some((r) => r.status === 'rejected'));
+    setLastUpdated(new Date());
+    setLoading(false);
   };
   const getDashboardData = async () => {
     const res = await getAdmissionLoactionData(locationUuid);
@@ -111,11 +120,11 @@ const AdmissionsDashboard: React.FC = () => {
     return (dashboardData?.totalBeds ?? 0) - (dashboardData.occupiedBeds ?? 0);
   };
   const getBedOccupancy = (dashboardData: AdmissionLocationData): number => {
-    return parseFloat(((dashboardData?.occupiedBeds / dashboardData.totalBeds) * 100).toFixed(2));
+    if (!dashboardData?.totalBeds) return 0; // no beds set up: 0%, not NaN
+    return parseFloat(((dashboardData.occupiedBeds / dashboardData.totalBeds) * 100).toFixed(2));
   };
   const getAdmittedPatients = async () => {
     const res = await getAdmittedPatientsData(locationUuid);
-    console.log('admitted Patients', res);
     setAdmittedPatientsData(res);
     setLoading(false);
   };
@@ -177,101 +186,114 @@ const AdmissionsDashboard: React.FC = () => {
   const handleRefresh = () => {
     fetchData();
   };
+  /** Nothing has answered yet: skeletons instead of zeros and empty tables. */
+  const firstLoad = !lastUpdated;
+
+  const tabs: { label: string; count?: number; content: React.ReactNode }[] = [
+    {
+      label: 'Admission Requests',
+      count: admissionRequests?.length ?? 0,
+      content: (
+        <AdmissionsRequestList
+          admissionRequests={admissionRequests ?? []}
+          bedLayouts={admittedPatientsData}
+          refresh={handleRefresh}
+        />
+      ),
+    },
+    {
+      label: 'Admitted',
+      count: admitted.length,
+      content: <AdmittedPatientsList admittedPatientsData={admitted} refresh={handleRefresh} />,
+    },
+    {
+      // This list loads its own patients, so there's no count to show on the tab.
+      label: 'Awaiting Discharge',
+      content: (
+        <AwaitingDischargeList locationUuid={locationUuid} refresh={handleRefresh} facilityBills={facilityBills} />
+      ),
+    },
+    {
+      label: 'Discharged',
+      count: sortedDischargeEncounters.length,
+      content: <DischargedList dischargedEncounters={sortedDischargeEncounters} refresh={handleRefresh} />,
+    },
+  ];
+
   return (
-    <>
-      <div className={styles.admissionsLayout}>
-        <div className={styles.hwrSection}>
-          <FacilityAndWorkerSlot />
+    <div className={styles.admissionsLayout}>
+      <FacilityAndWorkerSlot title="Admissions" illustration={<InPatientPictogram />} />
+
+      <div className={styles.overview}>
+        {/* ---------- Overview bar (same as Triage's "Queue overview") ---------- */}
+        <div className={styles.toolbar}>
+          <h5 className={styles.sectionTitle}>Admissions overview</h5>
+          <LiveStatus
+            lastUpdated={lastUpdated}
+            failed={refreshFailed}
+            refreshing={loading}
+            onRefresh={handleRefresh}
+            refreshLabel="Refresh admissions"
+            live={false}
+          />
         </div>
-        <div className={styles.headerSection}>
-          <h4>Admissions</h4>
-        </div>
+
+        {/* ---------- Bed tiles ---------- */}
         <div className={styles.statsSection}>
-          <>
-            {dashboardData ? (
-              <>
-                <StatCard title="Number of beds" count={dashboardData.totalBeds} />
-                <StatCard title="Admitted Patients" count={dashboardData.occupiedBeds} />
-                <StatCard title="Free Beds" count={getFreeBeds(dashboardData)} />
-                <StatCard title="Bed Occupancy" count={getBedOccupancy(dashboardData)} other="%" />
-              </>
-            ) : (
-              <></>
-            )}
-          </>
-        </div>
-        <div className={styles.contentSection}>
-          {loading ? (
-            <>
-              <InlineLoading description="Fetching Data...please wait...." />
-            </>
-          ) : (
-            <>
-              <Tabs>
-                <TabList contained>
-                  <Tab>Admission Requests</Tab>
-                  {/*
-
-                     <Tab>Bed Assignment Requests</Tab>
-                    */}
-
-                  <Tab>Admitted</Tab>
-                  <Tab>Awaiting Discharge</Tab>
-                  <Tab>Discharged</Tab>
-                </TabList>
-                <TabPanels>
-                  <TabPanel>
-                    {admissionRequests ? (
-                      <AdmissionsRequestList
-                        admissionRequests={admissionRequests}
-                        bedLayouts={admittedPatientsData}
-                        refresh={handleRefresh}
-                      />
-                    ) : (
-                      <></>
-                    )}
-                  </TabPanel>
-                  {/* 
-                      <TabPanel>
-                   <BedAssignmentRequestList locationUuid={locationUuid} refresh={handleRefresh}/>
-                  </TabPanel>
-
-                    */}
-
-                  <TabPanel>
-                    {admittedPatientsData ? (
-                      <AdmittedPatientsList admittedPatientsData={admitted} refresh={handleRefresh} />
-                    ) : (
-                      <></>
-                    )}
-                  </TabPanel>
-                  <TabPanel>
-                    {admittedPatientsData ? (
-                      <AwaitingDischargeList
-                        locationUuid={locationUuid}
-                        refresh={handleRefresh}
-                        facilityBills={facilityBills}
-                      />
-                    ) : (
-                      <></>
-                    )}
-                  </TabPanel>
-                  <TabPanel>
-                    {sortedDischargeEncounters ? (
-                      <>
-                        <DischargedList dischargedEncounters={sortedDischargeEncounters} refresh={handleRefresh} />
-                      </>
-                    ) : (
-                      <></>
-                    )}
-                  </TabPanel>
-                </TabPanels>
-              </Tabs>
-            </>
-          )}
+          <StatCard title="Number of beds" label="Ward" count={dashboardData?.totalBeds ?? 0} loading={firstLoad} />
+          <StatCard
+            title="Admitted patients"
+            label="Now"
+            count={dashboardData?.occupiedBeds ?? 0}
+            loading={firstLoad}
+          />
+          <StatCard
+            title="Free beds"
+            label="Now"
+            count={dashboardData ? getFreeBeds(dashboardData) : 0}
+            loading={firstLoad}
+          />
+          <StatCard
+            title="Bed occupancy"
+            label="Now"
+            count={dashboardData ? getBedOccupancy(dashboardData) : 0}
+            other="%"
+            loading={firstLoad}
+          />
         </div>
       </div>
-    </>
+
+      {/* ---------- Lists: edge-to-edge tab band, like the Triage room tabs ---------- */}
+      <div className={styles.contentSection}>
+        {firstLoad ? (
+          <div aria-busy="true" aria-label="Loading admissions">
+            <div className={styles.tabSkeleton}>
+              <SkeletonText className={styles.tabSkeletonText} />
+            </div>
+            <div className={styles.tablePanel}>
+              <DataTableSkeleton columnCount={6} rowCount={5} showHeader={false} showToolbar={false} />
+            </div>
+          </div>
+        ) : (
+          <Tabs>
+            <TabList contained aria-label="Admission lists">
+              {tabs.map((t) => (
+                <Tab key={t.label}>
+                  {t.label} {t.count !== undefined && <span className={styles.tabCount}>{t.count}</span>}
+                </Tab>
+              ))}
+            </TabList>
+            <TabPanels>
+              {tabs.map((t) => (
+                <TabPanel key={t.label}>
+                  <div className={styles.tablePanel}>{t.content}</div>
+                </TabPanel>
+              ))}
+            </TabPanels>
+          </Tabs>
+        )}
+      </div>
+    </div>
   );
 };
 export default AdmissionsDashboard;

@@ -4,16 +4,22 @@ import styles from './daily-bookings-filter.component.scss';
 import { type BookingFilter } from '../../types';
 import { useSession } from '@openmrs/esm-framework';
 
+/** Values sent to the server stay as they were; only what staff read is tidied. */
+const DEPARTMENTS = [{ text: 'HIV' }, { text: 'CDM' }, { text: 'ONCOLOGY' }];
+const DEPARTMENT_LABELS: Record<string, string> = { HIV: 'HIV', CDM: 'CDM', ONCOLOGY: 'Oncology' };
+
 interface DailyBookingsFilterProps {
   filterSelected: (filters: BookingFilter) => void;
 }
 const DailyBookingsFilter: React.FC<DailyBookingsFilterProps> = ({ filterSelected }) => {
-  const dateRef = useRef<string>('');
+  // Today by default, so staff usually only need to pick a department.
+  const today = useRef(new Date()).current;
+  const dateRef = useRef<string>(today.toLocaleDateString('en-CA'));
   const departmentRef = useRef<string>();
   const session = useSession();
   const locationUuid = session.sessionLocation.uuid;
   const handleDateChange = (dateSelected: Date[]) => {
-    dateRef.current = new Date(dateSelected[0]).toLocaleDateString('en-CA');
+    dateRef.current = dateSelected?.[0] ? new Date(dateSelected[0]).toLocaleDateString('en-CA') : '';
   };
   const handleDepartmentChange = (selectedDept: OnChangeData<{ text: string }>) => {
     departmentRef.current = selectedDept.selectedItem.text;
@@ -34,40 +40,30 @@ const DailyBookingsFilter: React.FC<DailyBookingsFilterProps> = ({ filterSelecte
             <DatePicker
               datePickerType="single"
               locale="en"
+              dateFormat="d/m/Y"
+              value={today}
               onChange={handleDateChange}
               onClose={() => {}}
               onOpen={() => {}}
             >
-              <DatePickerInput id="date-picker-single" labelText="Date" placeholder="mm/dd/yyyy" />
+              <DatePickerInput id="date-picker-single" labelText="Date" placeholder="dd/mm/yyyy" />
             </DatePicker>
           </div>
           <div className={styles.filterFormGroup}>
             <Dropdown
               id="department"
               invalidText="invalid selection"
-              itemToString={(item) => item.text}
+              itemToString={(item) => (item ? (DEPARTMENT_LABELS[item.text] ?? item.text) : '')}
               onChange={handleDepartmentChange}
-              items={[
-                {
-                  text: 'HIV',
-                },
-                {
-                  text: 'CDM',
-                },
-                {
-                  text: 'ONCOLOGY',
-                },
-              ]}
-              label="Select Department"
+              items={DEPARTMENTS}
+              label="Choose a department"
               titleText="Department"
               type="default"
               warnText=""
             />
           </div>
-        </div>
-        <div className={styles.filterRow}>
-          <div className={styles.filterFormGroup}>
-            <Button kind="primary" onClick={handeleGenerateFilters}>
+          <div className={styles.filterAction}>
+            <Button kind="primary" size="md" onClick={handeleGenerateFilters}>
               Generate
             </Button>
           </div>

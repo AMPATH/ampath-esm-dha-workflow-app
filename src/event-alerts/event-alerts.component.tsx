@@ -1,5 +1,4 @@
 import React, { useEffect, useState } from 'react';
-import '@carbon/styles/css/styles.css';
 import styles from './event-alerts.component.scss';
 import { type DetectedIssueBundleEntry, type DetetectedIssesDto, type EventAlertData } from './types/index';
 import { fetchDetectedIssues } from './events-alerts.resource';
@@ -40,6 +39,10 @@ function EventAlerts() {
            eventTitle = `${eventIdArr[1]} ${eventIdArr[0]} :`
      } 
      return formatToTitleCase(eventTitle);
+  }
+
+  if (!eventBubdleEntry?.length) {
+    return null;
   }
 
   return (

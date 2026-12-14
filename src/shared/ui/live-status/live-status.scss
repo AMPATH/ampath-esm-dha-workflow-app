@@ -1,0 +1,132 @@
+@use '@carbon/layout';
+@use '@carbon/type';
+@use '@carbon/colors';
+@use '@openmrs/esm-styleguide/src/vars' as *;
+@use '../../styles/brand';
+
+.liveStatus {
+  display: flex;
+  align-items: center;
+  column-gap: layout.$spacing-04;
+}
+
+.status {
+  @include type.type-style('label-01');
+  display: inline-flex;
+  align-items: center;
+  column-gap: layout.$spacing-03;
+  color: $text-02;
+  white-space: nowrap;
+}
+
+/* Green "live" dot with a soft pulse */
+.statusDot {
+  position: relative;
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  background-color: colors.$green-50;
+
+  &::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    background-color: inherit;
+    animation: pulse 2s ease-out infinite;
+  }
+}
+
+/* Past date range: grey dot, no pulse */
+.statusStatic .statusDot {
+  background-color: $ui-04;
+
+  &::after {
+    animation: none;
+  }
+}
+
+/* Last refresh failed: amber, no pulse */
+.statusStale {
+  color: colors.$orange-70;
+  font-weight: 600;
+
+  .statusDot {
+    background-color: colors.$orange-40;
+
+    &::after {
+      animation: none;
+    }
+  }
+}
+
+@keyframes pulse {
+  from {
+    transform: scale(1);
+    opacity: 0.6;
+  }
+  to {
+    transform: scale(2.6);
+    opacity: 0;
+  }
+}
+
+.refreshButton {
+  @include type.type-style('body-compact-01');
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  column-gap: layout.$spacing-03;
+  height: 2rem;
+  min-width: 8rem; /* same width for "Refresh" and "Refreshing" */
+  padding: 0 layout.$spacing-04;
+  border: 1px solid $ui-03;
+  background-color: $ui-02;
+  color: $ui-05;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    border-color 120ms,
+    color 120ms;
+
+  svg {
+    fill: currentColor;
+  }
+
+  &:hover:not(:disabled) {
+    border-color: brand.$brand;
+    color: brand.$brand;
+  }
+
+  &:focus-visible {
+    outline: 2px solid brand.$brand;
+    outline-offset: 1px;
+  }
+
+  &:disabled {
+    color: $text-02;
+    cursor: progress;
+  }
+}
+
+.spin {
+  animation: spin 0.9s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.statusSkeleton {
+  width: 9rem !important;
+  margin: 0 !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .statusDot::after,
+  .spin {
+    animation: none;
+  }
+}

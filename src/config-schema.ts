@@ -200,6 +200,24 @@ export const configSchema = {
     _type: Type.String,
     _default: '49df844d-79c0-40fc-8ca9-c27d6391f647',
   },
+  autoRefreshIntervalSeconds: {
+    _type: Type.Number,
+    _description:
+      'How often the queue and registration pages refresh themselves while open and in use. Keep this modest: every open screen at every facility calls the server at this rate. 0 turns auto-refresh off (the Refresh button still works).',
+    _default: 120,
+  },
+  autoRefreshIdleMinutes: {
+    _type: Type.Number,
+    _description:
+      'Pause auto-refresh after this many minutes without mouse or keyboard activity; it resumes (and catches up) as soon as someone uses the page. 0 never pauses.',
+    _default: 10,
+  },
+  facilityRegistryCodeAttributeTypeUuid: {
+    _type: Type.String,
+    _description:
+      'Location attribute type holding the facility registry code used to look up the facility (Keph level, license status) in the HIE facility registry.',
+    _default: '124a2571-43de-40f3-829a-0e0352360891',
+  },
   pmfSchemeNames: {
     _type: Type.Array,
     _default: ['POMSF', 'USALAMA', 'TSC'],
@@ -416,6 +434,9 @@ export interface ConfigObject {
   mobileMoneyPaymentModeUuid: string;
   subBenefitCodesWithHiddenClaimWidget: Array<string>;
   startClaimVisitLocationAttributeUuid: string;
+  autoRefreshIntervalSeconds: number;
+  autoRefreshIdleMinutes: number;
+  facilityRegistryCodeAttributeTypeUuid: string;
   pmfSchemeNames: Array<string>;
   shrResourceTypes: Array<ShrResourceTypeConfig>;
   electivePreauth: {

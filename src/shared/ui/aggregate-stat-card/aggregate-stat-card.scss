@@ -1,42 +1,159 @@
-.aggregateStatsCard{
+@use '@carbon/layout';
+@use '@carbon/type';
+@use '@carbon/colors';
+@use '@openmrs/esm-styleguide/src/vars' as *;
+@use '../../styles/brand';
+
+/* O3 summary-tile anatomy, wider: total on the left, rooms on the right */
+.aggregateStatsCard {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  height: 100%;
+  min-height: 7.875rem;
+  padding: layout.$spacing-05;
+  border: 1px solid $ui-03;
+  border-radius: 4px;
+  background-color: $ui-02;
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 2rem;
+}
+
+.headerLabel {
+  @include type.type-style('heading-compact-01');
+  color: $text-02;
+}
+
+/* Same link style as the O3 summary tiles ("View all →") */
+.detailsLink {
+  @include type.type-style('body-compact-01');
+  display: inline-flex;
+  align-items: center;
+  column-gap: layout.$spacing-03;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: brand.$brand;
+  cursor: pointer;
+
+  svg {
+    fill: brand.$brand;
+  }
+
+  &:hover {
+    text-decoration: underline;
+  }
+
+  &:focus-visible {
+    outline: 2px solid brand.$brand;
+    outline-offset: 2px;
+  }
+}
+
+.body {
+  display: grid;
+  grid-template-columns: minmax(7rem, auto) minmax(0, 1fr);
+  align-items: end;
+  column-gap: layout.$spacing-06;
+}
+
+.totalsLabel {
+  @include type.type-style('label-01');
+  color: $text-02;
+}
+
+.totalsValue {
+  @include type.type-style('heading-04');
+  margin: 0;
+  color: $ui-05;
+  font-variant-numeric: tabular-nums;
+}
+
+.footnote {
+  margin-top: layout.$spacing-02;
+}
+
+/* Custom right-hand content (e.g. a trend), same divider as the room breakdown */
+.aside {
+  min-width: 0;
+  padding-left: layout.$spacing-06;
+  border-left: 1px solid $ui-03;
+}
+
+/* Skeletons while loading: same footprint as the number and the breakdown */
+.valueSkeleton {
+  width: 4rem !important;
+  height: 2.25rem !important;
+  margin: layout.$spacing-02 0 0 !important;
+}
+
+.breakdownSkeleton {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding-left: layout.$spacing-06;
+  border-left: 1px solid $ui-03;
+
+  :global(.cds--skeleton__text) {
+    margin-bottom: layout.$spacing-03;
+  }
+}
+
+/* Per-room breakdown: dotted leaders between room and count */
+.breakdown {
+  display: flex;
+  flex-direction: column;
+  row-gap: layout.$spacing-02;
+  margin: 0;
+  padding: 0 0 0 layout.$spacing-06;
+  border-left: 1px solid $ui-03;
+  list-style: none;
+
+  li {
+    @include type.type-style('body-compact-01');
     display: flex;
-    flex-direction: row;
-    width: 100%;
-    border-radius: 12px;
-    border: 1px solid #d2d2d2;
-    min-height: 100px;
-    padding: 10px 10px;
-    column-gap: 10px;
-    .aggregateStatsCardHeader{
-        display: flex;
-        flex-direction: column;
-        width: 50%;
-        column-gap: 3px;
+    align-items: baseline;
+    column-gap: layout.$spacing-03;
+    color: $text-02;
+
+    &::after {
+      content: '';
+      order: 1;
+      flex: 1;
+      border-bottom: 1px dotted $ui-04;
     }
-    .stats{
-        display: flex;
-        flex-direction: column;
-        width: 50%;
-        font-size: 14px;
-        row-gap: 5px;
-       .statDetails{
-        display: flex;
-        flex-direction: row;
-        width: 100%;
-        .title{
-           width: 90%;
-        }
-        .count{
-            width: 10%;
-        }
+
+    strong {
+      order: 2;
+      color: $ui-05;
+      font-variant-numeric: tabular-nums;
     }
-    }
+  }
 }
 
-.totalCount{
-    color: rgb(15, 98, 254);
+.room {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-.totalCount:hover{
-    cursor: pointer;
+/* Phones: the number on top, the breakdown / chart underneath at full width */
+@media (max-width: 42rem) {
+  .body {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: layout.$spacing-04;
+  }
+
+  .breakdown,
+  .aside,
+  .breakdownSkeleton {
+    padding: layout.$spacing-04 0 0;
+    border-left: 0;
+    border-top: 1px solid $ui-03;
+  }
 }

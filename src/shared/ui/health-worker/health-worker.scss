@@ -1,0 +1,250 @@
+@use '../../styles/brand';
+@use '@carbon/layout';
+@use '@carbon/type';
+@use '@carbon/colors';
+@use '@openmrs/esm-styleguide/src/vars' as *;
+
+/* Same look as the pages: grey background, white cards (OverviewCard), 16px rhythm */
+.layout {
+  @include brand.carbon-tokens;
+  display: flex;
+  flex-direction: column;
+  row-gap: layout.$spacing-05;
+  min-height: 100%;
+  padding: layout.$spacing-05;
+  background-color: $ui-01;
+}
+
+.notice {
+  max-width: none;
+}
+
+.source {
+  @include type.type-style('label-01');
+  color: $text-02;
+}
+
+.tag {
+  margin: 0;
+}
+
+/* ---------- Profile: avatar · name / PUID · current license ---------- */
+.profile {
+  /* icon · name / PUID · current license; on phones the license drops under the name */
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: layout.$spacing-05;
+}
+
+.avatar {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 3.5rem;
+  height: 3.5rem;
+  border-radius: 50%;
+  color: brand.$brand;
+  background-color: brand.$brand-tint-10;
+}
+
+.identity {
+  display: flex;
+  flex-direction: column;
+  row-gap: layout.$spacing-02;
+  min-width: 0;
+}
+
+.nameRow {
+  display: flex;
+  align-items: center;
+  column-gap: layout.$spacing-03;
+}
+
+.name {
+  @include type.type-style('heading-03');
+  margin: 0;
+  color: $ui-05;
+}
+
+.puid {
+  @include type.type-style('code-02');
+  margin: 0;
+  color: $text-02;
+}
+
+/* Current license: plain text, right-aligned. Only the headline takes a colour, and only when
+   it needs action (orange: 30 days or less, red: expired). */
+.currentLicense {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  row-gap: layout.$spacing-01;
+  margin-left: auto;
+  text-align: right;
+}
+
+.currentLabel {
+  @include type.type-style('label-01');
+  color: $text-02;
+}
+
+.currentValue {
+  @include type.type-style('heading-03');
+  margin: 0;
+  color: $ui-05;
+}
+
+.license_expiring .currentValue {
+  color: colors.$orange-60;
+}
+
+.license_expired .currentValue {
+  color: colors.$red-60;
+}
+
+.currentDates {
+  @include type.type-style('body-compact-01');
+  color: $text-02;
+}
+
+/* ---------- Facts: plain label / value pairs, 3 across, under a thin rule ---------- */
+.facts {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: layout.$spacing-05 layout.$spacing-07;
+  margin: 0;
+  padding-top: layout.$spacing-05;
+  border-top: 1px solid $ui-03;
+}
+
+.fact {
+  display: flex;
+  flex-direction: column;
+  row-gap: layout.$spacing-02;
+  min-width: 0;
+
+  dt {
+    @include type.type-style('label-01');
+    color: $text-02;
+  }
+
+  dd {
+    @include type.type-style('body-compact-01');
+    margin: 0;
+    color: $ui-05;
+    /* break long values (emails) only when they can't fit, not mid-word by default */
+    overflow-wrap: break-word;
+  }
+}
+
+.missing {
+  font-style: italic;
+  color: $text-02;
+}
+
+/* ---------- Licenses table: square, bordered, like the queue table ---------- */
+.tableContainer {
+  border: 1px solid $ui-03;
+
+  :global(.cds--data-table-content) {
+    overflow-x: auto;
+  }
+
+  :global(.cds--data-table) {
+    background-color: $ui-02;
+  }
+
+  :global(.cds--data-table thead tr th) {
+    background-color: $ui-01;
+  }
+}
+
+.nowrap {
+  white-space: nowrap;
+}
+
+.licenseNo {
+  @include type.type-style('code-01');
+}
+
+.empty {
+  @include type.type-style('body-compact-01');
+  margin: 0;
+  color: $text-02;
+}
+
+/* ---------- Narrow drawer / small screens ---------- */
+@media (max-width: 66rem) {
+  .facts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 42rem) {
+  .layout {
+    padding: layout.$spacing-03;
+  }
+
+  .profile {
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: layout.$spacing-04;
+  }
+
+  .avatar {
+    width: 2.5rem;
+    height: 2.5rem;
+  }
+
+  .currentLicense {
+    grid-column: 1 / -1;
+    align-items: flex-start;
+    margin-left: 0;
+    text-align: left;
+  }
+
+  .facts {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* Licenses: keep license no., valid until and status; type and start date are secondary */
+  .secondaryCol {
+    display: none;
+  }
+}
+
+/* ---------- Loading skeleton: bars sized like the values they stand in for ---------- */
+.nameSkeleton {
+  width: 14rem !important;
+  max-width: 100%;
+  height: 1.5rem !important;
+  margin: 0 0 layout.$spacing-03 !important;
+}
+
+.puidSkeleton {
+  width: 8rem !important;
+  margin: 0 !important;
+}
+
+.currentSkeleton {
+  width: 7rem !important;
+  height: 1.5rem !important;
+  margin: layout.$spacing-02 0 layout.$spacing-03 !important;
+}
+
+.datesSkeleton {
+  width: 9rem !important;
+  margin: 0 !important;
+}
+
+.factSkeleton {
+  width: 9rem !important;
+  max-width: 100%;
+  margin: layout.$spacing-02 0 0 !important;
+}
+
+.cellSkeleton {
+  width: 70% !important;
+  margin: 0 !important;
+}

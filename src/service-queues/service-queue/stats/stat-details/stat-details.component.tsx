@@ -9,9 +9,11 @@ interface StatDetailsProps {
   queueEntries: QueueEntryResult[];
   report: ServiceQueueDailyReport[];
   onStatDetailsRequest: () => void;
+  /** First load: skeleton numbers instead of zeros. */
+  loading?: boolean;
 }
 
-const StatDetails: React.FC<StatDetailsProps> = ({ queueEntries, report, onStatDetailsRequest }) => {
+const StatDetails: React.FC<StatDetailsProps> = ({ queueEntries, report, onStatDetailsRequest, loading = false }) => {
   const patientsInWaiting = useMemo(() => getCategoryTotal(['WAITING']), [queueEntries]);
   const patientsAttendedTo = useMemo(() => getCategoryTotal(['IN SERVICE', 'COMPLETED']), [queueEntries]);
   const patientsCheckedIn = useMemo(() => getTotalCheckedIn(), [report]);
@@ -48,14 +50,16 @@ const StatDetails: React.FC<StatDetailsProps> = ({ queueEntries, report, onStatD
     <div className={styles.statsSection}>
       <div className={styles.aggregate}>
         <AgregateStatCard
-          title="Total Checked In"
+          title="Total checked in"
+          label="Today"
           totalCount={patientsCheckedIn ?? 0}
           stats={aggregateStats}
           onStatDetailsRequest={onStatDetailsRequest}
+          loading={loading}
         />
       </div>
-      <StatCard title="Patients in waiting" count={patientsInWaiting ?? 0} />
-      <StatCard title="Patients attended to" count={patientsAttendedTo ?? 0} />
+      <StatCard title="Patients in waiting" label="Now" count={patientsInWaiting ?? 0} loading={loading} />
+      <StatCard title="Patients attended to" label="Today" count={patientsAttendedTo ?? 0} loading={loading} />
     </div>
   );
 };

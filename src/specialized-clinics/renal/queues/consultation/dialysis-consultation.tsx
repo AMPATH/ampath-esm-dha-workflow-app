@@ -7,7 +7,12 @@ const RenalConsultation: React.FC<RenalConsultationProps> = () => {
   return (
     <>
       <div>
-        <ServiceQueueComponent serviceTypeUuid={QUEUE_SERVICE_UUIDS.DIALYSIS_CONSULTATION_SERVICE_UUID} title="Renal Consultation" />
+        <ServiceQueueComponent
+          serviceTypeUuid={QUEUE_SERVICE_UUIDS.DIALYSIS_CONSULTATION_SERVICE_UUID}
+          title="Renal Consultation"
+          showTitle={false}
+          fullBleed
+        />
       </div>
     </>
   );
