@@ -113,56 +113,56 @@ export function generateAmrsPersonPayload(hieClient: HieClient): CreatePersonDto
       createPersonPayload['dead'] = hieClient.is_alive === 0 ? true : false;
     }
     if (d === 'deceased_datetime') {
-      if (hieClient.deceased_datetime.length > 0) {
+      if (hieClient.deceased_datetime?.length > 0) {
         createPersonPayload['deathDate'] = hieClient.deceased_datetime;
       }
     }
-    if (d === 'country' && hieClient.country.length > 0) {
+    if (d === 'country' && hieClient.country?.length > 0) {
       addresses['country'] = hieClient.country;
       addresses['address1'] = hieClient.country;
     }
-    if (d === 'place_of_birth' && hieClient.place_of_birth.length > 0) {
+    if (d === 'place_of_birth' && hieClient.place_of_birth?.length > 0) {
       addresses['address10'] = hieClient.place_of_birth;
     }
-    if (d === 'county' && hieClient.county.length > 0) {
+    if (d === 'county' && hieClient.county?.length > 0) {
       addresses['countyDistrict'] = hieClient.county;
     }
-    if (d === 'sub_county' && hieClient.sub_county.length > 0) {
+    if (d === 'sub_county' && hieClient.sub_county?.length > 0) {
       addresses['address2'] = hieClient.sub_county;
       addresses['stateProvince'] = hieClient.sub_county;
     }
-    if (d === 'ward' && hieClient.ward.length > 0) {
+    if (d === 'ward' && hieClient.ward?.length > 0) {
       addresses['address7'] = hieClient.ward;
       addresses['address4'] = hieClient.ward;
     }
-    if (d === 'village_estate' && hieClient.village_estate.length > 0) {
+    if (d === 'village_estate' && hieClient.village_estate?.length > 0) {
       addresses['cityVillage'] = hieClient.village_estate;
     }
-    if (d === 'longitude' && hieClient.longitude.length > 0) {
+    if (d === 'longitude' && hieClient.longitude?.length > 0) {
       addresses['longitude'] = hieClient.longitude;
     }
-    if (d === 'latitude' && hieClient.latitude.length > 0) {
+    if (d === 'latitude' && hieClient.latitude?.length > 0) {
       addresses['latitude'] = hieClient.latitude;
     }
-    if (d === 'place_of_birth' && hieClient.place_of_birth.length > 0) {
+    if (d === 'place_of_birth' && hieClient.place_of_birth?.length > 0) {
       attributes.push({
         value: hieClient.place_of_birth,
         attributeType: PersonAttributeTypeUuids.PLACE_OF_BIRTH_UUID,
       });
     }
-    if (d === 'phone' && hieClient.phone.length > 0) {
+    if (d === 'phone' && hieClient.phone?.length > 0) {
       attributes.push({
         value: hieClient.phone,
         attributeType: PersonAttributeTypeUuids.CONTACT_PHONE_NUMBER_UUID,
       });
     }
-    if (d === 'email' && hieClient.email.length > 0) {
+    if (d === 'email' && hieClient.email?.length > 0) {
       attributes.push({
         value: hieClient.email,
         attributeType: PersonAttributeTypeUuids.CONTACT_EMAIL_ADDRESS_UUID,
       });
     }
-    if (d === 'civil_status' && hieClient.civil_status.length > 0) {
+    if (d === 'civil_status' && hieClient.civil_status?.length > 0) {
       attributes.push({
         value: getAmrsConceptUuidFromField(hieClient.civil_status),
         attributeType: PersonAttributeTypeUuids.CIVIL_STATUS_UUID,
@@ -174,7 +174,7 @@ export function generateAmrsPersonPayload(hieClient: HieClient): CreatePersonDto
         attributeType: PersonAttributeTypeUuids.CLIENT_REGISTRY_ID_UUID,
       });
     }
-    if (d === 'citizenship' && hieClient.citizenship) {
+    if (d === 'citizenship' && hieClient.citizenship?.length > 0) {
       attributes.push({
         value: hieClient.citizenship,
         attributeType: PersonAttributeTypeUuids.CITIZENSHIP_UUID,
@@ -182,25 +182,27 @@ export function generateAmrsPersonPayload(hieClient: HieClient): CreatePersonDto
     }
   });
   // Add next of kin details
-  const nextOfKinAndAlternativeAttributes = generateNextOfKinAndAlternateContactDetails(hieClient.alternative_contacts);
+  const nextOfKinAndAlternativeAttributes = generateNextOfKinAndAlternateContactDetails(
+    hieClient?.alternative_contacts,
+  );
   attributes = [...attributes, ...nextOfKinAndAlternativeAttributes];
-  if (Object.keys(namesAttribute).length > 0) {
+  if (Object.keys(namesAttribute)?.length > 0) {
     createPersonPayload['names'] = [namesAttribute];
   }
-  if (Object.keys(addresses).length > 0) {
+  if (Object.keys(addresses)?.length > 0) {
     createPersonPayload['addresses'] = [addresses];
   }
-  if (attributes.length > 0) {
+  if (attributes?.length > 0) {
     createPersonPayload['attributes'] = attributes;
   }
   return createPersonPayload;
 }
 function generateNextOfKinAndAlternateContactDetails(alternativeContacts: AlternateContact[]) {
   const attributes = [];
-  const alterNativeClientContact = alternativeContacts.find((a) => {
+  const alterNativeClientContact = alternativeContacts?.find((a) => {
     return a.relationship === 'Alternative Phone Number';
   });
-  const nextOfKinContact = alternativeContacts.find((a) => {
+  const nextOfKinContact = alternativeContacts?.find((a) => {
     return a.remarks === 'Next Of Kin';
   });
   if (alterNativeClientContact) {
