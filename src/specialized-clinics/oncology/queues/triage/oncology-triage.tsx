@@ -7,7 +7,12 @@ const OncologyTriage: React.FC<OncologyTriageProps> = () => {
   return (
     <>
       <div>
-        <ServiceQueueComponent serviceTypeUuid={QUEUE_SERVICE_UUIDS.ONCOLOGY_TRIAGE_SERVICE_UUID} title="Oncology Triage" />
+        <ServiceQueueComponent
+          serviceTypeUuid={QUEUE_SERVICE_UUIDS.ONCOLOGY_TRIAGE_SERVICE_UUID}
+          title="Oncology Triage"
+          showTitle={false}
+          fullBleed
+        />
       </div>
     </>
   );

@@ -1,39 +1,83 @@
 import React from 'react';
+import { SkeletonText } from '@carbon/react';
+import { ArrowRight } from '@carbon/react/icons';
 import styles from './aggregate-stat-card.scss';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@carbon/react';
 
 interface AgregateStatCardProps {
   title: string;
-  totalCount: number;
-  stats: { title: string; count: number }[];
-  onStatDetailsRequest: () => void;
+  totalCount: number | string;
+  stats?: { title: string; count: number }[];
+  /** Omit to hide the link (e.g. nothing to list yet). */
+  onStatDetailsRequest?: () => void;
+  /** Link text; defaults to "View patients". */
+  detailsLabel?: string;
+  /** Small label above the number, e.g. "Today". */
+  label?: string;
+  /** One short supporting line under the number, e.g. a comparison pill. */
+  footnote?: React.ReactNode;
+  /** Custom right-hand content instead of the per-room breakdown (e.g. a small trend chart). */
+  aside?: React.ReactNode;
+  /** Extra class for page-specific tweaks (e.g. square corners inside a card). */
+  className?: string;
+  /** First load: skeleton number and breakdown instead of values. */
+  loading?: boolean;
 }
 
-const AgregateStatCard: React.FC<AgregateStatCardProps> = ({ title, totalCount, stats, onStatDetailsRequest }) => {
+/** O3 summary tile with a "View patients" link and a per-room breakdown on the right. */
+const AgregateStatCard: React.FC<AgregateStatCardProps> = ({
+  title,
+  totalCount,
+  stats = [],
+  onStatDetailsRequest,
+  detailsLabel = 'View patients',
+  label,
+  footnote,
+  aside,
+  className,
+  loading = false,
+}) => {
   if (!title) {
     return <></>;
   }
   return (
-    <div className={styles.aggregateStatsCard}>
-      <div className={styles.aggregateStatsCardHeader}>
-        <h5>{title}</h5>
-        <h1 className={styles.totalCount} onClick={onStatDetailsRequest}>
-          {totalCount}
-        </h1>
+    <div className={`${styles.aggregateStatsCard} ${className ?? ''}`} aria-busy={loading || undefined}>
+      <div className={styles.header}>
+        <span className={styles.headerLabel}>{title}</span>
+        {onStatDetailsRequest && !loading && (
+          <button type="button" className={styles.detailsLink} onClick={onStatDetailsRequest}>
+            {detailsLabel} <ArrowRight size={16} />
+          </button>
+        )}
       </div>
-      <div className={styles.stats}>
-        {stats.map((val, index) => {
-          return (
-            <>
-              <div className={styles.statDetails}>
-                <div className={styles.title}>{val.title} :</div>
-                <div className={styles.count}>
-                  <strong>{val.count}</strong>
-                </div>
-              </div>
-            </>
-          );
-        })}
+      <div className={styles.body}>
+        <div>
+          {label && <span className={styles.totalsLabel}>{label}</span>}
+          {loading ? (
+            <SkeletonText heading className={styles.valueSkeleton} />
+          ) : (
+            <p className={styles.totalsValue}>{totalCount}</p>
+          )}
+          {footnote && !loading && <div className={styles.footnote}>{footnote}</div>}
+        </div>
+        {loading ? (
+          <div className={styles.breakdownSkeleton} aria-hidden>
+            <SkeletonText />
+            <SkeletonText width="80%" />
+          </div>
+        ) : aside ? (
+          <div className={styles.aside}>{aside}</div>
+        ) : (
+          stats.length > 0 && (
+            <ul className={styles.breakdown} aria-label={`${title} by room`}>
+              {stats.map((s) => (
+                <li key={s.title}>
+                  <span className={styles.room}>{s.title}</span>
+                  <strong>{s.count}</strong>
+                </li>
+              ))}
+            </ul>
+          )
+        )}
       </div>
     </div>
   );

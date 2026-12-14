@@ -1,5 +1,4 @@
 import React, { useState } from 'react';
-import '@carbon/styles/css/styles.css';
 import AlertBanner from '../../shared/ui/alert-banner/alert-banner';
 
 interface eventAlertProps{

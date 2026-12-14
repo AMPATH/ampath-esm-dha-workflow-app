@@ -16,24 +16,44 @@ const QueueRoom: React.FC<QueueRoomProps> = ({ serviceUuid, defaultMenuKey, over
   const { data: queuesData, isLoading: isLoadingQueues } = useQueues(serviceUuid);
   const [checkedInRoomUuids, setCheckedInRoomUuids] = useState([]);
 
-  return <Stack orientation='horizontal' gap={1} className={styles.cardContainer}>
-    {
-      isLoadingQueues ? <InlineLoading /> : queuesData.data.results.map((queue, index) => (
-        <MetricsCard key={index} >
-          <Stack as="div" orientation='horizontal' gap={4} className={styles.cardHeaderStack}>
-            <p>{queue.display}</p>
-            <Tag type="blue" size="sm">
-              0 patient(s)
-            </Tag>
-            <Button kind={checkedInRoomUuids.includes(queue.uuid) ? 'danger' : 'primary'} size='sm' onClick={() => setCheckedInRoomUuids((prev) => (prev.includes(queue.uuid) ? prev.filter(q => q !== queue.uuid) : [...prev, queue.uuid]))}> {!checkedInRoomUuids.includes(queue.uuid) ? 'Check in' : 'Check out'}</Button>
-          </Stack>
-          <MetricsCardBody>
-            <Room checkedInRoomUuids={checkedInRoomUuids} queueUuid={queue.uuid} overflowMenuKeys={overflowMenuKeys} defaultMenuKey={defaultMenuKey}/>
-          </MetricsCardBody>
-        </MetricsCard>
-      ))
-    }
-  </Stack>
-}
+  return (
+    <Stack orientation="horizontal" gap={1} className={styles.cardContainer}>
+      {isLoadingQueues ? (
+        <InlineLoading />
+      ) : (
+        queuesData.data.results.map((queue, index) => (
+          <MetricsCard key={index}>
+            <Stack as="div" orientation="horizontal" gap={4} className={styles.cardHeaderStack}>
+              <p>{queue.display}</p>
+              <Tag type="blue" size="sm">
+                0 patient(s)
+              </Tag>
+              <Button
+                kind={checkedInRoomUuids.includes(queue.uuid) ? 'danger' : 'primary'}
+                size="sm"
+                onClick={() =>
+                  setCheckedInRoomUuids((prev) =>
+                    prev.includes(queue.uuid) ? prev.filter((q) => q !== queue.uuid) : [...prev, queue.uuid],
+                  )
+                }
+              >
+                {' '}
+                {!checkedInRoomUuids.includes(queue.uuid) ? 'Check in' : 'Check out'}
+              </Button>
+            </Stack>
+            <MetricsCardBody>
+              <Room
+                checkedInRoomUuids={checkedInRoomUuids}
+                queueUuid={queue.uuid}
+                overflowMenuKeys={overflowMenuKeys}
+                defaultMenuKey={defaultMenuKey}
+              />
+            </MetricsCardBody>
+          </MetricsCard>
+        ))
+      )}
+    </Stack>
+  );
+};
 
 export default QueueRoom;

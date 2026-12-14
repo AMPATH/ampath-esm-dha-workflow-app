@@ -1,6 +1,13 @@
+@use '../shared/styles/page-layout' as page;
 .appointmentsLayout{
     display: flex;
     flex-direction: column;
     row-gap: 5px;
     width: 100%;
+}
+.fhwrSection {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    padding: page.$page-gutter-block page.$page-gutter 0;
 }

@@ -1,0 +1,13 @@
+@use '@carbon/layout';
+
+/// The one horizontal gutter every workflow page uses (1rem).
+/// Pages set it on their outer container; inner sections and shared
+/// components (page header, queue list) add no side padding of their own.
+$page-gutter: layout.$spacing-05;
+
+/// Top/bottom padding of a page container: a little tighter than the sides
+/// so the header sits close to the top without crowding the content.
+$page-gutter-block: layout.$spacing-04;
+
+/// Use on a page's outer container: `padding: page.$page-padding;`
+$page-padding: $page-gutter-block $page-gutter;

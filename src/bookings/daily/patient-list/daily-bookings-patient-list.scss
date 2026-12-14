@@ -1,0 +1,133 @@
+@use '@carbon/layout';
+@use '@carbon/type';
+@use '@openmrs/esm-styleguide/src/vars' as *;
+
+.list {
+  display: flex;
+  flex-direction: column;
+  row-gap: layout.$spacing-04;
+  padding: layout.$spacing-04;
+}
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: layout.$spacing-04;
+}
+
+.count {
+  @include type.type-style('body-01');
+  margin: 0;
+  color: $text-02;
+
+  strong {
+    color: $ui-05;
+  }
+}
+
+.search {
+  width: 20rem;
+  max-width: 100%;
+}
+
+.tableWrap {
+  overflow-x: auto;
+  border: 1px solid $ui-03;
+}
+
+.table td {
+  vertical-align: middle;
+}
+
+.indexCol {
+  width: 3rem;
+  color: $text-02;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.name {
+  font-weight: 600;
+}
+
+.phoneMeta {
+  display: none;
+}
+
+.ids {
+  display: flex;
+  flex-direction: column;
+  row-gap: layout.$spacing-01;
+  font-family: var(--cds-code-01-font-family, 'IBM Plex Mono', monospace);
+  font-size: 0.8125rem;
+  white-space: nowrap;
+}
+
+.nowrap {
+  white-space: nowrap;
+}
+
+.muted {
+  color: $text-02;
+  font-weight: 400;
+}
+
+.emptyCell {
+  padding: layout.$spacing-06 !important;
+  color: $text-02;
+  text-align: center;
+}
+
+/* Expanded row: the rest of the record as a tidy label · value grid */
+.details {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr));
+  gap: layout.$spacing-04 layout.$spacing-06;
+  margin: 0;
+  padding: layout.$spacing-03 0;
+}
+
+.detail {
+  min-width: 0;
+
+  dt {
+    @include type.type-style('label-01');
+    color: $text-02;
+  }
+
+  dd {
+    @include type.type-style('body-compact-01');
+    margin: layout.$spacing-01 0 0;
+    color: $ui-05;
+    overflow-wrap: anywhere;
+  }
+}
+
+/* Phones: No. · Name (CCC · phone · program underneath) · RTC date; the rest in the expanded row */
+@media (max-width: 42rem) {
+  .wideOnly {
+    display: none;
+  }
+
+  .search {
+    width: 100%;
+  }
+
+  .phoneMeta:not(:empty) {
+    display: block;
+    margin-top: layout.$spacing-01;
+    color: $text-02;
+    font-size: 0.75rem;
+    font-weight: 400;
+  }
+
+  .details {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .indexCol {
+    width: 2rem;
+  }
+}

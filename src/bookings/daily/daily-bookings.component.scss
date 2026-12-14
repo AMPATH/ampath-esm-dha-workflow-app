@@ -1,38 +1,77 @@
-.bookingsLayout{
-    display: flex;
-    flex-direction: column;
-    padding: 15px 15px;
-    row-gap: 5px;
+@use '@carbon/layout';
+@use '@carbon/type';
+@use '@carbon/colors';
+@use '@openmrs/esm-styleguide/src/vars' as *;
+@use '../../shared/styles/brand';
+@use '../../shared/styles/page-layout' as page;
+@use '../../shared/styles/tabbed-section';
+
+.dailyLayout {
+  display: flex;
+  flex-direction: column;
+  row-gap: layout.$spacing-05;
 }
-.bookingsHeader{
-    display: flex;
-    flex-direction: row;
-    column-gap: 5px;
-    width: 100%;
+
+.contentSection {
+  @include tabbed-section.section;
+  @include tabbed-section.full-bleed;
 }
-.bookingsFilters{
-    display: flex;
-    flex-direction: column;
-    width: 100%;
-    border: 1px double lightgray;
-    padding-top: 10px;
-    padding-bottom: 10px;
-    padding-left: 15px;
-    padding-right: 15px;
-    margin-left: 5px;
-    margin-right: 5px;
-    margin-bottom: 10px;
+
+.tabCount {
+  @include tabbed-section.tab-count;
 }
-.bookingsContent{
-    display: flex;
-    flex-direction: column;
-    width: 100%;
-    row-gap: 15px;
+
+/* Each list sits in the band with the page gutter (the list brings its own search, border and pages) */
+.tablePanel {
+  margin: layout.$spacing-03 calc(#{page.$page-gutter} - #{layout.$spacing-04}) 0;
+
+  :global(.cds--data-table-container) {
+    padding-top: 0;
+  }
 }
-.contentActions{
-    display: flex;
-    flex-direction: row;
-    width: 100%;
-    justify-content: flex-end;
-    column-gap: 5px;
+
+/* The loading skeleton gets the same border as the table it stands in for */
+.tablePanel[aria-busy='true'] {
+  margin-inline: page.$page-gutter;
+  border: 1px solid $ui-03;
+}
+
+/* Centred message (icon · title · one line), like the empty queue */
+.message {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  row-gap: layout.$spacing-03;
+  margin: layout.$spacing-05 page.$page-gutter 0;
+  padding: layout.$spacing-07 layout.$spacing-05;
+  border: 1px solid $ui-03;
+  text-align: center;
+}
+
+.messageIcon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: 50%;
+  background-color: brand.$brand-tint-10;
+  color: brand.$brand;
+}
+
+.messageTitle {
+  @include type.type-style('heading-compact-01');
+  margin: 0;
+  color: $ui-05;
+}
+
+.messageText {
+  @include type.type-style('body-compact-01');
+  margin: 0;
+  color: $text-02;
+}
+
+.messageError .messageIcon {
+  background-color: colors.$red-10;
+  color: colors.$red-60;
 }

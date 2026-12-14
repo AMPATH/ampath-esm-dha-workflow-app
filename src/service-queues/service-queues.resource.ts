@@ -375,7 +375,7 @@ export async function endQueueEntry(entryQueueUuid: string, endedAt: string): Pr
 export async function getRegistrationQueueList(
   locationUuid: string,
   startDate: string,
-  endDate: string
+  endDate: string,
 ): Promise<RegistrationQueueList[]> {
   const etlBaseUrl = await getEtlBaseUrl();
   const reportUrl = `${etlBaseUrl}/queue-entry/registration?locationUuid=${locationUuid}&startDate=${startDate}&endDate=${endDate}`;
@@ -385,8 +385,7 @@ export async function getRegistrationQueueList(
 }
 
 export const useActiveVisitBills = (visitUuid: string | null) => {
-  const representation =
-    'custom:(uuid,status,patient:(uuid),lineItems:(uuid,billableService,priceName,status))';
+  const representation = 'custom:(uuid,status,patient:(uuid),lineItems:(uuid,billableService,priceName,status))';
   const url = visitUuid ? `${restBaseUrl}/billing/bill?visitUuid=${visitUuid}&v=${representation}` : null;
 
   const { data, error, isLoading, isValidating } = useSWR<{

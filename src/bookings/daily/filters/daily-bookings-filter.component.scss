@@ -1,15 +1,52 @@
-.filterLayout{
-    display: flex;
-    flex-direction: column;
-    row-gap: 10px;
-    width: 100%;
+@use '@carbon/layout';
+@use '@openmrs/esm-styleguide/src/vars' as *;
+@use '../../../shared/styles/brand';
+
+/* Grey form box like Registration's search: Date · Department · Generate, compact and left-aligned */
+.filterLayout {
+  @include brand.carbon-tokens;
+
+  padding: layout.$spacing-05;
+  background-color: $ui-01;
+  border: 1px solid $ui-03;
 }
-.filterRow{
-    display: flex;
-    flex-direction: row;
-    column-gap: 5px;
-    width: 100%;
+
+.filterRow {
+  display: grid;
+  grid-template-columns: 12rem 16rem auto;
+  justify-content: start;
+  align-items: end;
+  gap: layout.$spacing-05;
 }
-.filterFormGroup{
-    width: 40%;
+
+.filterFormGroup {
+  min-width: 0;
+
+  /* Full-width date field: Carbon fixes the input at 18rem inside an unstyled span */
+  :global(.cds--date-picker),
+  :global(.cds--date-picker-container),
+  :global(.cds--date-picker-input__wrapper),
+  :global(.cds--date-picker-input__wrapper) > span {
+    width: 100%;
+  }
+
+  :global(.cds--date-picker.cds--date-picker--single) :global(.cds--date-picker__input) {
+    width: 100%;
+  }
+}
+
+.filterAction {
+  display: flex;
+}
+
+/* Phones: one field per row, Generate full width */
+@media (max-width: 42rem) {
+  .filterRow {
+    grid-template-columns: 1fr;
+  }
+
+  .filterAction :global(.cds--btn) {
+    width: 100%;
+    max-width: none;
+  }
 }

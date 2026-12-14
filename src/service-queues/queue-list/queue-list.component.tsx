@@ -1,26 +1,29 @@
 import {
   Button,
-  ComboBox,
+  Dropdown,
   InlineLoading,
   Link,
   OverflowMenu,
   OverflowMenuItem,
+  Pagination,
   Table,
   TableBody,
   TableCell,
   TableHead,
   TableHeader,
   TableRow,
+  Search,
   Tag,
-  TextInput,
+  Tooltip,
 } from '@carbon/react';
+import { Bullhorn, Time } from '@carbon/react/icons';
 import { type QueueEntryResult } from '../../registry/types';
 import React, { useEffect, useMemo, useState } from 'react';
 import styles from './queue-list.component.scss';
 import { QueueEntryPriority, QueueEntryStatus, type TagColor } from '../../types/types';
 import { getTagClassByPriority } from '../../shared/utils/get-tag-type';
 import { useSession } from '@openmrs/esm-framework';
-import { checkInRoom, checkOutRoom, isCheckedIn } from './check-in.service';
+import { CHECKIN_CHANGED_EVENT, CHECKIN_KEY, checkInRoom, checkOutRoom, isCheckedIn } from './check-in.service';
 import { userHasAccess } from '@openmrs/esm-framework';
 import {
   getConsultationClearances,
@@ -38,6 +41,10 @@ interface QueueListProps {
   handleRemovePatient: (queueEntryResult: QueueEntryResult) => void;
   showComingFromCol: boolean;
   handleClearQueue: (queueEntryResults: QueueEntryResult[]) => void;
+  /** Structure only (no room yet): no filters and no Check in / Check out, just the table. */
+  readOnly?: boolean;
+  /** Shown inside the table when the room has no patients (instead of the plain line). */
+  emptyState?: React.ReactNode;
 }
 
 interface QueueActionCellProps {
@@ -50,6 +57,52 @@ interface QueueActionCellProps {
   handleRemovePatient: (queueEntryResult: QueueEntryResult) => void;
 }
 
+/** "32 min", "2 h 05 min", "1 d 3 h" */
+export function formatWaitTime(totalMinutes: number) {
+  if (totalMinutes === null || totalMinutes === undefined || isNaN(totalMinutes)) return '—';
+  const m = Math.max(0, Math.floor(totalMinutes));
+  if (m < 60) return `${m} min`;
+  const h = Math.floor(m / 60);
+  if (h < 24) return `${h} h ${String(m % 60).padStart(2, '0')} min`;
+  return `${Math.floor(h / 24)} d ${h % 24} h`;
+}
+
+/**
+ * The server computes wait time once, when the queue is fetched. Add the minutes that have
+ * passed since then so the column stays correct without pressing Refresh.
+ */
+function useLiveMinutes(queueEntries: QueueEntryResult[]) {
+  const [fetchedAt, setFetchedAt] = useState(() => Date.now());
+  const [now, setNow] = useState(() => Date.now());
+
+  // New data from the server: its minutes are current as of now.
+  useEffect(() => {
+    const t = Date.now();
+    setFetchedAt(t);
+    setNow(t);
+  }, [queueEntries]);
+
+  // Tick every 30 s so the column keeps counting.
+  useEffect(() => {
+    const id = window.setInterval(() => setNow(Date.now()), 30_000);
+    return () => window.clearInterval(id);
+  }, []);
+
+  const elapsed = Math.max(0, Math.floor((now - fetchedAt) / 60_000));
+  return (serverMinutes: number) =>
+    serverMinutes === null || serverMinutes === undefined ? NaN : Number(serverMinutes) + elapsed;
+}
+
+const PAGE_SIZES = [10, 20, 50];
+
+const waitClass = (minutes: number) => (minutes >= 120 ? 'waitLong' : minutes >= 60 ? 'waitMedium' : 'waitShort');
+
+const cleanIdentifiers = (value?: string) =>
+  (value ?? '')
+    .split(',')
+    .map((v) => v.trim())
+    .filter((v) => v && v.toUpperCase() !== 'NULL');
+
 const QueueActionCell: React.FC<QueueActionCellProps> = ({
   queueEntry,
   checkIn,
@@ -59,12 +112,12 @@ const QueueActionCell: React.FC<QueueActionCellProps> = ({
   handleSignOff,
   handleRemovePatient,
 }) => {
-  const { message: actionMessage, showQueueActions, isLoading } = usePatientBill(queueEntry.patient_uuid);
+  const { message: actionMessage, showQueueActions, isLoading, error } = usePatientBill(queueEntry.patient_uuid);
 
   if (isLoading && !actionMessage) {
     return (
       <TableCell>
-        <InlineLoading description="Checking payment status..." />
+        <InlineLoading description="Checking payment…" />
       </TableCell>
     );
   }
@@ -72,19 +125,49 @@ const QueueActionCell: React.FC<QueueActionCellProps> = ({
   if (actionMessage) {
     return (
       <TableCell>
-        <Tag size="md" type='red'>
+        <Tag size="sm" type="red" className={styles.actionTag}>
           {actionMessage}
         </Tag>
       </TableCell>
     );
   }
 
-  if (queueEntry.status === QueueEntryStatus.Waiting) {
+  if (error) {
     return (
       <TableCell>
-        <Button kind="ghost" disabled={!checkIn || !showQueueActions} onClick={() => handleServePatient(queueEntry)}>
-          Call
-        </Button>
+        <Tag size="sm" type="warm-gray" className={styles.actionTag} title="The payment status could not be loaded">
+          Payment check failed — refresh
+        </Tag>
+      </TableCell>
+    );
+  }
+
+  if (queueEntry.status === QueueEntryStatus.Waiting) {
+    const callButton = (
+      <Button
+        kind="primary"
+        size="sm"
+        className={styles.callButton}
+        renderIcon={Bullhorn}
+        disabled={!checkIn || !showQueueActions}
+        onClick={() => handleServePatient(queueEntry)}
+      >
+        Call
+      </Button>
+    );
+
+    return (
+      <TableCell>
+        {checkIn ? (
+          callButton
+        ) : (
+          // Disabled buttons swallow hover, so the tooltip sits on a focusable wrapper.
+          <Tooltip align="left" label="Check in to call patients">
+            <span className={styles.callTooltipTrigger} tabIndex={0} aria-label="Call — check in to call patients">
+              {callButton}
+            </span>
+          </Tooltip>
+        )}
       </TableCell>
     );
   }
@@ -113,6 +196,8 @@ const QueueList: React.FC<QueueListProps> = ({
   handleRemovePatient,
   showComingFromCol,
   handleClearQueue,
+  readOnly = false,
+  emptyState,
 }) => {
   const session = useSession();
   const locationUuid = session?.sessionLocation?.uuid ?? '';
@@ -139,10 +224,26 @@ const QueueList: React.FC<QueueListProps> = ({
   };
 
   const provider = session?.currentProvider ?? null;
+  const providerUuid = provider?.uuid;
   const [checkIn, setCheckin] = useState<boolean>(isProviderCheckedIn());
+
+  // Keep check-in in sync: when the session's provider loads, when another room's list checks
+  // in/out (only one room can be checked in at a time), or when another browser tab changes it.
+  useEffect(() => {
+    const sync = () => setCheckin(providerUuid ? isCheckedIn(providerUuid, queueRoom) : false);
+    sync();
+    const onStorage = (e: StorageEvent) => e.key === CHECKIN_KEY && sync();
+    window.addEventListener(CHECKIN_CHANGED_EVENT, sync);
+    window.addEventListener('storage', onStorage);
+    return () => {
+      window.removeEventListener(CHECKIN_CHANGED_EVENT, sync);
+      window.removeEventListener('storage', onStorage);
+    };
+  }, [providerUuid, queueRoom]);
   const [selectedStatus, setSelectedStatus] = useState<string>('');
 
   const [searchString, setSearchString] = useState<string>();
+  const liveMinutes = useLiveMinutes(queueEntries);
   const urgentEntries = useMemo(
     () => sortQueueByPriorityAndWaitTime(queueEntries, QueueEntryPriority.Emergency),
     [queueEntries],
@@ -168,12 +269,21 @@ const QueueList: React.FC<QueueListProps> = ({
     () => sortQueueByPriorityAndWaitTime(queueEntries, QueueEntryPriority.VeryUrgent),
     [queueEntries],
   );
-  const nullEntries = useMemo(
-    () => sortQueueByPriorityAndWaitTime(queueEntries, null),
-    [queueEntries],
-  );
+  const nullEntries = useMemo(() => sortQueueByPriorityAndWaitTime(queueEntries, null), [queueEntries]);
   const sortedQueueEntries = useMemo(() => generatePatientWaitingList(), [queueEntries, selectedStatus]);
   const filteredQueueEntries = useMemo(() => filterQueueBySearchString(), [queueEntries, searchString, selectedStatus]);
+
+  // ---------- Pagination ----------
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
+  const totalEntries = filteredQueueEntries.length;
+  const lastPage = Math.max(1, Math.ceil(totalEntries / pageSize));
+  const currentPage = Math.min(page, lastPage); // stay valid when the queue shrinks after a refresh
+  const pageOffset = (currentPage - 1) * pageSize;
+  const pagedQueueEntries = filteredQueueEntries.slice(pageOffset, pageOffset + pageSize);
+
+  // New search or status filter: back to the first page.
+  useEffect(() => setPage(1), [searchString, selectedStatus]);
   const canClearQueue = userHasAccess('O3 Clear Triage Queue', {
     privileges: session.user?.privileges ?? [],
     roles: session.user?.roles ?? [],
@@ -193,7 +303,15 @@ const QueueList: React.FC<QueueListProps> = ({
     },
   ];
   function generatePatientWaitingList() {
-    return [...veryUrgentEntries, ...urgentEntries, ...urgent2Entries, ...priorityEntries, ...nonUrgentEntries, ...routineEntries, ...nullEntries].filter((qe) => {
+    return [
+      ...veryUrgentEntries,
+      ...urgentEntries,
+      ...urgent2Entries,
+      ...priorityEntries,
+      ...nonUrgentEntries,
+      ...routineEntries,
+      ...nullEntries,
+    ].filter((qe) => {
       if (!selectedStatus) {
         return true;
       }
@@ -220,12 +338,10 @@ const QueueList: React.FC<QueueListProps> = ({
     if (!provider) {
       return;
     }
-    checkInRoom(provider.uuid, queueRoom);
-    setCheckin(isProviderCheckedIn());
+    checkInRoom(provider.uuid, queueRoom); // the sync effect updates every room's list
   };
   const handleCheckout = () => {
     checkOutRoom();
-    setCheckin(isProviderCheckedIn());
   };
   const getTagTypeByStatus = (status: string): TagColor => {
     let type: TagColor;
@@ -269,7 +385,7 @@ const QueueList: React.FC<QueueListProps> = ({
       return name;
     }
   }
-  function statusChangeHandler(selectedStatus: { selectedItem: { id: string; text: string } }) {
+  function statusChangeHandler(selectedStatus: { selectedItem: { id: string; text: string } | null }) {
     let status = '';
     if (selectedStatus && selectedStatus.selectedItem) {
       status = selectedStatus.selectedItem.id;
@@ -277,108 +393,169 @@ const QueueList: React.FC<QueueListProps> = ({
 
     setSelectedStatus(status);
   }
+  const columnCount = showComingFromCol ? 10 : 9;
+
   return (
-    <>
-      <div className={styles.queueListLayout}>
+    <div className={styles.queueListLayout}>
+      {/* ---------- Toolbar: filters left, room actions right ---------- */}
+      {/* Empty placeholder (no room yet): no filters or room actions, just the table */}
+      {!readOnly && (
         <div className={styles.actionHeader}>
           <div className={styles.filters}>
-            <div className={styles.filter}>
-              <ComboBox
-                onChange={statusChangeHandler}
-                id="queue-status-combobox"
-                items={statusOptions}
-                itemToString={(item) => (item ? item.text : '')}
-                titleText="Status"
-              />
-            </div>
-            <div className={styles.filter}>
-              <TextInput
-                id="queue-search"
-                labelText="Name"
-                onChange={(e) => handlQueueSearch(e.target.value)}
-                placeholder="Enter patient name to filter"
-              />
-            </div>
+            <Search
+              size="md"
+              labelText="Filter by patient name"
+              placeholder="Filter by patient name"
+              onChange={(e) => handlQueueSearch(e.target.value)}
+              className={styles.search}
+            />
+            <Dropdown
+              id={`queue-status-${queueRoom}`}
+              size="md"
+              titleText="Status"
+              hideLabel
+              label="All statuses"
+              items={statusOptions}
+              itemToString={(item) => (item ? (item.id ? item.text : 'All statuses') : '')}
+              onChange={statusChangeHandler}
+              className={styles.statusFilter}
+            />
           </div>
           <div className={styles.actionBtns}>
             {checkIn ? (
               <>
-                <div>
-                  <Button kind="secondary" onClick={handleCheckout}>
-                    Check Out
+                <span className={styles.checkedIn}>
+                  <span className={styles.checkedInDot} aria-hidden /> Checked in
+                </span>
+                {sortedQueueEntries.length > 0 && (
+                  <Button kind="danger--tertiary" size="sm" onClick={clearQueue} disabled={!canClearQueue}>
+                    Clear queue
                   </Button>
-                </div>
-                {sortedQueueEntries.length > 0 ? (
-                  <>
-                    <div>
-                      <Button kind="danger" onClick={clearQueue} disabled={!canClearQueue}>
-                        Clear Queue
-                      </Button>
-                    </div>
-                  </>
-                ) : (
-                  <></>
                 )}
+                <Button kind="secondary" size="sm" onClick={handleCheckout}>
+                  Check out
+                </Button>
               </>
             ) : (
               <>
-                <div>
-                  <Button kind="primary" onClick={handleCheckin}>
-                    Check In
-                  </Button>
-                </div>
+                <span className={styles.checkInHint}>
+                  {provider
+                    ? 'Check in to call patients'
+                    : 'Your account is not linked to a provider — cannot check in'}
+                </span>
+                <Button kind="primary" size="sm" onClick={handleCheckin} disabled={!provider}>
+                  Check in
+                </Button>
               </>
             )}
           </div>
         </div>
-        <div className={styles.tableSection}>
-          <Table>
-            <TableHead>
+      )}
+
+      {/* ---------- Table ---------- */}
+      <div className={styles.tableSection}>
+        <Table size="md" useZebraStyles={false} className={styles.table}>
+          <TableHead>
+            <TableRow>
+              <TableHeader className={styles.indexCol}>No.</TableHeader>
+              <TableHeader>Name</TableHeader>
+              <TableHeader className={`${styles.numCol} ${styles.wideOnly}`}>Age</TableHeader>
+              <TableHeader className={styles.wideOnly}>Waiting</TableHeader>
+              <TableHeader className={styles.wideOnly}>Priority</TableHeader>
+              <TableHeader className={styles.wideOnly}>Status</TableHeader>
+              <TableHeader className={styles.wideOnly}>Phone</TableHeader>
+              <TableHeader className={styles.wideOnly}>IDs</TableHeader>
+              {showComingFromCol && <TableHeader className={styles.wideOnly}>From</TableHeader>}
+              <TableHeader>Action</TableHeader>
+            </TableRow>
+          </TableHead>
+          <TableBody>
+            {filteredQueueEntries.length === 0 && (
               <TableRow>
-                <TableHeader>No</TableHeader>
-                <TableHeader>Name</TableHeader>
-                <TableHeader>Age(Years)</TableHeader>
-                <TableHeader>Phone Number</TableHeader>
-                <TableHeader>Identifiers</TableHeader>
-                <TableHeader>Coming From</TableHeader>
-                <TableHeader>Ticket</TableHeader>
-                <TableHeader>Status</TableHeader>
-                <TableHeader>Priority</TableHeader>
-                <TableHeader>Wait Time</TableHeader>
-                <TableHeader>Action</TableHeader>
+                <TableCell colSpan={columnCount} className={styles.emptyCell}>
+                  {searchString || selectedStatus
+                    ? 'No patients match these filters.'
+                    : (emptyState ?? 'No patients in this room.')}
+                </TableCell>
               </TableRow>
-            </TableHead>
-            <TableBody>
-              {filteredQueueEntries.map((val, index) => (
+            )}
+            {pagedQueueEntries.map((val, index) => {
+              const minutes = liveMinutes(val.wait_time_in_min);
+              const ids = cleanIdentifiers(val.identifiers);
+              return (
                 <TableRow id={val.queue_entry_uuid} key={val.queue_entry_uuid}>
-                  <TableCell>{index + 1}</TableCell>
-                  <TableCell>
-                    <div className={val.hide_in_queue === 1 ? styles.flaggedPatient : styles.unflaggedPatient}>
+                  <TableCell className={styles.indexCol}>{pageOffset + index + 1}</TableCell>
+                  <TableCell className={styles.nameCell}>
+                    <span className={val.hide_in_queue === 1 ? styles.flaggedPatient : styles.unflaggedPatient}>
                       {checkIn && val.status !== QueueEntryStatus.Waiting ? (
                         <Link href={`${window.spaBase}/patient/${val.patient_uuid}/chart/`}>
                           {formatPatientName(val)}
                         </Link>
                       ) : (
-                        <>{formatPatientName(val)}</>
+                        formatPatientName(val)
                       )}
-                    </div>
+                    </span>
+                    {/* Phones: the hidden columns that matter, as one line under the name */}
+                    <span className={styles.phoneMeta}>
+                      <span className={`${styles.wait} ${styles[waitClass(minutes)]}`}>
+                        <Time size={12} aria-hidden />
+                        {formatWaitTime(minutes)}
+                      </span>
+                      <Tag size="sm" type={getTagTypeByStatus(val.status)}>
+                        {val.status}
+                      </Tag>
+                      {val.priority && (
+                        <Tag size="sm" className={styles[getTagClassByPriority(val.priority)]}>
+                          {val.priority}
+                        </Tag>
+                      )}
+                    </span>
                   </TableCell>
-                  <TableCell>{val.age ?? ''}</TableCell>
-                  <TableCell>{val.phone_number ?? ''}</TableCell>
-                  <TableCell>{val.identifiers ?? ''}</TableCell>
-                  <TableCell>{showComingFromCol ? val.queue_coming_from : ''}</TableCell>
-                  <TableCell>{val.queue_entry_id}</TableCell>
-                  <TableCell>
-                    <Tag size="md" type={getTagTypeByStatus(val.status)}>
+                  <TableCell className={`${styles.numCol} ${styles.wideOnly}`}>
+                    {val.age === null || val.age === undefined ? '—' : Number(val.age) < 1 ? '< 1' : val.age}
+                  </TableCell>
+                  <TableCell className={styles.wideOnly}>
+                    <span
+                      className={`${styles.wait} ${styles[waitClass(minutes)]}`}
+                      title={`${Math.max(0, minutes)} minutes`}
+                    >
+                      <Time size={14} aria-hidden />
+                      {formatWaitTime(minutes)}
+                    </span>
+                  </TableCell>
+                  <TableCell className={styles.wideOnly}>
+                    {val.priority ? (
+                      <Tag size="sm" className={styles[getTagClassByPriority(val.priority)]}>
+                        {val.priority}
+                      </Tag>
+                    ) : (
+                      <span className={styles.muted}>—</span>
+                    )}
+                  </TableCell>
+                  <TableCell className={styles.wideOnly}>
+                    <Tag size="sm" type={getTagTypeByStatus(val.status)}>
                       {val.status}
                     </Tag>
                   </TableCell>
-                  <TableCell>
-                    <Tag size="md" className={styles[getTagClassByPriority(val.priority)]}>
-                      {val.priority}
-                    </Tag>
+                  <TableCell className={`${styles.muted} ${styles.wideOnly}`}>{val.phone_number || '—'}</TableCell>
+                  <TableCell className={styles.wideOnly}>
+                    {ids.length ? (
+                      <div className={styles.identifiers}>
+                        {ids.map((id) => (
+                          <span key={id} className={styles.identifier}>
+                            {id}
+                          </span>
+                        ))}
+                      </div>
+                    ) : (
+                      <span className={styles.muted}>—</span>
+                    )}
                   </TableCell>
-                  <TableCell>{`${val.wait_time_in_min} minute(s)`}</TableCell>
+                  {showComingFromCol && (
+                    <TableCell className={`${styles.muted} ${styles.wideOnly}`}>
+                      {val.queue_coming_from || '—'}
+                    </TableCell>
+                  )}
                   {val.hide_in_queue === 0 ? (
                     <QueueActionCell
                       queueEntry={val}
@@ -390,15 +567,34 @@ const QueueList: React.FC<QueueListProps> = ({
                       handleRemovePatient={handleRemovePatient}
                     />
                   ) : (
-                    <TableCell></TableCell>
+                    <TableCell />
                   )}
                 </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </div>
+              );
+            })}
+          </TableBody>
+        </Table>
+        {totalEntries > 0 && (
+          <Pagination
+            className={styles.pagination}
+            size="md"
+            page={currentPage}
+            pageSize={pageSize}
+            pageSizes={PAGE_SIZES}
+            totalItems={totalEntries}
+            itemsPerPageText="Patients per page:"
+            onChange={({ page: nextPage, pageSize: nextSize }) => {
+              if (nextSize !== pageSize) {
+                setPageSize(nextSize);
+                setPage(1);
+              } else {
+                setPage(nextPage);
+              }
+            }}
+          />
+        )}
       </div>
-    </>
+    </div>
   );
 };
 

@@ -1,10 +1,10 @@
-import { Button } from "@carbon/react";
-import { useLayoutType, isDesktop } from "@openmrs/esm-framework";
-import { useTranslation } from "react-i18next";
-import React from "react";
-import { useActionPropsByKey } from "../hooks/useActions";
-import { type QueueEntryAction } from "../config-schema";
-import { type QueueEntry } from "../types/types";
+import { Button } from '@carbon/react';
+import { useLayoutType, isDesktop } from '@openmrs/esm-framework';
+import { useTranslation } from 'react-i18next';
+import React from 'react';
+import { useActionPropsByKey } from '../hooks/useActions';
+import { type QueueEntryAction } from '../config-schema';
+import { type QueueEntry } from '../types/types';
 
 export function ActionButton({ actionKey, queueEntry }: { actionKey: QueueEntryAction; queueEntry: QueueEntry }) {
   const { t } = useTranslation();
@@ -27,7 +27,8 @@ export function ActionButton({ actionKey, queueEntry }: { actionKey: QueueEntryA
       kind="ghost"
       aria-label={t(actionProps.label, actionProps.text)}
       onClick={() => actionProps.onClick(queueEntry)}
-      size={isDesktop(layout) ? 'sm' : 'lg'}>
+      size={isDesktop(layout) ? 'sm' : 'lg'}
+    >
       {t(actionProps.label, actionProps.text)}
     </Button>
   );

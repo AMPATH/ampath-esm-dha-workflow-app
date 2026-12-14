@@ -1,0 +1,240 @@
+@use '@carbon/layout';
+@use '@carbon/type';
+@use '@carbon/colors';
+@use '@openmrs/esm-styleguide/src/vars' as *;
+@use '../../shared/styles/brand';
+
+.layout {
+  @include brand.carbon-tokens;
+
+  display: flex;
+  flex-direction: column;
+  padding: layout.$spacing-05;
+}
+
+.summaryRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: layout.$spacing-03 layout.$spacing-05;
+  min-height: 2rem;
+  margin-bottom: layout.$spacing-04;
+}
+
+.summary {
+  @include type.type-style('body-compact-01');
+  margin: 0;
+  color: $text-02;
+}
+
+.status {
+  margin-left: auto;
+}
+
+/* ---------- Status tabs (same look as the queue's room tabs) ---------- */
+.tabs {
+  /* Equal widths, label and count centred, so All / Served / Not yet served line up neatly */
+  :global(.cds--tabs__nav-item) {
+    width: 11rem;
+    min-width: 11rem;
+    justify-content: center;
+  }
+
+  :global(.cds--tabs__nav-item-label-wrapper) {
+    justify-content: center;
+    width: 100%;
+  }
+
+  :global(.cds--tabs__nav-item-label) {
+    display: inline-flex;
+    align-items: center;
+    white-space: nowrap;
+  }
+
+  :global(.cds--tabs__nav-item--selected) {
+    color: brand.$brand-dark;
+    font-weight: 600;
+
+    .tabCount {
+      background-color: brand.$brand;
+      color: $ui-02;
+    }
+  }
+
+  :global(.cds--tabs__nav-item:not(.cds--tabs__nav-item--selected):hover) {
+    color: brand.$brand;
+  }
+}
+
+.tabCount {
+  display: inline-block;
+  min-width: 1.25rem;
+  margin-left: layout.$spacing-02;
+  padding: 0 layout.$spacing-02;
+  border-radius: 100px;
+  // White on the grey unselected tab (a grey pill would vanish into it); brand when selected.
+  background-color: $ui-02;
+  color: $ui-05;
+  font-size: 0.75rem;
+  line-height: 1.25rem;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+/* White panel joined to the selected tab */
+.panel {
+  display: flex;
+  flex-direction: column;
+  row-gap: layout.$spacing-04;
+  padding: layout.$spacing-05;
+  background-color: $ui-02;
+  border: 1px solid $ui-03;
+  border-top: 0;
+}
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: layout.$spacing-03 layout.$spacing-05;
+}
+
+.resultCount {
+  @include type.type-style('heading-compact-01');
+  margin: 0;
+  color: $text-02;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Room filter + search sit together on the right, flush with the table edge */
+.filterFields {
+  display: flex;
+  align-items: center;
+  gap: layout.$spacing-03;
+  margin-left: auto;
+}
+
+.roomFilter {
+  width: 13rem;
+}
+
+.search {
+  width: 20rem;
+  max-width: 100%;
+}
+
+/* Narrow drawer: stack and fill the width */
+@media (max-width: 42rem) {
+  .filterFields {
+    flex-wrap: wrap;
+    width: 100%;
+  }
+
+  .roomFilter,
+  .search {
+    flex: 1 1 100%;
+    width: auto;
+  }
+}
+
+/* ---------- Table ---------- */
+.tableWrap {
+  overflow-x: auto;
+  border: 1px solid $ui-03;
+}
+
+.table {
+  td {
+    vertical-align: middle;
+  }
+}
+
+.pagination {
+  border-top: 1px solid $ui-03;
+}
+
+.indexCol {
+  width: 3rem;
+  color: $text-02;
+}
+
+.nameCell {
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.nowrap {
+  white-space: nowrap;
+}
+
+.sex {
+  color: $text-02;
+}
+
+/* Long room names wrap instead of pushing Status off the edge */
+.roomCell {
+  min-width: 8rem;
+  max-width: 12rem;
+}
+
+.muted {
+  color: $text-02;
+  white-space: nowrap;
+}
+
+.identifiers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: layout.$spacing-02;
+}
+
+.identifier {
+  @include type.type-style('code-01');
+  padding: 0 layout.$spacing-02;
+  border: 1px solid $ui-03;
+  background-color: $ui-01;
+  color: $ui-05;
+  white-space: nowrap;
+}
+
+.emptyCell {
+  padding: layout.$spacing-07 !important;
+  text-align: center;
+  color: $text-02;
+}
+
+.cellSkeleton {
+  margin: 0 !important;
+}
+
+/* First load: a bar for the summary line and empty, shimmering count badges on the tabs */
+.summarySkeleton {
+  width: 16rem !important;
+  max-width: 60%;
+  margin: 0 !important;
+}
+
+.tabCountLoading {
+  width: 1.5rem;
+  height: 1.25rem;
+  vertical-align: middle;
+  opacity: 0.6;
+}
+
+/* Phones: the three status tabs fill the width */
+@media (max-width: 42rem) {
+  .tabs {
+    :global(.cds--tab--list) {
+      width: 100%;
+    }
+
+    /* Sized to their labels ("Not yet served" is longest), sharing what's left over */
+    :global(.cds--tabs__nav-item) {
+      flex: 1 1 auto;
+      width: auto;
+      min-width: max-content;
+      padding-inline: layout.$spacing-03;
+    }
+  }
+}

@@ -1,7 +1,9 @@
-.dentalLayout{
-    display: flex;
-    flex-direction: column;
-    width: 100%;
-    row-gap: 10px;
-    padding: 2% 2%;
+@use '../../shared/styles/page-layout' as page;
+
+/* Same frame as the Triage and MCH pages: header, then the service tabs and queue */
+.dentalLayout {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  padding: page.$page-padding;
 }

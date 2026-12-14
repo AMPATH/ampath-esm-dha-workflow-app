@@ -1,121 +1,108 @@
-import { FluidDropdown, Tab, TabList, TabPanel, TabPanels, Tabs } from '@carbon/react';
-import React, { useState } from 'react';
+import React from 'react';
+import { Tab, TabList, TabPanel, TabPanels, Tabs } from '@carbon/react';
+import { WarningAltFilled } from '@carbon/react/icons';
 
 import styles from './overview.component.scss';
-import { type QueueEntryResult } from '../../registry/types';
-import PatientList from '../patient-list/patient-list.component';
 import Chart from '../charts/chart.component';
-import {
-  MetricsCard,
-  MetricsCardHeader,
-  MetricsCardBody,
-  MetricsCardItem,
-} from '../../service-queues/metrics/metrics-cards/metrics-card.component';
+import AgregateStatCard from '../../shared/ui/aggregate-stat-card/aggregate-stat-card';
+import SummaryPanel, { type SummaryItem } from '../../shared/ui/summary-panel/summary-panel.component';
 
 interface OverviewProps {
-  triageCount?: QueueEntryResult[];
-  consultationCount?: QueueEntryResult[];
-  dashboardSummary?: any;
+  dashboardSummary?: Record<string, number> | null;
   emtCount?: number;
+  isLoading?: boolean;
+  /** Nothing could be loaded at all (a failed refresh with older numbers is not an error). */
+  error?: boolean;
 }
 
-const Overview: React.FC<OverviewProps> = ({ triageCount, consultationCount, dashboardSummary, emtCount }) => {
-  const totalPatients: QueueEntryResult[] = [...triageCount, ...consultationCount];
-  const patientsInQueue = totalPatients.filter(
-    (patient) => patient.status === 'WAITING' || patient.status === 'IN SERVICE',
-  ).length;
-  const [selected, setSelected] = useState<string | null>(null);
-  const triagePatients = triageCount?.length ?? 0;
-  const consultationPatients = consultationCount?.length ?? 0;
-  const dropDownItems = [
-    'Total Patients',
-    'Triage Patients',
-    'Consultation Patients',
-    'Walk-In Patients',
-    'Emergency Patients',
-  ];
+const pct = (part: number, total: number) => (total > 0 ? Math.round((part / total) * 100) : 0);
 
-  const handleDropdownChange = (data: { selectedItem: string }) => {
-    const value = data.selectedItem;
-    setSelected(value);
-  };
+/**
+ * Main tile (OPD visits, with completed / not completed on the right) + key summaries panel,
+ * then the trend charts in their own card — the same layout as the Registration overview.
+ */
+const Overview: React.FC<OverviewProps> = ({ dashboardSummary, emtCount, isLoading = false, error = false }) => {
+  const n = (key: string) => Number(dashboardSummary?.[key] ?? 0);
+  const total = n('total_opd_visits');
+  const completed = n('completed_visits');
+  const uncompleted = n('uncompleted_visits');
+  const waiting = n('average_waiting_minutes');
 
-  let selectedPatients: QueueEntryResult[] = [];
-
-  switch (selected) {
-    case 'Triage Patients':
-      selectedPatients = triageCount ?? [];
-      break;
-
-    case 'Consultation Patients':
-      selectedPatients = consultationCount ?? [];
-      break;
-    case 'Walk-In Patients':
-      selectedPatients = [];
-      break;
-    case 'Emergency Patients':
-      selectedPatients = [];
-      break;
-
-    case 'Total Patients':
-      selectedPatients = [...(triageCount ?? []), ...(consultationCount ?? [])];
-      break;
-
-    default:
-      selectedPatients = [...(triageCount ?? []), ...(consultationCount ?? [])];
-      break;
-  }
-
-  const cards = [
-    { key: 'opd', title: 'Total OPD Visits', unit: 'Visits', value: dashboardSummary?.total_opd_visits ?? 0 },
-    { key: 'completed', title: 'Completed Visits', unit: 'Visits', value: dashboardSummary?.completed_visits ?? 0 },
-    { key: 'uncompleted', title: 'Uncompleted Visits', unit: 'Visits', value: dashboardSummary?.uncompleted_visits ?? 0 },
-    { key: 'labs', title: 'Labs', unit: 'Orders', value: dashboardSummary?.labs ?? 0 },
-    { key: 'pharmacy', title: 'Pharmacy', unit: 'Orders', value: dashboardSummary?.pharmacy ?? 0 },
-    { key: 'emergencies', title: 'Emergencies', unit: 'Patients', value: dashboardSummary?.emergencies ?? 0 },
-    { key: 'emt', title: 'EMT Referrals', unit: 'Pending', value: emtCount ?? 0 },
+  const summaries: SummaryItem[] = [
+    { label: 'Avg. waiting time', value: `${waiting} min`, note: 'Today' },
+    { label: 'Emergencies', value: n('emergencies'), note: 'Patients today' },
     {
-      key: 'waiting',
-      title: 'Avg. Waiting Time',
-      unit: 'Minutes',
-      value: `${dashboardSummary?.average_waiting_minutes ?? 0} mins`,
+      label: 'EMT referrals',
+      value: emtCount ?? 0,
+      note: 'Pending',
+      attention: (emtCount ?? 0) > 0,
+    },
+    { label: 'Lab orders', value: n('labs'), note: 'Today' },
+    { label: 'Pharmacy orders', value: n('pharmacy'), note: 'Today' },
+    {
+      label: 'Visits completed',
+      value: `${pct(completed, total)}%`,
+      note: `${completed} of ${total} visits`,
     },
   ];
 
   return (
-    <>
-      <div className={styles.container}>
-        {cards.map(({ key, title, unit, value }) => (
-          <MetricsCard key={key}>
-            <MetricsCardHeader title={title} />
-            <MetricsCardBody>
-              <MetricsCardItem label={unit} value={value} />
-            </MetricsCardBody>
-          </MetricsCard>
-        ))}
-      </div>
-      <div className={styles.tabsContainer}>
-        <Tabs>
-          <TabList>
-            <Tab>Daily</Tab>
-            <Tab>Weekly</Tab>
-            <Tab>Monthly</Tab>
-          </TabList>
-          <TabPanels>
-            <TabPanel>
-              <Chart dashboardId="1bdad7e2-e9a7-4cb5-886c-185f63b2eae0" />
-            </TabPanel>
-            <TabPanel>
-              <Chart dashboardId="0c59e7cd-2eba-4426-9d52-1db0866e0377" />
-            </TabPanel>
-            <TabPanel>
-              <Chart dashboardId="fe8606e8-2160-4914-860a-f5abc386d9c1" />
-            </TabPanel>
-          </TabPanels>
-        </Tabs>
-      </div>
-    </>
+    <div className={styles.tiles} aria-live="polite">
+      <AgregateStatCard
+        className={styles.mainTile}
+        title="OPD visits"
+        label="Today"
+        loading={isLoading}
+        totalCount={error ? '—' : total}
+        stats={
+          error
+            ? []
+            : [
+                { title: 'Completed', count: completed },
+                { title: 'Not yet completed', count: uncompleted },
+              ]
+        }
+      />
+      {error ? (
+        <div className={styles.messageTile} role="alert">
+          <WarningAltFilled size={20} className={styles.errorIcon} />
+          <div>
+            <p className={styles.messageTitle}>Couldn&apos;t load today&apos;s summary</p>
+            <p className={styles.messageText}>Check the connection and use Refresh to try again.</p>
+          </div>
+        </div>
+      ) : (
+        <SummaryPanel items={summaries} loading={isLoading} />
+      )}
+    </div>
   );
 };
+
+/**
+ * Daily / Weekly / Monthly charts, laid out like the Triage room tabs: no card, a white band
+ * whose contained tabs touch the page's left edge (full bleed).
+ */
+export const DashboardTrends: React.FC = () => (
+  <div className={`${styles.tabbedSection} ${styles.fullBleed}`}>
+    <Tabs>
+      <TabList contained aria-label="Trend period">
+        <Tab>Daily</Tab>
+        <Tab>Weekly</Tab>
+        <Tab>Monthly</Tab>
+      </TabList>
+      <TabPanels>
+        <TabPanel>
+          <Chart dashboardId="1bdad7e2-e9a7-4cb5-886c-185f63b2eae0" />
+        </TabPanel>
+        <TabPanel>
+          <Chart dashboardId="0c59e7cd-2eba-4426-9d52-1db0866e0377" />
+        </TabPanel>
+        <TabPanel>
+          <Chart dashboardId="fe8606e8-2160-4914-860a-f5abc386d9c1" />
+        </TabPanel>
+      </TabPanels>
+    </Tabs>
+  </div>
+);
 
 export default Overview;

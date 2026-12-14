@@ -10,6 +10,8 @@ const HDUConsultation: React.FC<HDUConsultationProps> = () => {
         <ServiceQueueComponent
           serviceTypeUuid={QUEUE_SERVICE_UUIDS.HDU_CONSULTATION_SERVICE_UUID}
           title="HDU Consultation"
+          showTitle={false}
+          fullBleed
         />
       </div>
     </>

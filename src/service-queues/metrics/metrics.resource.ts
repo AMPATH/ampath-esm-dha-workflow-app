@@ -40,7 +40,10 @@ import useSWR from 'swr';
 // }
 
 // Statuses: Waiting, Finished Service, In Service
-export function useServiceMetricsCount(status: string = 'Waiting', service: string = "7f7ec7ad-cdd7-4ed9-bc2e-5c5bd9f065b2") {
+export function useServiceMetricsCount(
+  status: string = 'Waiting',
+  service: string = '7f7ec7ad-cdd7-4ed9-bc2e-5c5bd9f065b2',
+) {
   const currentUserSession = useSession();
   const location = currentUserSession?.sessionLocation?.uuid;
 
@@ -60,6 +63,6 @@ export function useServiceMetricsCount(status: string = 'Waiting', service: stri
 
   return {
     serviceCount: data ? data?.data?.count : 0,
-    isLoading
+    isLoading,
   };
 }

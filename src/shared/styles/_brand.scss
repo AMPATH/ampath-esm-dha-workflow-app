@@ -1,0 +1,28 @@
+// Implementation brand colour. O3 sets --brand-01/02/03 from the styleguide config (the top-nav
+// colours), so anything using these follows whatever brand a facility configures.
+// Fallbacks are the O3 defaults.
+$brand: var(--brand-01, #005d5d);
+$brand-dark: var(--brand-02, #004144);
+$brand-light: var(--brand-03, #007d79);
+
+// Tints for fills, borders and sequential scales
+$brand-tint-10: color-mix(in srgb, #{$brand} 10%, #fff);
+$brand-tint-25: color-mix(in srgb, #{$brand} 25%, #fff);
+$brand-tint-40: color-mix(in srgb, #{$brand} 40%, #fff);
+$brand-tint-60: color-mix(in srgb, #{$brand} 60%, #fff);
+$brand-shade: color-mix(in srgb, #{$brand} 45%, #000);
+
+// Point Carbon's interactive tokens (primary buttons, links, selected tabs, focus) at the brand.
+@mixin carbon-tokens {
+  --cds-button-primary: #{$brand};
+  --cds-button-primary-hover: #{$brand-dark};
+  --cds-button-primary-active: #{$brand-dark};
+  --cds-button-tertiary: #{$brand};
+  --cds-button-tertiary-hover: #{$brand-dark};
+  --cds-button-tertiary-active: #{$brand-dark};
+  --cds-border-interactive: #{$brand};
+  --cds-interactive: #{$brand};
+  --cds-link-primary: #{$brand};
+  --cds-link-primary-hover: #{$brand-dark};
+  --cds-focus: #{$brand};
+}

@@ -10,6 +10,8 @@ const MchConsultation: React.FC<MchConsultationProps> = () => {
         <ServiceQueueComponent
           serviceTypeUuid={QUEUE_SERVICE_UUIDS.MCH_CLINICAL_CONSULTATION_SERVICE_UUID}
           title="MCH Consultation"
+          showTitle={false}
+          fullBleed
         />
       </div>
     </>

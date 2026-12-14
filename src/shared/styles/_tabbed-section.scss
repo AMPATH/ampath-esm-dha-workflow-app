@@ -1,0 +1,56 @@
+@use '@carbon/layout';
+@use '@openmrs/esm-styleguide/src/vars' as *;
+@use './brand';
+@use './page-layout' as page;
+
+// White section with contained Carbon tabs flush to its left edge, brand-coloured selected tab
+// and a count badge. Used by the queue pages and Registration so their tabs look the same.
+//   .section { @include tabbed-section.section; }
+//   .fullBleed { @include tabbed-section.full-bleed; }   (cancel the page gutter)
+//   .tabCount { @include tabbed-section.tab-count; }
+@mixin section {
+  @include brand.carbon-tokens;
+
+  display: flex;
+  flex-direction: column;
+  background-color: $ui-02;
+
+  :global(.cds--tabs__nav-item--selected) {
+    color: brand.$brand-dark;
+    font-weight: 600;
+  }
+
+  :global(.cds--tabs__nav-item:not(.cds--tabs__nav-item--selected):hover) {
+    color: brand.$brand;
+  }
+
+  :global(.cds--tab-content) {
+    padding: 0 0 layout.$spacing-05;
+    background: $ui-02; // Carbon greys contained panels; keep the panel white like its tab
+  }
+}
+
+@mixin full-bleed {
+  margin-inline: calc(-1 * #{page.$page-gutter});
+  margin-bottom: calc(-1 * #{page.$page-gutter-block});
+}
+
+@mixin tab-count {
+  display: inline-block;
+  min-width: 1.25rem;
+  margin-left: layout.$spacing-02;
+  padding: 0 layout.$spacing-02;
+  border-radius: 100px;
+  // White on the grey unselected tab (a grey pill would vanish into it); brand when selected.
+  background-color: $ui-02;
+  color: $ui-05;
+  font-size: 0.75rem;
+  line-height: 1.25rem;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+
+  :global(.cds--tabs__nav-item--selected) & {
+    background-color: brand.$brand;
+    color: $ui-02;
+  }
+}
