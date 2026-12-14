@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { type FacilityAdmissionRequest, type AdmitPatientDto, type AssignBedToPatientDto, type BedLayout, type Disposition } from "../../types";
 import { Modal, ModalBody, Select, SelectItem } from "@carbon/react";
-import { type Encounter, Patient, showSnackbar, useSession } from "@openmrs/esm-framework";
+import { type Encounter, Patient, showSnackbar, useSession, useVisit } from "@openmrs/esm-framework";
 import styles from './admit-patient.modal.scss';
 import { AdmissionEncounterTypeUuids } from "../../constants";
 import { admitPatientToWard, assignBedToPatient } from "../../admissions.resource";
@@ -16,8 +16,17 @@ const AdmitPatientModal: React.FC<AdmitPatientModalProps> = ({ onModalClose, ope
     const [selectedBedId, setSelectedBedId] = useState<number>();
     const session = useSession();
     const location = session.sessionLocation;
+    const { activeVisit } = useVisit(facilityAdmissionRequest.patient_uuid);
 
     const admitPatient = async () => {
+        if(!selectedBedId){
+            showSnackbar({
+                kind: 'error',
+                title: 'Bed not selected',
+                subtitle: 'Please ensure to select bed before admitting patient'
+            });
+            return;
+        }
         try{
             const admitPatientDto = generateAdmitPatientPayload();
             const resp = await admitPatientToWard(admitPatientDto);
@@ -64,7 +73,7 @@ const AdmitPatientModal: React.FC<AdmitPatientModalProps> = ({ onModalClose, ope
         },
         location: location?.uuid ?? '',
         obs: [],
-        visit: facilityAdmissionRequest.visit_uuid
+        visit: activeVisit?.uuid ?? facilityAdmissionRequest.visit_uuid
       }
     }
     const generateAssignBedPayload = (admissionEncounter: Encounter): AssignBedToPatientDto=>{
