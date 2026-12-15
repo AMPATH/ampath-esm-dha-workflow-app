@@ -23,7 +23,7 @@ const PatientClaimDetails: React.FC<patientClaimDetailsProps> = ({
   onBillDetailsChange,
   billingDate,
   onLoadingClaimVisit,
-  patientUuid
+  patientUuid,
 }) => {
   const [patientBill, setPatientBill] = useState<PatientFacilityBillDetails>();
   const { claimVisit, isLoading, isValidating } = useProviderClaimPreview(consentToken, locationUuid);
@@ -56,6 +56,7 @@ const PatientClaimDetails: React.FC<patientClaimDetailsProps> = ({
         {claimVisit && (
           <ClaimVisitDetails
             patientBillDetails={patientBill}
+            lineItems={patientBillDetails}
             claimsVisit={claimVisit}
             locationUuid={locationUuid}
             onBillDetailsChange={onBillDetailsChange}

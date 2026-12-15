@@ -47,6 +47,7 @@ interface claimVisitDetailsProps {
   claimRefreshing?: boolean;
   billingDate?: string;
   patientUuid?: string;
+  lineItems?: PatientFacilityBillDetails[];
 }
 const ClaimVisitDetails: React.FC<claimVisitDetailsProps> = ({
   claimsVisit,
@@ -56,6 +57,7 @@ const ClaimVisitDetails: React.FC<claimVisitDetailsProps> = ({
   claimRefreshing = false,
   billingDate,
   patientUuid,
+  lineItems,
 }) => {
   const [showCloseClaimModal, setShowCloseClaimModal] = useState<boolean>();
   const [showSubmitClaimModal, setSubmitCloseClaimModal] = useState<boolean>(false);
@@ -434,6 +436,7 @@ const ClaimVisitDetails: React.FC<claimVisitDetailsProps> = ({
               {billingDate && claimsVisit.interventions && (
                 <ClaimInterventionDetails
                   patientBillDetails={patientBillDetails}
+                  lineItems={lineItems}
                   memberNumber={claimsVisit.member_number}
                   claimInterventions={claimsVisit.interventions}
                   consentToken={claimsVisit.authorization_code}
