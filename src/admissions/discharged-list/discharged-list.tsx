@@ -2,13 +2,22 @@ import { Link, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } f
 import React from 'react';
 import { FhirEncounter } from '../types';
 import { formatDate } from '@openmrs/esm-framework';
+import EmptyState from '../../shared/ui/empty-state/empty-state.component';
+import { Hospital } from '@carbon/react/icons';
+import Paginated from '../../shared/ui/paginated/paginated.component';
 interface DischargedListProps {
   dischargedEncounters: FhirEncounter[];
   refresh: () => void;
 }
 const DischargedList: React.FC<DischargedListProps> = ({ dischargedEncounters, refresh }) => {
-  if (!dischargedEncounters) {
-    return <>No Data to display</>;
+  if (!dischargedEncounters || dischargedEncounters.length === 0) {
+    return (
+      <EmptyState
+        icon={<Hospital size={20} />}
+        title="No discharged patients"
+        text="Patients appear here once they have been discharged."
+      />
+    );
   }
   const getPatientName = (display: string): string => {
     const splitString = display.split('(');
@@ -22,45 +31,50 @@ const DischargedList: React.FC<DischargedListProps> = ({ dischargedEncounters, r
     const splitString = display.split('(');
     let identifier = '';
     if (splitString.length > 1) {
-      identifier = splitString[1];
+      // "Name (ID: 123)" → "ID: 123", without the closing bracket
+      identifier = splitString[1].replace(/\)\s*$/, '');
     }
     return identifier;
   };
   return (
     <>
-      <Table>
-        <TableHead>
-          <TableRow>
-            <TableHeader>No</TableHeader>
-            <TableHeader>Discharge Date</TableHeader>
-            <TableHeader>Name</TableHeader>
-            <TableHeader>Identifier</TableHeader>
-          </TableRow>
-        </TableHead>
+      <Paginated items={dischargedEncounters}>
+        {(pageRows, offset) => (
+          <Table>
+            <TableHead>
+              <TableRow>
+                <TableHeader>No</TableHeader>
+                <TableHeader>Discharge Date</TableHeader>
+                <TableHeader>Name</TableHeader>
+                <TableHeader>Identifier</TableHeader>
+              </TableRow>
+            </TableHead>
 
-        <TableBody>
-          {dischargedEncounters.map((val, index) => {
-            return (
-              <>
-                <TableRow key={val.id}>
-                  <TableCell>{index + 1}</TableCell>
-                  <TableCell>{formatDate(new Date(val.period.start))}</TableCell>
-                  <TableCell>
-                    {val.subject.reference ? (
-                      <Link href={`${window.spaBase}/patient/${val.subject.reference.split('/').pop()}/chart/`}>
-                        {getPatientName(val.subject.display ?? '')}
-                      </Link>
-                    ) : (
-                      getPatientName(val.subject.display ?? '')
-                    )}
-                  </TableCell>
-                  <TableCell>{getPatientIdentifier(val.subject.display ?? '')}</TableCell>
-                </TableRow>
-              </>
-            );
-          })}
-        </TableBody>
-      </Table>
+            <TableBody>
+              {pageRows.map((val, index) => {
+                return (
+                  <>
+                    <TableRow key={val.id}>
+                      <TableCell>{offset + index + 1}</TableCell>
+                      <TableCell>{formatDate(new Date(val.period.start))}</TableCell>
+                      <TableCell>
+                        {val.subject.reference ? (
+                          <Link href={`${window.spaBase}/patient/${val.subject.reference.split('/').pop()}/chart/`}>
+                            {getPatientName(val.subject.display ?? '')}
+                          </Link>
+                        ) : (
+                          getPatientName(val.subject.display ?? '')
+                        )}
+                      </TableCell>
+                      <TableCell>{getPatientIdentifier(val.subject.display ?? '')}</TableCell>
+                    </TableRow>
+                  </>
+                );
+              })}
+            </TableBody>
+          </Table>
+        )}
+      </Paginated>
     </>
   );
 };

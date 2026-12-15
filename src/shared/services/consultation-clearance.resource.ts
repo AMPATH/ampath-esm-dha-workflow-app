@@ -81,7 +81,7 @@ export function createConsultationClearance(input: CreateClearanceInput): Consul
     queue: input.queue,
     visitType: input.visitType,
     payer: input.payer,
-    amount: input.preCleared ? input.amountOverride ?? 0 : input.exempt ? 0 : CONSULTATION_FEE,
+    amount: input.preCleared ? (input.amountOverride ?? 0) : input.exempt ? 0 : CONSULTATION_FEE,
     status: cleared ? 'CLEARED' : 'AWAITING_PAYMENT',
     createdAt: new Date().toISOString(),
   };
@@ -185,10 +185,7 @@ export async function getConsultationClearances(
     .sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1));
 }
 
-export async function getClearanceCounts(
-  locationUuid?: string,
-  date?: string,
-): Promise<{ awaiting: number }> {
+export async function getClearanceCounts(locationUuid?: string, date?: string): Promise<{ awaiting: number }> {
   await wait(50);
   // Filter by date (createdAt) so the tab counts match the date-filtered tables.
   const scoped = load().filter(

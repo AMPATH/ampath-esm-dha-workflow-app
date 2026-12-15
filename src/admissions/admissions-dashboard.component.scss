@@ -33,16 +33,26 @@
   color: $text-02;
 }
 
-/* Four equal bed tiles; two per row on smaller screens */
+/* Same as the Triage tiles: the beds breakdown takes half, occupancy and requests share the rest */
 .statsSection {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr);
   gap: layout.$spacing-05;
+}
+
+.aggregate {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
 }
 
 @media (max-width: 56rem) {
   .statsSection {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .aggregate {
+    grid-column: 1 / -1;
   }
 }
 
@@ -66,7 +76,7 @@
 .tabSkeleton {
   display: flex;
   align-items: center;
-  height: 3rem;
+  height: 2.5rem;
   padding: 0 layout.$spacing-05;
   background-color: $ui-02;
   border-top: 2px solid $ui-03;
@@ -89,5 +99,18 @@
     td {
       white-space: nowrap;
     }
+  }
+}
+
+/* Row action menus (⋮): wide enough for the longest item ("Fill General Discharge…").
+   Global because Carbon renders the menu outside the table. */
+:global(.cds--overflow-menu-options.admissions-action-menu) {
+  inline-size: max-content;
+  min-inline-size: 10rem;
+  max-inline-size: 20rem;
+
+  /* Carbon caps each item at 11.25rem, which held the menu at that width too */
+  :global(.cds--overflow-menu-options__btn) {
+    max-inline-size: none;
   }
 }

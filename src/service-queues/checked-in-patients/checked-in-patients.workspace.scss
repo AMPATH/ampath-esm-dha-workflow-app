@@ -33,6 +33,17 @@
 
 /* ---------- Status tabs (same look as the queue's room tabs) ---------- */
 .tabs {
+  /* Standard tab height across the app: 2.5rem (Carbon's default is 3rem) */
+  :global(.cds--tabs) {
+    min-height: 2.5rem;
+  }
+
+  :global(.cds--tabs__nav-item) {
+    height: 2.5rem;
+    min-height: 2.5rem;
+    padding-block: 0;
+  }
+
   /* Equal widths, label and count centred, so All / Served / Not yet served line up neatly */
   :global(.cds--tabs__nav-item) {
     width: 11rem;

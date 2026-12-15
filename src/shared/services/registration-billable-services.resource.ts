@@ -1,7 +1,7 @@
-import useSWR from "swr";
-import { useHie } from "../../claims/utils";
-import { openmrsFetch } from "@openmrs/esm-framework";
-import { type RegistrationBillableService, type RegistrationBillableServiceDto } from "../types";
+import useSWR from 'swr';
+import { useHie } from '../../claims/utils';
+import { openmrsFetch } from '@openmrs/esm-framework';
+import { type RegistrationBillableService, type RegistrationBillableServiceDto } from '../types';
 
 export const useRegistrationBillableServices = (registrationBillableServiceDto: RegistrationBillableServiceDto) => {
   const { hieBaseUrl } = useHie();

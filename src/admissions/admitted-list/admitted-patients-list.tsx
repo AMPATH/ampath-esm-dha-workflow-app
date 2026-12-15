@@ -15,6 +15,9 @@ import BedSwapModal from '../modal/bed-swap/bed-swap.modal';
 import { launchWorkspace2, openmrsFetch, restBaseUrl, useConfig } from '@openmrs/esm-framework';
 import { type ConfigObject } from '../../config-schema';
 import { getPatientByUuid } from '../admissions.resource';
+import EmptyState from '../../shared/ui/empty-state/empty-state.component';
+import { Hospital } from '@carbon/react/icons';
+import Paginated from '../../shared/ui/paginated/paginated.component';
 
 interface AdmittedPatientsListProps {
   admittedPatientsData: BedLayout[];
@@ -41,7 +44,7 @@ const AdmittedPatientsList: React.FC<AdmittedPatientsListProps> = ({ admittedPat
       const codedUuid = typeof codedValue === 'string' ? codedValue : codedValue?.uuid;
       const codedDisplay =
         typeof codedValue === 'object'
-          ? codedValue?.display ?? observation.valueCodedName?.name ?? observation.valueCodedName?.display
+          ? (codedValue?.display ?? observation.valueCodedName?.name ?? observation.valueCodedName?.display)
           : undefined;
 
       if (
@@ -58,7 +61,7 @@ const AdmittedPatientsList: React.FC<AdmittedPatientsListProps> = ({ admittedPat
   };
 
   if (!admittedPatientsData) {
-    return <>No data to display</>;
+    return <EmptyState icon={<Hospital size={20} />} title="No admitted patients" />;
   }
   const handleTransferRequest = (layout: BedLayout) => {
     setSelectedLayout(layout);
@@ -189,58 +192,75 @@ const AdmittedPatientsList: React.FC<AdmittedPatientsListProps> = ({ admittedPat
     ) ?? [];
 
   if (!rows.length) {
-    return <>No Data</>;
+    return (
+      <EmptyState
+        icon={<Hospital size={20} />}
+        title="No admitted patients"
+        text="Patients appear here once they are admitted to a bed."
+      />
+    );
   }
 
   return (
     <>
-      <Table>
-        <TableHead>
-          <TableRow>
-            <TableHeader>No</TableHeader>
-            <TableHeader>Bed No</TableHeader>
-            <TableHeader>Patient Name</TableHeader>
-            <TableHeader>Gender</TableHeader>
-            <TableHeader>Age</TableHeader>
-            <TableHeader>Identifier</TableHeader>
-            <TableHeader>Status</TableHeader>
-            <TableHeader>Location</TableHeader>
-            <TableHeader>Action</TableHeader>
-          </TableRow>
-        </TableHead>
-        <TableBody>
-          {rows.map((row, index) => (
-            <TableRow key={row.key}>
-              <TableCell>{index + 1}</TableCell>
-              <TableCell>{row.bedNumber}</TableCell>
-              <TableCell>
-                {row.patientUuid ? (
-                  <Link href={`${window.spaBase}/patient/${row.patientUuid}/chart/`}>{row.name}</Link>
-                ) : (
-                  row.name
-                )}
-              </TableCell>
-              <TableCell>{row.gender}</TableCell>
-              <TableCell>{row.age}</TableCell>
-              <TableCell>{row.identifier}</TableCell>
-              <TableCell>{row.status}</TableCell>
-              <TableCell>{row.location}</TableCell>
-              <TableCell>
-                <>
-                  <OverflowMenu aria-label="overflow-menu">
-                    <OverflowMenuItem itemText="Transfer" onClick={() => handleTransferRequest(row as any)} />
-                    <OverflowMenuItem itemText="Bed Swap" onClick={() => handleBedSwapRequest(row as any)} />
-                    <OverflowMenuItem
-                      itemText="Fill General Discharge Form"
-                      onClick={() => handleGeneralDischargeRequest(row as any)}
-                    />
-                  </OverflowMenu>
-                </>
-              </TableCell>
-            </TableRow>
-          ))}
-        </TableBody>
-      </Table>
+      <Paginated items={rows}>
+        {(pageRows, offset) => (
+          <Table>
+            <TableHead>
+              <TableRow>
+                <TableHeader>No</TableHeader>
+                <TableHeader>Bed No</TableHeader>
+                <TableHeader>Patient Name</TableHeader>
+                <TableHeader>Gender</TableHeader>
+                <TableHeader>Age</TableHeader>
+                <TableHeader>Identifier</TableHeader>
+                <TableHeader>Status</TableHeader>
+                <TableHeader>Location</TableHeader>
+                <TableHeader>Action</TableHeader>
+              </TableRow>
+            </TableHead>
+            <TableBody>
+              {pageRows.map((row, index) => (
+                <TableRow key={row.key}>
+                  <TableCell>{offset + index + 1}</TableCell>
+                  <TableCell>{row.bedNumber}</TableCell>
+                  <TableCell>
+                    {row.patientUuid ? (
+                      <Link href={`${window.spaBase}/patient/${row.patientUuid}/chart/`}>{row.name}</Link>
+                    ) : (
+                      row.name
+                    )}
+                  </TableCell>
+                  <TableCell>{row.gender}</TableCell>
+                  <TableCell>{row.age}</TableCell>
+                  <TableCell>{row.identifier}</TableCell>
+                  <TableCell>{row.status}</TableCell>
+                  <TableCell>{row.location}</TableCell>
+                  <TableCell>
+                    <>
+                      <OverflowMenu
+                        aria-label="Patient actions"
+                        iconDescription="Patient actions"
+                        size="sm"
+                        flipped
+                        direction="top"
+                        menuOptionsClass="admissions-action-menu"
+                      >
+                        <OverflowMenuItem itemText="Transfer" onClick={() => handleTransferRequest(row as any)} />
+                        <OverflowMenuItem itemText="Bed Swap" onClick={() => handleBedSwapRequest(row as any)} />
+                        <OverflowMenuItem
+                          itemText="Fill General Discharge Form"
+                          onClick={() => handleGeneralDischargeRequest(row as any)}
+                        />
+                      </OverflowMenu>
+                    </>
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        )}
+      </Paginated>
     </>
   );
 };

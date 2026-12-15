@@ -1,3 +1,4 @@
+@use '../../styles/brand';
 @use '@carbon/layout';
 @use '@carbon/type';
 @use '@carbon/colors';
@@ -51,6 +52,27 @@
   color: $text-02;
 }
 
+/* Clickable value: looks like the plain value, brand + underline on hover */
+.valueButton {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+
+  &:hover {
+    color: brand.$brand-dark;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+
+  &:focus-visible {
+    outline: 2px solid brand.$brand;
+    outline-offset: 2px;
+  }
+}
+
 .valueSkeleton {
   width: 3.5rem !important;
   height: 1.75rem !important;
@@ -64,6 +86,59 @@
 
 .attention .value {
   color: colors.$orange-60;
+}
+
+/* Two lines per cell: label, then value · note on one baseline */
+.inline .summary {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: baseline;
+  align-content: center; /* centred when the row is stretched to a taller neighbour */
+  column-gap: layout.$spacing-03;
+  row-gap: 0;
+
+  .label {
+    grid-column: 1 / -1;
+  }
+
+  .value {
+    @include type.type-style('heading-compact-02');
+  }
+
+  .note {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .valueSkeleton {
+    height: 1.25rem !important;
+  }
+}
+
+/* Four to a row (wider screens only; phones use the 2-column rules below) */
+@media (min-width: 42.0625rem) {
+  .cols4 {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+
+    .summary {
+      &:not(:nth-child(3n + 1)) {
+        border-left: 0;
+      }
+
+      &:nth-child(n + 4) {
+        border-top: 0;
+      }
+
+      &:not(:nth-child(4n + 1)) {
+        border-left: 1px solid $ui-03;
+      }
+
+      &:nth-child(n + 5) {
+        border-top: 1px solid $ui-03;
+      }
+    }
+  }
 }
 
 @media (max-width: 42rem) {

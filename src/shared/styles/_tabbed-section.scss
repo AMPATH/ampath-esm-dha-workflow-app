@@ -15,6 +15,17 @@
   flex-direction: column;
   background-color: $ui-02;
 
+  /* Standard tab height across the app: 2.5rem (Carbon's default is 3rem) */
+  :global(.cds--tabs) {
+    min-height: 2.5rem;
+  }
+
+  :global(.cds--tabs__nav-item) {
+    height: 2.5rem;
+    min-height: 2.5rem;
+    padding-block: 0;
+  }
+
   :global(.cds--tabs__nav-item--selected) {
     color: brand.$brand-dark;
     font-weight: 600;
@@ -27,6 +38,43 @@
   :global(.cds--tab-content) {
     padding: 0 0 layout.$spacing-05;
     background: $ui-02; // Carbon greys contained panels; keep the panel white like its tab
+  }
+}
+
+// Second-level tabs inside a tab panel: contained (boxed) like the tabs above them, at the
+// standard 2.5rem height, with the brand selected tab. Apply to a contained TabList's className.
+//   .subTabs { @include tabbed-section.sub-tabs; }
+// Even-width tabs, for bars whose labels differ a lot in length (Accounting).
+@mixin even-tabs {
+  /* Even tabs: a common minimum width, label centred, so short ones ("Charts") don't shrink */
+  :global(.cds--tabs__nav-item) {
+    min-width: 10rem;
+  }
+
+  :global(.cds--tabs__nav-item-label-wrapper) {
+    justify-content: center;
+  }
+}
+
+@mixin sub-tabs {
+  @include brand.carbon-tokens; // brand top border on the selected tab
+  @include even-tabs;
+
+  min-height: 2.5rem;
+
+  :global(.cds--tabs__nav-item) {
+    height: 2.5rem;
+    min-height: 2.5rem;
+    padding-block: 0;
+  }
+
+  :global(.cds--tabs__nav-item--selected) {
+    color: brand.$brand-dark;
+    font-weight: 600;
+  }
+
+  :global(.cds--tabs__nav-item:not(.cds--tabs__nav-item--selected):hover) {
+    color: brand.$brand;
   }
 }
 

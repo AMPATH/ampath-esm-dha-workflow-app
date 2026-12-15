@@ -183,19 +183,44 @@
   font-weight: 600;
 }
 
-.actionTag {
-  max-width: 11rem;
-  height: auto;
-  min-height: 1.5rem;
-  padding-block: 2px;
-
-  /* Carbon truncates tag text; let the payment message wrap onto two lines instead. */
-  :global(.cds--tag__label) {
-    overflow: visible;
-    white-space: normal;
-    text-overflow: clip;
-    line-height: 1.25;
+/* ---------- Action column: one fixed width, whatever the rows hold ----------
+   Call buttons and payment statuses are the same width (10rem) and the column is fixed at 12rem,
+   so a page of "Awaiting Start of SHA Visit" rows looks the same as a page of Call buttons and the
+   other columns never shift. The full message wraps onto two lines inside its block. */
+.table {
+  th:last-child,
+  td:last-child:not([colspan]) {
+    width: 12rem;
+    min-width: 12rem;
   }
+}
+
+.actionStatus {
+  @include type.type-style('label-01');
+  display: inline-flex;
+  align-items: center;
+  column-gap: layout.$spacing-02;
+  width: 10rem;
+  min-height: 2rem;
+  padding: layout.$spacing-02 layout.$spacing-03;
+  background-color: colors.$red-10;
+  color: colors.$red-70;
+  font-weight: 600;
+  cursor: help;
+
+  svg {
+    flex-shrink: 0;
+    fill: currentColor;
+  }
+}
+
+.actionStatusText {
+  line-height: 1.2;
+}
+
+.actionStatusMuted {
+  background-color: $ui-03;
+  color: $text-02;
 }
 
 /* ---------- Priority tags (unchanged colours) ---------- */
@@ -239,7 +264,9 @@
 
 /* Call: a solid, obvious button — the main action in a waiting row */
 .callButton {
-  min-width: 5.5rem;
+  width: 10rem;
+  max-width: none;
+  min-width: 0;
   font-weight: 600;
 
   svg {
@@ -251,6 +278,58 @@
     background-color: $ui-01;
     color: $text-02;
     cursor: not-allowed;
+  }
+}
+
+/* ---------- Action column ⋮ menu ----------
+   The trigger takes the column's own background (Carbon's white / grey states didn't match it);
+   hover and open use the same subtle tint as a hovered row. */
+.actionMenu {
+  background-color: transparent;
+  box-shadow: none;
+
+  &:hover,
+  &:global(.cds--overflow-menu--open),
+  &:global(.cds--overflow-menu--open):hover {
+    background-color: var(--cds-layer-hover, #e8e8e8);
+    box-shadow: none;
+  }
+
+  &:focus {
+    outline: 2px solid brand.$brand;
+    outline-offset: -2px;
+  }
+}
+
+.actionMenuOptions {
+  min-width: 11rem;
+
+  :global(.cds--overflow-menu-options__btn) {
+    max-width: none;
+  }
+
+  /* Remove patient reads as destructive before hovering (Carbon only turns it red on hover) */
+  :global(.cds--overflow-menu-options__option--danger) :global(.cds--overflow-menu-options__btn) {
+    color: colors.$red-60;
+  }
+
+  :global(.cds--overflow-menu-options__option--danger) :global(.cds--overflow-menu-options__btn):hover,
+  :global(.cds--overflow-menu-options__option--danger) :global(.cds--overflow-menu-options__btn):focus {
+    color: $ui-02;
+  }
+}
+
+/* Icon + label, evenly spaced; icons muted so the words lead */
+.menuLabel {
+  display: inline-flex;
+  align-items: center;
+  column-gap: layout.$spacing-03;
+  white-space: nowrap;
+
+  svg {
+    flex-shrink: 0;
+    fill: currentColor;
+    opacity: 0.75;
   }
 }
 
@@ -330,5 +409,24 @@
 
   .indexCol {
     width: 2.25rem;
+  }
+
+  /* Narrower Action column on phones, still one width for every row */
+  .table {
+    th:last-child,
+    td:last-child:not([colspan]) {
+      width: 8.5rem;
+      min-width: 8.5rem;
+    }
+  }
+
+  .actionStatus,
+  .callButton {
+    width: 7.5rem;
+  }
+
+  /* Narrow column: drop the icon so the words get the room */
+  .actionStatus svg {
+    display: none;
   }
 }

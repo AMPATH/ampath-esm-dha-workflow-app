@@ -206,7 +206,7 @@ const Clearance: React.FC<{
       {/* No heading: the tabs name what this is, and the paragraph that explained it is
           on the tab that starts the work. */}
       <Tabs selectedIndex={tabIndex} onChange={({ selectedIndex }) => setTabIndex(selectedIndex)}>
-        <TabList aria-label="Clearance">
+        <TabList contained aria-label="Clearance" className={styles.subTabs}>
           {/* The explanation lives on the dashboard's own "Pending clearance" tab, which
               is the one you arrive through — see PENDING_HINT there. */}
           {pendingTab ? <Tab>Start SHA Visit{countPill(pendingLoading, pendingCount)}</Tab> : null}

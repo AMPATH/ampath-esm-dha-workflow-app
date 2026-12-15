@@ -1,14 +1,15 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { DataTableSkeleton, Tab, TabList, TabPanel, TabPanels, Tabs } from '@carbon/react';
 import { CalendarHeatMap, Filter, WarningAltFilled } from '@carbon/react/icons';
-import { showSnackbar } from '@openmrs/esm-framework';
+import { showSnackbar, useSession } from '@openmrs/esm-framework';
 import styles from './daily-bookings.component.scss';
 import DailyBookingsFilter from './filters/daily-bookings-filter.component';
-import { type DailyBookingsResult, type BookingFilter, DailyBookingType } from '../types';
+import { type DailyBookingsResult, type BookingFilter, type DailyBookingsStart, DailyBookingType } from '../types';
 import DailiyBookingsPatientList from './patient-list/daily-bookings-patient-list.component';
 import { getDailyBookings } from './daily-bookings.resource';
 import OverviewCard from '../../shared/ui/overview-card/overview-card.component';
 import LiveStatus from '../../shared/ui/live-status/live-status.component';
+import { type BookingsCache, createBookingsCache, dailyKey } from '../bookings-cache';
 
 const LISTS: { type: DailyBookingType; label: string; noun: string }[] = [
   { type: DailyBookingType.Appointments, label: 'Appointments', noun: 'appointments' },
@@ -18,13 +19,65 @@ const LISTS: { type: DailyBookingType; label: string; noun: string }[] = [
 
 type Results = Partial<Record<DailyBookingType, DailyBookingsResult[]>>;
 
-const DailyBookings: React.FC = () => {
-  const [filters, setFilters] = useState<BookingFilter>();
-  const [results, setResults] = useState<Results>({});
-  const [selected, setSelected] = useState(0);
+/** "2026-12-15" → local Date (not UTC midnight, which can be the day before). */
+const parseDay = (day: string) => {
+  const [y, m, d] = day.split('-').map(Number);
+  return new Date(y, m - 1, d);
+};
+
+interface DailyBookingsProps {
+  /** Opened from a Monthly calendar count: load that day, department and list straight away. */
+  start?: DailyBookingsStart | null;
+  /** Department chosen earlier on this page (kept until the user navigates away). */
+  department?: string | null;
+  onDepartmentChange?: (department: string | null) => void;
+  /** Page-level store of generated lists (cleared when the user leaves the page). */
+  cache?: BookingsCache;
+}
+
+/** Lists already generated for these filters, from the page cache. */
+const cachedResults = (cache: BookingsCache, f?: BookingFilter): Results =>
+  f
+    ? Object.fromEntries(
+        LISTS.map((l) => [l.type, cache.daily.lists.get(dailyKey(f, l.type))?.rows]).filter(([, rows]) => rows),
+      )
+    : {};
+
+const DailyBookings: React.FC<DailyBookingsProps> = ({ start, department, onDepartmentChange, cache: pageCache }) => {
+  // The standalone /bookings/daily route has no page: it keeps its own store for as long as it's open.
+  const ownCache = useRef<BookingsCache>(null);
+  if (!pageCache && !ownCache.current) ownCache.current = createBookingsCache();
+  const cache = pageCache ?? ownCache.current;
+  const session = useSession();
+  const locationUuid = session?.sessionLocation?.uuid;
+  const [filters, setFilters] = useState<BookingFilter>(() => {
+    if (start) return { startDate: start.startDate, department: start.department, locationUuids: locationUuid };
+    const saved = cache.daily.view?.filters;
+    // Coming back to Daily: show what was generated last, for the department chosen on the page.
+    if (saved && department && saved.department !== department) return { ...saved, department };
+    return saved;
+  });
+  const [results, setResults] = useState<Results>(() => cachedResults(cache, filters));
+  const [selected, setSelected] = useState(() =>
+    start
+      ? Math.max(
+          0,
+          LISTS.findIndex((l) => l.type === start.list),
+        )
+      : (cache.daily.view?.selected ?? 0),
+  );
   const [loading, setLoading] = useState(false);
-  const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
   const [failed, setFailed] = useState(false);
+
+  // "Updated …" reflects when the list on screen was fetched, cached or not.
+  const lastUpdated = filters
+    ? (cache.daily.lists.get(dailyKey(filters, LISTS[selected].type))?.fetchedAt ?? null)
+    : null;
+
+  // Remember the view so it's restored when coming back from Monthly.
+  useEffect(() => {
+    if (filters) cache.daily.view = { filters, selected };
+  }, [cache, filters, selected]);
 
   const isValidFilterset = (f: BookingFilter) => {
     if (!f) return false;
@@ -43,13 +96,21 @@ const DailyBookings: React.FC = () => {
   };
 
   /** Loads one list and stores it under its own type (not whichever tab is open when it returns). */
-  const load = async (f: BookingFilter, type: DailyBookingType) => {
+  const load = async (f: BookingFilter, type: DailyBookingType, force = false) => {
     if (!isValidFilterset(f)) return;
+    const key = dailyKey(f, type);
+    const cached = cache.daily.lists.get(key);
+    if (cached && !force) {
+      // Already generated while the page has been open: no new request.
+      setResults((prev) => ({ ...prev, [type]: cached.rows }));
+      setFailed(false);
+      return;
+    }
     setLoading(true);
     try {
-      const resp = await getDailyBookings(f, type);
-      setResults((prev) => ({ ...prev, [type]: resp ?? [] }));
-      setLastUpdated(new Date());
+      const resp = (await getDailyBookings(f, type)) ?? [];
+      cache.daily.lists.set(key, { rows: resp, fetchedAt: new Date() });
+      setResults((prev) => ({ ...prev, [type]: resp }));
       setFailed(false);
     } catch (e) {
       setFailed(true);
@@ -62,7 +123,7 @@ const DailyBookings: React.FC = () => {
   // New filters: start over and load the list that's open.
   useEffect(() => {
     if (filters) {
-      setResults({});
+      setResults(cachedResults(cache, filters));
       void load(filters, LISTS[selected].type);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -76,7 +137,7 @@ const DailyBookings: React.FC = () => {
   };
 
   const handleRefresh = () => {
-    if (filters) void load(filters, LISTS[selected].type);
+    if (filters) void load(filters, LISTS[selected].type, true);
   };
 
   const message = (icon: React.ReactNode, title: string, text: string, error = false) => (
@@ -143,7 +204,13 @@ const DailyBookings: React.FC = () => {
           )
         }
       >
-        <DailyBookingsFilter filterSelected={setFilters} />
+        <DailyBookingsFilter
+          filterSelected={setFilters}
+          loading={loading}
+          initialDate={filters?.startDate ? parseDay(filters.startDate) : undefined}
+          initialDepartment={filters?.department ?? department ?? undefined}
+          onDepartmentChange={onDepartmentChange}
+        />
       </OverviewCard>
 
       {/* ---------- Lists: edge-to-edge tab band, like the Triage room tabs ---------- */}

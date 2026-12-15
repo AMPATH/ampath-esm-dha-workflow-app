@@ -156,10 +156,10 @@ export type CreateOrderEncounterDto = {
 };
 
 export type RegistrationBillableService = {
-    billableServiceName: string;
-    billableServiceUuid: string;
-    locationUuid: string;
-}
+  billableServiceName: string;
+  billableServiceUuid: string;
+  locationUuid: string;
+};
 export type RegistrationBillableServiceDto = {
-     locationUuid: string;
-}
+  locationUuid: string;
+};

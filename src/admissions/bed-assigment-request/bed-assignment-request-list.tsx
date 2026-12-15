@@ -118,7 +118,14 @@ const BedAssignmentRequestList: React.FC<AdmittedListProps> = ({ locationUuid, r
               <TableCell>{row.location}</TableCell>
               <TableCell>
                 <>
-                  <OverflowMenu aria-label="overflow-menu">
+                  <OverflowMenu
+                    aria-label="Patient actions"
+                    iconDescription="Patient actions"
+                    size="sm"
+                    flipped
+                    direction="top"
+                    menuOptionsClass="admissions-action-menu"
+                  >
                     <OverflowMenuItem itemText="Bed Swap" onClick={() => handleBedSwapRequest(row as any)} />
                   </OverflowMenu>
                 </>

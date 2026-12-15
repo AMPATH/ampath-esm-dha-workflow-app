@@ -11,14 +11,22 @@ export interface ServiceTab {
 interface ServiceTabsProps {
   tabs: ServiceTab[];
   ariaLabel: string;
+  /** Optional: control the selected tab from the page (e.g. jump from Monthly to Daily). */
+  selectedIndex?: number;
+  onChange?: (index: number) => void;
 }
 
 /**
  * Top-level service switcher for pages with more than one queue (e.g. MCH: Triage · Consultation).
  * Equal-width brand tabs; each panel holds a full queue laid out exactly like the Triage page.
  */
-const ServiceTabs: React.FC<ServiceTabsProps> = ({ tabs, ariaLabel }) => {
-  const [selected, setSelected] = useState(0);
+const ServiceTabs: React.FC<ServiceTabsProps> = ({ tabs, ariaLabel, selectedIndex, onChange }) => {
+  const [ownSelected, setOwnSelected] = useState(0);
+  const selected = selectedIndex ?? ownSelected;
+  const setSelected = (index: number) => {
+    setOwnSelected(index);
+    onChange?.(index);
+  };
 
   return (
     <div className={styles.serviceTabs}>

@@ -1,3 +1,4 @@
+@use '../../../../shared/styles/tabbed-section';
 @use '@carbon/layout';
 @use '@carbon/type';
 @use '@carbon/colors';
@@ -82,4 +83,9 @@
 .balanceValue {
     text-align: right;
     white-space: nowrap;
+}
+
+/* Sub-tabs: standard 2.5rem height and brand colours (see tabbed-section) */
+.subTabs {
+  @include tabbed-section.sub-tabs;
 }

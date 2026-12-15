@@ -1,40 +1,29 @@
+@use '../../../../shared/styles/tabbed-section';
 @use '@carbon/layout';
 @use '@carbon/type';
 @use '@carbon/colors';
 @use '@openmrs/esm-styleguide/src/vars' as *;
 
 .clearance {
-  padding: layout.$spacing-05;
-  border: 1px solid $ui-03;
-  background-color: $ui-01;
+  background-color: $ui-02;
 }
 
-/* Same trim as the bills panel, so the two boxes read alike. Carbon's tab-panel padding is
-   on all four sides, which inside a box that is already padded reads as the table having
-   drifted; the TableToolbar each panel opens with sets the gap under the tab row. */
+/* No box of its own: the sub-tabs sit straight under the main tabs, like Triage's room tabs.
+   The TableToolbar each panel opens with sets the gap under the tab row. */
 .clearance :global(.cds--tab-content) {
   padding: 0;
 }
 
 .pill {
-  display: inline-block;
-  margin-left: layout.$spacing-03;
-  min-width: 1.15rem;
-  padding: 0 layout.$spacing-02;
-  border-radius: 999px;
-  background-color: var(--brand-01);
-  color: colors.$white;
-  font-size: 0.68rem;
-  line-height: 1.15rem;
-  text-align: center;
-  vertical-align: middle;
+  /* Same count badge as the Triage room tabs: white on a grey tab, brand on the selected one */
+  @include tabbed-section.tab-count;
 }
 
 .pillSkeleton {
   display: inline-block;
-  margin-left: layout.$spacing-03;
-  width: 1.15rem;
-  height: 1.15rem;
+  margin-left: layout.$spacing-02;
+  width: 1.25rem;
+  height: 1.25rem;
   border-radius: 999px;
   vertical-align: middle;
   background: colors.$gray-20;
@@ -81,4 +70,9 @@
   color: $text-02;
   margin: 0;
   max-width: 60ch;
+}
+
+/* Sub-tabs: standard 2.5rem height and brand colours (see tabbed-section) */
+.subTabs {
+  @include tabbed-section.sub-tabs;
 }
