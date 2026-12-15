@@ -185,3 +185,15 @@ $header-height: 3rem;
     padding-block: 0;
   }
 }
+
+/* Loading skeleton: two fields side by side, like the billing row */
+.skeletonFields {
+  display: grid;
+  gap: layout.$spacing-05;
+  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  margin-top: layout.$spacing-03;
+}
+
+.skeletonLine {
+  margin: 0;
+}

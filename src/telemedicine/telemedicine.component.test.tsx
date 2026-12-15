@@ -19,6 +19,12 @@ jest.mock('@openmrs/esm-framework', () => ({
   useSession: () => mockUseSession(),
 }));
 
+// The shared page header renders framework slots this file doesn't mock; only its title matters here.
+jest.mock('../shared/ui/page-header/page-header.component', () => ({
+  __esModule: true,
+  default: ({ title }: { title?: string }) => <h1>{title}</h1>,
+}));
+
 jest.mock('./telemedicine.resource', () => ({
   getPractitionerNationalId: (...args: unknown[]) => mockGetNationalId(...args),
   fetchTelemedicineSession: (...args: unknown[]) => mockFetchSession(...args),

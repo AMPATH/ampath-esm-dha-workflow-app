@@ -1,0 +1,73 @@
+@use '@carbon/layout';
+@use '@carbon/type';
+
+.single {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: layout.$spacing-03;
+}
+
+.picker {
+  display: flex;
+  flex-direction: column;
+  gap: layout.$spacing-03;
+}
+
+.label {
+  @include type.type-style('label-01');
+  color: var(--cds-text-secondary, #525252);
+}
+
+.time {
+  @include type.type-style('body-compact-01');
+  font-variant-numeric: tabular-nums;
+}
+
+.cards {
+  display: grid;
+  gap: layout.$spacing-03;
+  grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
+}
+
+.card {
+  background: var(--cds-layer-01, #ffffff);
+  border: 1px solid var(--cds-border-subtle-01, #e0e0e0);
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: layout.$spacing-02;
+  padding: layout.$spacing-03 layout.$spacing-04;
+  text-align: left;
+
+  &:hover {
+    background: var(--cds-layer-hover-01, #e8e8e8);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--cds-focus, #0f62fe);
+    outline-offset: -2px;
+  }
+}
+
+.selected {
+  border-color: var(--cds-interactive, #0f62fe);
+  box-shadow: inset 0 0 0 1px var(--cds-interactive, #0f62fe);
+}
+
+.cardTop,
+.cardMeta {
+  align-items: center;
+  display: flex;
+  gap: layout.$spacing-03;
+  justify-content: space-between;
+}
+
+.cardType {
+  @include type.type-style('heading-compact-01');
+}
+
+.check {
+  color: var(--cds-interactive, #0f62fe);
+  flex-shrink: 0;
+}

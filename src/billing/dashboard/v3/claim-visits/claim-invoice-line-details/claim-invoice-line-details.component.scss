@@ -1,0 +1,76 @@
+@use '@carbon/layout';
+@use '@carbon/type';
+
+.tableCard {
+  border: 1px solid var(--cds-border-subtle-01, #e0e0e0);
+  overflow-x: auto;
+}
+
+.tableCard th {
+  white-space: nowrap;
+}
+
+/* Scoped under .tableCard: Carbon's cell alignment rule beats a single class */
+.tableCard .numCol {
+  width: 2.5rem;
+  color: var(--cds-text-secondary, #525252);
+  font-variant-numeric: tabular-nums;
+}
+
+.tableCard :global(.cds--data-table) .amountCol {
+  text-align: right;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.tableCard :global(.cds--data-table) th.amountCol :global(.cds--table-header-label) {
+  text-align: right;
+  width: 100%;
+}
+
+.tableCard .nowrap {
+  white-space: nowrap;
+}
+
+.tableCard .rowAction {
+  width: 1%;
+  text-align: right;
+  white-space: nowrap;
+}
+
+/* Two-line cells: the main value, then its code / detail underneath */
+.primary {
+  @include type.type-style('body-compact-01');
+}
+
+.secondary {
+  @include type.type-style('helper-text-01');
+  color: var(--cds-text-secondary, #525252);
+}
+
+.flags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: layout.$spacing-02;
+
+  :global(.cds--tag) {
+    margin: 0;
+  }
+}
+
+.empty {
+  @include type.type-style('body-compact-01');
+  border: 1px solid var(--cds-border-subtle-01, #e0e0e0);
+  color: var(--cds-text-secondary, #525252);
+  margin: 0;
+  padding: layout.$spacing-05;
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}

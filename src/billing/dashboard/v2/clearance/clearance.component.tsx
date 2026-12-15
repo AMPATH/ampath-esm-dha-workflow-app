@@ -1,7 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import {
   Button,
-  InlineLoading,
   Tab,
   TabList,
   TabPanel,
@@ -30,6 +29,7 @@ import TableToolbar from '../shared/table-toolbar.component';
 import EmptyState from '../shared/empty-state.component';
 import { usePendingClearanceVisits } from '../active-visits/active-visits.resource';
 import CashPatients from './cash.component';
+import TableSkeleton from '../shared/table-skeleton.component';
 
 const money = (n: number) => (n > 0 ? `KES ${n.toLocaleString('en-KE')}` : 'Waived');
 
@@ -68,7 +68,7 @@ const ClearanceTable: React.FC<{
   };
 
   if (loading) {
-    return <InlineLoading description="Loading…" className={styles.loading} />;
+    return <TableSkeleton columns={6} />;
   }
   const dateMatched = rows
     .filter((r) => !date || new Date(r.createdAt).toLocaleDateString('en-CA') === date)

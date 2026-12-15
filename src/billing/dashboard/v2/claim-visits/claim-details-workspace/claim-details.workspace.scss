@@ -1,0 +1,11 @@
+@use '@carbon/layout';
+
+.body {
+  padding: layout.$spacing-05;
+}
+
+@media (max-width: 42rem) {
+  .body {
+    padding: layout.$spacing-04;
+  }
+}

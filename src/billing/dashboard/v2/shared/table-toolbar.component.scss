@@ -65,6 +65,22 @@
   min-inline-size: 0 !important;
 }
 
+/* No search: the date and buttons sit at the row's end, the date at its usual width */
+.noSearch {
+  justify-content: flex-end;
+
+  .date {
+    flex: 0 1 18rem;
+  }
+}
+
+/* Row-end buttons keep their own width, level with the fields */
+.actions {
+  display: flex;
+  flex-shrink: 0;
+  gap: layout.$spacing-03;
+}
+
 @media (max-width: 34rem) {
   .toolbar {
     flex-direction: column;
@@ -73,5 +89,9 @@
 
   .date {
     flex: 1 1 auto;
+  }
+
+  .actions {
+    justify-content: flex-end;
   }
 }

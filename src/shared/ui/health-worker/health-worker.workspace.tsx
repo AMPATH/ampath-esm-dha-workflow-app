@@ -12,9 +12,8 @@ import {
   TableRow,
   Tag,
 } from '@carbon/react';
-import { Certificate, Renew, Stethoscope } from '@carbon/react/icons';
+import { Renew, Stethoscope } from '@carbon/react/icons';
 import { Workspace2, type Workspace2DefinitionProps } from '@openmrs/esm-framework';
-import OverviewCard from '../overview-card/overview-card.component';
 import { useMaximizedWorkspace } from '../../utils/workspace-window';
 import { toTitleCase, formatDate } from '../page-header/facility-status.resource';
 import {
@@ -96,7 +95,7 @@ const FACT_LABELS = ['Speciality', 'Registration no.', 'Licensing body', 'Phone'
 function HealthWorkerSkeleton() {
   return (
     <>
-      <OverviewCard title="Health worker" icon={<Stethoscope size={20} />}>
+      <section className={styles.section}>
         <div className={styles.profile} aria-busy="true" aria-label="Loading your registry details">
           <span className={styles.avatar} aria-hidden>
             <Stethoscope size={24} />
@@ -121,9 +120,10 @@ function HealthWorkerSkeleton() {
             </div>
           ))}
         </dl>
-      </OverviewCard>
+      </section>
 
-      <OverviewCard title="Licenses" icon={<Certificate size={20} />}>
+      <section className={`${styles.section} ${styles.ruled}`}>
+        <h4 className={styles.sectionTitle}>Licenses</h4>
         <TableContainer className={styles.tableContainer}>
           <Table size="md" useZebraStyles={false} aria-label="Licenses" aria-hidden>
             <TableHead>
@@ -148,7 +148,7 @@ function HealthWorkerSkeleton() {
             </TableBody>
           </Table>
         </TableContainer>
-      </OverviewCard>
+      </section>
     </>
   );
 }
@@ -204,11 +204,7 @@ const HealthWorkerWorkspace: React.FC<Workspace2DefinitionProps> = ({ closeWorks
     />
   ) : (
     <>
-      <OverviewCard
-        title="Health worker"
-        icon={<Stethoscope size={20} />}
-        actions={<span className={styles.source}>Source: HIE Health Worker Registry</span>}
-      >
+      <section className={styles.section}>
         {/* Who · registry status | current license at a glance */}
         <div className={styles.profile}>
           <span className={styles.avatar} aria-hidden>
@@ -236,13 +232,13 @@ const HealthWorkerWorkspace: React.FC<Workspace2DefinitionProps> = ({ closeWorks
           <Fact label="Email" value={practitioner.contacts?.email} />
           <Fact label="Licenses on record" value={String(licenses.length)} />
         </dl>
-      </OverviewCard>
+      </section>
 
-      <OverviewCard
-        title="Licenses"
-        icon={<Certificate size={20} />}
-        actions={<span className={styles.source}>Latest first</span>}
-      >
+      <section className={`${styles.section} ${styles.ruled}`}>
+        <div className={styles.sectionHeader}>
+          <h4 className={styles.sectionTitle}>Licenses</h4>
+          <span className={styles.source}>Latest first</span>
+        </div>
         {licenses.length === 0 ? (
           <p className={styles.empty}>No licenses on record.</p>
         ) : (
@@ -273,7 +269,9 @@ const HealthWorkerWorkspace: React.FC<Workspace2DefinitionProps> = ({ closeWorks
             </Table>
           </TableContainer>
         )}
-      </OverviewCard>
+      </section>
+
+      <p className={styles.source}>Source: HIE Health Worker Registry</p>
     </>
   );
 

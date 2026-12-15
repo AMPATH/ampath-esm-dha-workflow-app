@@ -3,6 +3,27 @@
 @use '@carbon/styles/scss/type' as *;
 @use '@carbon/colors' as *;
 
+.card {
+  background: var(--cds-layer-01, #ffffff);
+  border: 1px solid var(--cds-border-subtle-01, #e0e0e0);
+  display: flex;
+  flex-direction: column;
+  gap: layout.$spacing-05;
+  padding: layout.$spacing-05;
+}
+
+.cardHeader {
+  align-items: center;
+  display: flex;
+  gap: layout.$spacing-03;
+  justify-content: space-between;
+}
+
+.cardTitle {
+  @include type-style('heading-compact-01');
+  margin: 0;
+}
+
 .detailsGrid {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
@@ -33,16 +54,14 @@
     }
 }
 
+/* Content above the shared Close bar (WorkspaceFrame keeps that bar at the bottom) */
 .workspaceContainer {
   display: flex;
   flex-direction: column;
-  height: 100%;
 }
 
 .tiles {
-  flex: 1;
-  overflow-y: auto;
-  padding: 0 $spacing-05;
+  padding: $spacing-05;
 }
  
 .summaryTile {
@@ -137,4 +156,12 @@
 .footerButton {
   flex: 1;
   max-width: none;
+}
+.skeletonFlush {
+  margin: 0 !important;
+}
+
+/* ---------- Payer preview popup (frame: shared/details-modal) ---------- */
+.modalBody .tiles {
+  padding: 0;
 }

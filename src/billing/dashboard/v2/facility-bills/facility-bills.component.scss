@@ -1,5 +1,6 @@
 @use '../../../../shared/styles/tabbed-section';
 @use '@carbon/layout';
+@use '@carbon/type';
 @use '@openmrs/esm-styleguide/src/vars' as *;
 
 /* Boxed panel matching the Consultation clearance section. */
@@ -23,8 +24,8 @@
   background-color: $ui-02;
 }
 
-.plainPanel :global(.cds--tab-content) {
-  padding: 0;
+.plainPanel {
+  @include tabbed-section.sub-tab-panels;
 }
 
 /* A view nested inside a `.panel` that a parent already drew — the Preauthorizations tab
@@ -32,7 +33,7 @@
    two borders. It takes only the top gap the box's own padding would have given it, since
    what sits above it here is another row of tabs rather than the edge of the card. */
 .subPanel {
-  padding-top: layout.$spacing-05;
+  padding-top: 0; /* the sub-tab panel above already sets the gap */
 }
 
 /* The status tabs lead the panel now that the payer bar above them is gone, so they carry
@@ -153,4 +154,45 @@
 /* Sub-tabs: standard 2.5rem height and brand colours (see tabbed-section) */
 .subTabs {
   @include tabbed-section.sub-tabs;
+}
+
+/* Status: count on the left, Refresh on the right, above the table */
+.listHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: layout.$spacing-03;
+  margin: 0 0 layout.$spacing-04; /* the status tabs' panel already spaces the top */
+}
+
+.listCount {
+  @include type.type-style('body-compact-01');
+  color: $text-02;
+}
+
+/* Status: progress of the background check, above the status tabs */
+.checkProgress {
+  margin-bottom: layout.$spacing-04;
+}
+
+/* Status count while the check runs: a pulsing pill in place of a number */
+.pillSkeleton {
+  display: inline-block;
+  margin-left: layout.$spacing-03;
+  width: 1.15rem;
+  height: 1.15rem;
+  border-radius: 999px;
+  vertical-align: middle;
+  background-color: $ui-03;
+  animation: countPulse 1.2s ease-in-out infinite;
+}
+
+@keyframes countPulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.4;
+  }
 }

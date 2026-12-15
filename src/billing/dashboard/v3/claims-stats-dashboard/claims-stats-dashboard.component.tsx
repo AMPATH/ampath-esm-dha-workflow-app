@@ -2,11 +2,11 @@ import React, { useEffect, useMemo, useState } from 'react';
 import styles from './claims-stats-dashboard.component.scss';
 import { fethClaimVisits } from '../../../billing-claims.resource';
 import { ClaimPayerStatus, ClaimProviderStatus } from '../types';
-import ClaimStatsListModal from './modal/claim-stats-list/claim-stats-list.modal';
 import AgregateStatCard from '../../../../shared/ui/aggregate-stat-card/aggregate-stat-card';
 import SummaryPanel, { type SummaryItem } from '../../../../shared/ui/summary-panel/summary-panel.component';
 import { type ClaimVisit, type FetchClaimVisitDto } from '../../../types';
-import { showSnackbar } from '@openmrs/esm-framework';
+import { launchWorkspace2, showSnackbar } from '@openmrs/esm-framework';
+import { CLAIMS_LIST_WORKSPACE, type ClaimsListWorkspaceProps } from './claims-list/claims-list.workspace';
 import OverviewCard from '../../../../shared/ui/overview-card/overview-card.component';
 import { ChartColumn } from '@carbon/react/icons';
 
@@ -30,9 +30,6 @@ interface ClaimsStatsDashboardProps {
 }
 const ClaimsStatsDashboard: React.FC<ClaimsStatsDashboardProps> = ({ locationUuid, reportDate, actions }) => {
   const [claimVisits, setClaimVisits] = useState<ClaimVisit[]>([]);
-  const [showClaimsListModal, setShowClaimsListModal] = useState<boolean>(false);
-  const [selectedIndicator, setSelectedIndicator] = useState<string>('');
-  const [selectedClaims, setSelectedClaims] = useState<ClaimVisit[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const draftClaims: ClaimVisit[] = useMemo(() => getClaimByType(ClaimProviderStatus.Draft), [claimVisits]);
   const closedClaims: ClaimVisit[] = useMemo(() => getClaimByType(ClaimProviderStatus.Closed), [claimVisits]);
@@ -63,8 +60,10 @@ const ClaimsStatsDashboard: React.FC<ClaimsStatsDashboardProps> = ({ locationUui
       getClaimVisits();
     }
   }, [locationUuid, reportDate]);
-  function handleIndicatorSelection(indicator: ClaimProviderStatus | ClaimPayerStatus | 'Total' | string) {
-    setSelectedIndicator(indicator);
+  function handleIndicatorSelection(
+    indicator: ClaimProviderStatus | ClaimPayerStatus | 'Total' | string,
+    label?: string,
+  ) {
     let claims: ClaimVisit[] = [];
     switch (indicator) {
       case 'Total':
@@ -97,11 +96,12 @@ const ClaimsStatsDashboard: React.FC<ClaimsStatsDashboardProps> = ({ locationUui
       default:
         claims = [];
     }
-    setSelectedClaims(claims);
-    setShowClaimsListModal(true);
-  }
-  function handleCloseClaimStatsListModal() {
-    setShowClaimsListModal(false);
+    // Opens the O3 side drawer, maximised, like Triage's "View patients"
+    void launchWorkspace2<ClaimsListWorkspaceProps, object, object>(CLAIMS_LIST_WORKSPACE, {
+      title: indicator === 'Total' ? 'All claims' : `${label ?? indicator} claims`,
+      subtitle: dayLabel(reportDate),
+      claimVisits: claims,
+    });
   }
   async function getClaimVisits() {
     const claimVisitsPayload = getClaimVisitsPayload();
@@ -150,7 +150,7 @@ const ClaimsStatsDashboard: React.FC<ClaimsStatsDashboardProps> = ({ locationUui
     value: claims.length,
     note: kes(claims),
     attention: attention && claims.length > 0,
-    onClick: () => handleIndicatorSelection(indicator),
+    onClick: () => handleIndicatorSelection(indicator, label),
     actionLabel: `Show ${label.toLowerCase()} claims`,
   });
 
@@ -188,14 +188,6 @@ const ClaimsStatsDashboard: React.FC<ClaimsStatsDashboardProps> = ({ locationUui
           <SummaryPanel items={summaries} loading={isLoading} ariaLabel="Claims by status" columns={4} inline />
         </div>
       </OverviewCard>
-      {showClaimsListModal && selectedIndicator && (
-        <ClaimStatsListModal
-          open={showClaimsListModal}
-          indicator={selectedIndicator}
-          onCloseClaimStatsListModal={handleCloseClaimStatsListModal}
-          claimVisits={selectedClaims}
-        />
-      )}
     </>
   );
 };

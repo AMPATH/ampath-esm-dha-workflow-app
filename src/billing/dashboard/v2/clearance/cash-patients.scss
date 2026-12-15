@@ -6,13 +6,33 @@
   overflow-x: auto;
 }
 
-/* Keep the (bordered) action button tidy and sized to its label on one line. */
-.actionCell {
+/* Table cells, as in the other Accounting tables. Scoped under .tableCard: Carbon's cell
+   alignment rule is one step more specific than a single class. */
+.tableCard th {
   white-space: nowrap;
 }
-.actionCell :global(.cds--btn) {
-  min-height: 2rem;
-  width: max-content;
+
+.tableCard .numCol {
+  width: 3rem;
+  color: var(--cds-text-secondary, #525252);
+  font-variant-numeric: tabular-nums;
+}
+
+.tableCard .nowrap {
   white-space: nowrap;
-  padding-inline: 0.75rem;
+}
+
+.tableCard .rowAction {
+  width: 1%;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
 }

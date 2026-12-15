@@ -1,9 +1,10 @@
 @use '@carbon/layout';
+@use '@carbon/type';
 
 .cvLayout {
   display: flex;
   flex-direction: column;
-  gap: layout.$spacing-05;
+  gap: layout.$spacing-06;
   width: 100%;
   padding: layout.$spacing-05;
 }
@@ -16,7 +17,27 @@
   gap: layout.$spacing-03 layout.$spacing-05;
 }
 
+.embedded {
+  padding: 0;
+}
+
 .headerTitle h4 {
+  @include type.type-style('heading-compact-02');
+  margin: 0;
+}
+
+/* Provider / payer preview: a bordered card, title and action on one row */
+.card {
+  background: var(--cds-layer-01, #ffffff);
+  border: 1px solid var(--cds-border-subtle-01, #e0e0e0);
+  display: flex;
+  flex-direction: column;
+  gap: layout.$spacing-05;
+  padding: layout.$spacing-05;
+}
+
+.cardTitle {
+  @include type.type-style('heading-compact-01');
   margin: 0;
 }
 
@@ -59,31 +80,39 @@
 .cvContentSection {
   display: flex;
   flex-direction: column;
+  gap: layout.$spacing-06;
 }
 
 .section {
   display: flex;
   flex-direction: column;
   gap: layout.$spacing-03;
-  padding-top: layout.$spacing-05;
-  border-top: 1px solid #e0e0e0;
 
   h6 {
+    @include type.type-style('heading-compact-01');
     margin: 0;
-    font-size: 0.875rem;
-    font-weight: 600;
     color: #161616;
   }
 }
 
-.cvContentSection>.section:first-child {
-  padding-top: 0;
-  border-top: none;
-}
 
 .tableScroll {
   width: 100%;
   overflow-x: auto;
+  border: 1px solid var(--cds-border-subtle-01, #e0e0e0);
+}
+
+/* "No … data" messages (no table inside): padded like the attachments box */
+.tableScroll:not(:has(table)) {
+  @include type.type-style('body-compact-01');
+  color: var(--cds-text-secondary, #525252);
+  padding: layout.$spacing-04;
+}
+
+.attachments {
+  @include type.type-style('body-compact-01');
+  border: 1px solid var(--cds-border-subtle-01, #e0e0e0);
+  padding: layout.$spacing-04;
 }
 
 .tileHeader {
@@ -100,4 +129,8 @@
   flex: 0 0 100%;
   width: 100%;
   max-width: none;
+}
+/* Skeleton bars: no Carbon bottom margin, so they sit on the same grid as the real content */
+.skeletonFlush {
+  margin: 0 !important;
 }

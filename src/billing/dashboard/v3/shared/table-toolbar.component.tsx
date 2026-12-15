@@ -24,7 +24,7 @@ const TableToolbar: React.FC<TableToolbarProps> = ({
     <Search
       id={`${id}-search`}
       className={styles.search}
-      size="md"
+      size="sm"
       labelText="Search"
       placeholder={searchPlaceholder}
       value={search}
@@ -39,7 +39,7 @@ const TableToolbar: React.FC<TableToolbarProps> = ({
         value={date || undefined}
         onChange={(d) => onDate(d?.[0] ? new Date(d[0]).toLocaleDateString('en-CA') : '')}
       >
-        <DatePickerInput id={`${id}-date`} size="md" labelText="" placeholder="yyyy-mm-dd" />
+        <DatePickerInput id={`${id}-date`} size="sm" labelText="" placeholder="yyyy-mm-dd" />
       </DatePicker>
     ) : null}
   </div>

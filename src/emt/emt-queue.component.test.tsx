@@ -14,6 +14,26 @@ import React from 'react';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
+// Carbon's Tabs use ResizeObserver and matchMedia, which jsdom lacks; no-ops are enough here.
+global.ResizeObserver = class {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+} as unknown as typeof ResizeObserver;
+Object.defineProperty(window, 'matchMedia', {
+  writable: true,
+  value: (query: string) => ({
+    matches: false,
+    media: query,
+    onchange: null,
+    addListener: () => {},
+    removeListener: () => {},
+    addEventListener: () => {},
+    removeEventListener: () => {},
+    dispatchEvent: () => false,
+  }),
+});
+
 const mockNavigate = jest.fn();
 const mockShowSnackbar = jest.fn();
 const mockLaunchWorkspace = jest.fn();
@@ -28,6 +48,12 @@ jest.mock('@openmrs/esm-framework', () => ({
 jest.mock('../shared/ui/facility-worker-slot/facility-worker.component-slot.component', () => ({
   __esModule: true,
   default: () => null,
+}));
+
+// The shared page header renders framework slots this file doesn't mock; only its title matters here.
+jest.mock('../shared/ui/page-header/page-header.component', () => ({
+  __esModule: true,
+  default: ({ title }: { title?: string }) => <h1>{title}</h1>,
 }));
 
 const mockUsePendingReferrals = jest.fn();
@@ -137,7 +163,7 @@ describe('EmtQueue list rendering', () => {
     expect(screen.getByText('CR5617849204955-8')).toBeInTheDocument();
     expect(screen.getByText('AMB-d22419d8-FAC')).toBeInTheDocument();
     expect(screen.getByText('SHA-01-001')).toBeInTheDocument();
-    expect(screen.getByText('pending_acceptance')).toBeInTheDocument();
+    expect(screen.getByText('Pending acceptance')).toBeInTheDocument();
   });
 
   it('degrades a single row gracefully when its CR lookup fails, without failing the queue', async () => {
@@ -195,7 +221,8 @@ describe('EmtQueue list rendering', () => {
 
     await screen.findByText('AMB-d22419d8-FAC');
     // Carbon's Pagination renders the total item count in its "of N items" text.
-    expect(screen.getByText(/47/)).toBeInTheDocument();
+    // The total also shows in the tab count and overview; check the pagination's own line.
+    expect(screen.getByText(/of 47 items/)).toBeInTheDocument();
   });
 
   it('refetches with the next offset when paging forward', async () => {

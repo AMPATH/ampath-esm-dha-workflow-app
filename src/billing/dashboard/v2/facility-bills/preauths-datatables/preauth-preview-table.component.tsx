@@ -21,6 +21,9 @@ import {
   type PreauthPreviewRow,
 } from '../../../../../claims/claims.resource';
 import { statusMeta } from '../claim-status';
+import TableSkeleton from '../../shared/table-skeleton.component';
+import EmptyState from '../../shared/empty-state.component';
+import styles from '../facility-bills.component.scss';
 
 interface PreauthPreviewTableProps {
   rows: PreauthPreviewRow[];
@@ -29,12 +32,7 @@ interface PreauthPreviewTableProps {
   onRefresh: () => void;
 }
 
-const PreauthPreviewTable: React.FC<PreauthPreviewTableProps> = ({
-  rows,
-  locationUuid,
-  loading,
-  onRefresh,
-}) => {
+const PreauthPreviewTable: React.FC<PreauthPreviewTableProps> = ({ rows, locationUuid, loading, onRefresh }) => {
   const [resendingId, setResendingId] = useState<string | null>(null);
   const [currentPageSize, setPageSize] = useState(10);
   const pageSizes = [10, 20, 30];
@@ -52,9 +50,7 @@ const PreauthPreviewTable: React.FC<PreauthPreviewTableProps> = ({
         status: r.status || '—',
         doctor: r.doctorName || '—',
         token: r.preauthToken || r.consentToken || '—',
-        serviceStart: r.serviceStart
-          ? r.serviceStart.replace('T', ' ').slice(0, 19)
-          : '—',
+        serviceStart: r.serviceStart ? r.serviceStart.replace('T', ' ').slice(0, 19) : '—',
         notes: r.notes || '',
         raw: r,
       })),
@@ -122,17 +118,20 @@ const PreauthPreviewTable: React.FC<PreauthPreviewTableProps> = ({
   );
 
   if (loading) {
-    return <InlineLoading description="Loading preauthorisations…" />;
+    return <TableSkeleton columns={7} />;
   }
 
   if (!rows.length) {
-    return <div>No preauthorisations in this status for the selected date.</div>;
+    return <EmptyState message="No preauthorisations in this status" hint="Pick another status or date." />;
   }
 
   return (
     <>
-      <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: '0.5rem' }}>
-        <Button kind="ghost" size="sm" renderIcon={Renew} onClick={onRefresh}>
+      <div className={styles.listHeader}>
+        <span className={styles.listCount}>
+          {tableRows.length} {tableRows.length === 1 ? 'preauthorisation' : 'preauthorisations'}
+        </span>
+        <Button kind="tertiary" size="sm" renderIcon={Renew} onClick={onRefresh}>
           Refresh
         </Button>
       </div>
@@ -172,9 +171,7 @@ const PreauthPreviewTable: React.FC<PreauthPreviewTableProps> = ({
                               }
                               title={statusValue}
                             >
-                              {isPreauthNeedsClarification(statusValue)
-                                ? 'Needs clarification'
-                                : statusValue}
+                              {isPreauthNeedsClarification(statusValue) ? 'Needs clarification' : statusValue}
                             </Tag>
                           </TableCell>
                         );

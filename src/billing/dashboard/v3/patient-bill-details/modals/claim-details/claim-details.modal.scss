@@ -1,7 +1,11 @@
 .detailsGrid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
-  margin: 0;
+  gap: 0.875rem 1.5rem;
+  margin: 0 0 1.5rem;
+  padding: 1rem;
+  border: 1px solid #e0e0e0;
+  background-color: #f4f4f4;
 }
 
 .detailRow {
@@ -24,5 +28,28 @@
     font-weight: 600;
     color: #161616;
     overflow-wrap: anywhere;
+  }
+}
+/* Invoices, interventions, diagnoses, doctors, attachments: one titled block each */
+.cvContentSection {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+}
+
+.section h6 {
+  margin: 0 0 0.5rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: #161616;
+}
+
+.tableScroll {
+  overflow-x: auto;
+  border: 1px solid #e0e0e0;
+
+  td,
+  th {
+    white-space: nowrap;
   }
 }

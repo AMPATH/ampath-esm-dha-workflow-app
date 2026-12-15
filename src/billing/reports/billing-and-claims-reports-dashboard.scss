@@ -1,14 +1,9 @@
-@use '../../shared/styles/tabbed-section';
 @use '../../shared/styles/page-layout' as page;
-.billClaimLayout{
-    display: flex;
-    flex-direction: column;
-    width: 100%;
-    background-color: #FFF;
-    padding: page.$page-padding; /* same inset as Triage */
-    .bcBody{
-        /* Same tabs as the Triage room tabs */
-        @include tabbed-section.section;
-        @include tabbed-section.even-tabs;
-    }
+
+.billClaimLayout {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  background-color: #fff;
+  padding: page.$page-padding; /* same inset as Triage */
 }

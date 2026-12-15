@@ -260,6 +260,21 @@ export const healthWorkerWorkspace = getAsyncLifecycle(
   options,
 );
 
+export const claimsListWorkspace = getAsyncLifecycle(
+  () => import('./billing/dashboard/v3/claims-stats-dashboard/claims-list/claims-list.workspace'),
+  options,
+);
+
+export const claimDetailsWorkspace = getAsyncLifecycle(
+  () => import('./billing/dashboard/v2/claim-visits/claim-details-workspace/claim-details.workspace'),
+  options,
+);
+
+export const patientBillWorkspace = getAsyncLifecycle(
+  () => import('./billing/dashboard/v3/facility-bills/patient-bill-workspace/patient-bill.workspace'),
+  options,
+);
+
 export const checkedInPatientsWorkspace = getAsyncLifecycle(
   () => import('./service-queues/checked-in-patients/checked-in-patients.workspace'),
   options,
@@ -322,10 +337,7 @@ export const deathReportingFormButton = getAsyncLifecycle(
   options,
 );
 
-export const accountingDashboardLink = getAsyncLifecycle(
-  () => import('./side-nav-menu/accounting-nav-links'),
-  options,
-);
+export const accountingDashboardLink = getAsyncLifecycle(() => import('./side-nav-menu/accounting-nav-links'), options);
 
 export const eventAlerts = getAsyncLifecycle(() => import('./event-alerts/event-alerts.component'), options);
 
@@ -335,4 +347,10 @@ export const admissionInstructions = getAsyncLifecycle(
     featureName: 'admission-instructions',
     moduleName,
   },
+);
+
+// The patient chart's top strip: facility + health worker, like the refined pages' header
+export const chartPageHeader = getAsyncLifecycle(
+  () => import('./shared/ui/page-header/chart-page-header.extension'),
+  options,
 );

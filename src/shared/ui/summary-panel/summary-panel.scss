@@ -88,27 +88,29 @@
   color: colors.$orange-60;
 }
 
-/* Two lines per cell: label, then value · note on one baseline */
+/* Label, then value · note on one baseline. When the note (e.g. a large KES amount) doesn't fit
+   beside the value it moves to its own line instead of being cut off, so figures always show. */
 .inline .summary {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
+  display: flex;
+  flex-direction: row; /* the base cell stacks in a column */
+  flex-wrap: wrap;
   align-items: baseline;
   align-content: center; /* centred when the row is stretched to a taller neighbour */
   column-gap: layout.$spacing-03;
   row-gap: 0;
 
   .label {
-    grid-column: 1 / -1;
+    flex: 0 0 100%;
   }
 
   .value {
     @include type.type-style('heading-compact-02');
+    font-variant-numeric: tabular-nums;
   }
 
   .note {
     white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    font-variant-numeric: tabular-nums;
   }
 
   .valueSkeleton {

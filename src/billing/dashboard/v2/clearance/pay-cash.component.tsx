@@ -18,6 +18,7 @@ import { showSnackbar, Workspace2, type Workspace2DefinitionProps } from '@openm
 import { type PendingLineItem } from '../types';
 
 import styles from './pay-cash.scss';
+import { useMaximizedWorkspace } from '../../../../shared/utils/workspace-window';
 import { payBillItem } from '../../../billing-claims.resource';
 
 interface PayCashComponentProps {
@@ -26,12 +27,16 @@ interface PayCashComponentProps {
   paymentModeUuid: string;
   paymentMethod: string;
   onPaymentSuccess?: () => void;
+  /** Open the drawer maximised (Pending clearance); otherwise it opens at its normal width. */
+  openMaximized?: boolean;
 }
 
 const PayCashComponent: React.FC<Workspace2DefinitionProps<PayCashComponentProps>> = ({
   workspaceProps,
   closeWorkspace,
+  windowName,
 }) => {
+  useMaximizedWorkspace(workspaceProps?.openMaximized ? windowName : undefined);
   const {
     lineItems = [],
     billUuid,

@@ -1,55 +1,80 @@
-.claimReportLayout{
-    display: flex;
-    flex-direction: column;
-    width: 100%;
-    row-gap: 10px;
-    .claimReportHeader{
-            display: flex;
-            flex-direction: column;
-            width: 100%;
-            .claimReportTitle{
-                 display: flex;
-                flex-direction: column;
-                width: 100%;
-            }
-            .claimReportFilters{
-                display: flex;
-                flex-direction: row;
-                width: 100%;
-                column-gap: 5px;
-                .filter{
-                    width: 30%;
-                }
-                .actionCol{
-                    width: 25%;
-                    display: flex;
-                    flex-direction: row;
-                    justify-content: flex-end;
-                    column-gap: 5px;
-                    align-items: center;
-                    padding-top: 10px;
-                }
-            }
-    }
-    .claimReportBody{
-        display: flex;
-        flex-direction: row;
-        width: 100%;
-        column-gap: 10px;
-        .claimSummary{
-            display: flex;
-            flex-direction: column;
-            width: 30%;
-            row-gap: 10px;
-        }
-        .claimSummaryList{
-            display: flex;
-            flex-direction: column;
-            width: 70%;
-            row-gap: 10px;
-        }
-    }
+@use '@carbon/layout';
+@use '../../../shared/styles/tabbed-section';
+@use '../../../shared/styles/page-layout' as page;
+
+.claimReportLayout {
+  display: flex;
+  flex-direction: column;
+  gap: layout.$spacing-05;
+  width: 100%;
+  padding-block-start: layout.$spacing-05;
 }
-.tabRowDate{
+
+/* The report's tabs, as on Accounting: the tab bar starts at the page's left edge, while the
+   panel keeps the page inset so its content lines up with the statistics card above. */
+.tabsSection {
+  @include tabbed-section.section;
+  @include tabbed-section.even-tabs;
+  @include tabbed-section.full-bleed;
+
+  > :global(.cds--tabs) + :global(.cds--tab-content),
+  :global(.cds--tab-content) {
+    padding-block-start: layout.$spacing-05;
+    padding-inline: page.$page-gutter;
+  }
+}
+
+/* The date range in the statistics card header. Top-aligned so an error under a field doesn't move the buttons */
+.filterRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: layout.$spacing-04 layout.$spacing-05;
+  justify-content: flex-end;
+
+  .filter {
+    flex: 0 1 11rem;
+    min-width: 9rem;
+
+    :global(.cds--date-picker),
+    :global(.cds--date-picker-container),
+    :global(.cds--date-picker__input) {
+      width: 100%;
+    }
+  }
+
+  .actionCol {
+    display: flex;
+    gap: layout.$spacing-03;
+    padding-top: 1.5rem; /* the fields' label height, so buttons line up with the inputs */
+  }
+}
+
+/* Phones: the filters take the whole row, dates side by side, the buttons sharing the row below */
+@media (max-width: 42rem) {
+  .filterRow {
     width: 100%;
+    justify-content: stretch;
+    gap: layout.$spacing-04;
+
+    .filter {
+      flex: 1 1 8rem;
+      min-width: 0;
+    }
+
+    .actionCol {
+      flex: 1 1 100%;
+      padding-top: 0;
+
+      > :global(.cds--btn) {
+        flex: 0 0 auto;
+      }
+
+      /* Generate report takes the rest of the row; Reset keeps its own width */
+      > :global(.cds--btn:last-child) {
+        flex: 1 1 auto;
+        max-inline-size: none;
+      }
+    }
+  }
 }

@@ -1,6 +1,5 @@
 import React, { useEffect, useState } from 'react';
 import {
-  InlineLoading,
   Table,
   TableBody,
   TableCell,
@@ -13,6 +12,7 @@ import styles from './clearance.component.scss';
 import { getPrepaidServices, type PrepaidService } from '../../../../shared/services/consultation-clearance.resource';
 import TableToolbar from '../shared/table-toolbar.component';
 import EmptyState from '../shared/empty-state.component';
+import TableSkeleton from '../shared/table-skeleton.component';
 
 const money = (n: number) => `KES ${n.toLocaleString('en-KE')}`;
 const fmt = (iso: string) => new Date(iso).toLocaleDateString('en-KE');
@@ -46,7 +46,7 @@ const PrepaidServices: React.FC<{ locationUuid: string; onChanged?: () => void; 
       </div>
 
       {loading ? (
-        <InlineLoading description="Loading…" className={styles.loading} />
+        <TableSkeleton columns={5} />
       ) : rows.length === 0 ? (
         <EmptyState message="No prepaid services recorded." />
       ) : (

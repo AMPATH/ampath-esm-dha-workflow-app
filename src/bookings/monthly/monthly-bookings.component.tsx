@@ -4,6 +4,7 @@ import { Calendar, ChevronLeft, ChevronRight, Filter, Search, WarningAltFilled }
 import { useSession } from '@openmrs/esm-framework';
 import OverviewCard from '../../shared/ui/overview-card/overview-card.component';
 import LiveStatus from '../../shared/ui/live-status/live-status.component';
+import SummaryPanel from '../../shared/ui/summary-panel/summary-panel.component';
 import { DEPARTMENTS, DEPARTMENT_LABELS, type Department } from '../daily/filters/daily-bookings-filter.component';
 import filterStyles from '../daily/filters/daily-bookings-filter.component.scss';
 import dailyStyles from '../daily/daily-bookings.component.scss';
@@ -164,7 +165,7 @@ const MonthlyBookings: React.FC<MonthlyBookingsProps> = ({
   const todayKey = ymd(new Date());
 
   const message = (icon: React.ReactNode, title: string, text: string, error = false) => (
-    <div className={`${dailyStyles.message} ${error ? dailyStyles.messageError : ''}`} role="status">
+    <div className={`${dailyStyles.message} ${styles.message} ${error ? dailyStyles.messageError : ''}`} role="status">
       <span className={dailyStyles.messageIcon} aria-hidden>
         {icon}
       </span>
@@ -399,6 +400,20 @@ const MonthlyBookings: React.FC<MonthlyBookingsProps> = ({
             </p>
           )}
         </form>
+        {/* Month totals, as tiles like the other pages (the calendar below keeps its colour key) */}
+        <SummaryPanel
+          columns={3}
+          inline
+          loading={loading}
+          ariaLabel="Monthly bookings summary"
+          items={totals.map((t) => ({
+            label: t.label,
+            value: shown && !failed ? t.value.toLocaleString() : '—',
+            note: shown
+              ? `${monthLabel(shown.month)} · ${DEPARTMENT_LABELS[shown.department] ?? shown.department}`
+              : 'Generate to see',
+          }))}
+        />
       </OverviewCard>
 
       {calendar()}

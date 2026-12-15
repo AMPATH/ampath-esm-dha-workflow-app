@@ -1,0 +1,41 @@
+@use '@carbon/layout';
+@use '@carbon/type';
+@use '@openmrs/esm-styleguide/src/vars' as *;
+
+.body {
+  display: flex;
+  flex-direction: column;
+  row-gap: layout.$spacing-04;
+  padding: layout.$spacing-05;
+}
+
+.summary {
+  @include type.type-style('body-compact-01');
+  margin: 0;
+  color: $text-02;
+
+  strong {
+    color: $ui-05;
+  }
+}
+
+/* Bordered and scrollable, like the other list tables */
+.table {
+  overflow-x: auto;
+  border: 1px solid $ui-03;
+}
+
+/* One line per row: on narrow drawers the table scrolls sideways inside its border instead of
+   breaking CR numbers and dates over two lines */
+.table :global(.cds--data-table) {
+  th,
+  td {
+    white-space: nowrap;
+  }
+}
+
+@media (max-width: 42rem) {
+  .body {
+    padding: layout.$spacing-04;
+  }
+}

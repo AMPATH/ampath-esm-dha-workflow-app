@@ -1,17 +1,68 @@
-.billDetailsLayout{
+@use '@carbon/layout';
+@use '@carbon/type';
+
+.billDetailsLayout {
+  display: flex;
+  flex-direction: column;
+  gap: layout.$spacing-06;
+  width: 100%;
+
+  .billRow {
     display: flex;
     flex-direction: column;
-    row-gap: 10px;
+    gap: layout.$spacing-03;
     width: 100%;
-    padding: 15px 15px;
-    .billRow{
-        display: flex;
-        flex-direction: column;
-        width: 100%;
-        row-gap: 10px;
-    }
+  }
 }
-.radioGroup {
-    margin: 1rem;
 
+.sectionTitle {
+  @include type.type-style('heading-compact-01');
+  margin: 0;
+}
+
+.tableCard {
+  border: 1px solid var(--cds-border-subtle-01, #e0e0e0);
+  overflow-x: auto;
+}
+
+.tableCard th {
+  white-space: nowrap;
+}
+
+/* Scoped under .tableCard: Carbon's cell alignment rule beats a single class */
+.tableCard .numCol {
+  width: 3rem;
+  color: var(--cds-text-secondary, #525252);
+  font-variant-numeric: tabular-nums;
+}
+
+.tableCard :global(.cds--data-table) .amountCol {
+  text-align: right;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.tableCard .nowrap {
+  white-space: nowrap;
+}
+
+.tableCard .rowAction {
+  width: 1%;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/* Header label sits in its own div: align it with the amounts below */
+.tableCard :global(.cds--data-table) th.amountCol :global(.cds--table-header-label) {
+  text-align: right;
+  width: 100%;
 }

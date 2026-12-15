@@ -1,0 +1,15 @@
+@use '@openmrs/esm-styleguide/src/vars' as *;
+
+.card {
+  overflow: hidden;
+  border: 1px solid $ui-03;
+  background-color: $ui-02;
+
+  :global(.cds--skeleton) {
+    margin: 0;
+  }
+
+  :global(.cds--data-table-container) {
+    padding-top: 0;
+  }
+}

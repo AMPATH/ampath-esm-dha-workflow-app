@@ -8,10 +8,9 @@
   background-color: $ui-02;
 }
 
-/* No box of its own: the sub-tabs sit straight under the main tabs, like Triage's room tabs.
-   The TableToolbar each panel opens with sets the gap under the tab row. */
-.clearance :global(.cds--tab-content) {
-  padding: 0;
+/* No box of its own: the sub-tabs sit straight under the main tabs, like Triage's room tabs */
+.clearance {
+  @include tabbed-section.sub-tab-panels;
 }
 
 .pill {
