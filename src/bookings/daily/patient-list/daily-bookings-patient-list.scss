@@ -1,11 +1,13 @@
 @use '@carbon/layout';
 @use '@carbon/type';
 @use '@openmrs/esm-styleguide/src/vars' as *;
+@use '../../../shared/styles/brand';
 
 .list {
+  @include brand.carbon-tokens;
+
   display: flex;
   flex-direction: column;
-  row-gap: layout.$spacing-04;
   padding: layout.$spacing-04;
 }
 
@@ -15,30 +17,58 @@
   align-items: center;
   justify-content: space-between;
   gap: layout.$spacing-04;
+  margin-bottom: layout.$spacing-04;
 }
 
 .count {
-  @include type.type-style('body-01');
+  @include type.type-style('body-compact-01');
   margin: 0;
   color: $text-02;
 
   strong {
     color: $ui-05;
+    font-weight: 600;
   }
 }
 
 .search {
   width: 20rem;
   max-width: 100%;
+
+  /* A boxed field, like the filters above */
+  :global(.cds--search-input) {
+    border: 1px solid $ui-04;
+    background-color: $ui-02;
+  }
+
+  :global(.cds--search-input:focus) {
+    border-color: brand.$brand;
+    outline: 1px solid brand.$brand;
+    outline-offset: -2px;
+  }
 }
 
+/* Table and pagination read as one bordered block */
 .tableWrap {
   overflow-x: auto;
   border: 1px solid $ui-03;
+  border-bottom: 0;
+  background-color: $ui-02;
 }
 
-.table td {
-  vertical-align: middle;
+.pagination {
+  border: 1px solid $ui-03;
+}
+
+.table {
+  th {
+    white-space: nowrap;
+  }
+
+  td {
+    vertical-align: middle;
+    padding-block: layout.$spacing-03;
+  }
 }
 
 .indexCol {
@@ -48,8 +78,27 @@
   font-variant-numeric: tabular-nums;
 }
 
+.nameCell {
+  min-width: 12rem;
+}
+
 .name {
+  display: block;
   font-weight: 600;
+  color: $ui-05;
+}
+
+.stacked {
+  display: flex;
+  flex-direction: column;
+  row-gap: 2px;
+}
+
+.sub {
+  @include type.type-style('label-01');
+  display: block;
+  color: $text-02;
+  font-weight: 400;
 }
 
 .phoneMeta {
@@ -59,14 +108,28 @@
 .ids {
   display: flex;
   flex-direction: column;
-  row-gap: layout.$spacing-01;
-  font-family: var(--cds-code-01-font-family, 'IBM Plex Mono', monospace);
+  row-gap: 2px;
+  font-family: 'IBM Plex Mono', monospace;
   font-size: 0.8125rem;
   white-space: nowrap;
+
+  .sub {
+    font-family: inherit;
+  }
+}
+
+.visitCell {
+  min-width: 10rem;
+}
+
+.program {
+  display: inline-block;
+  max-width: 14rem;
 }
 
 .nowrap {
   white-space: nowrap;
+  font-variant-numeric: tabular-nums;
 }
 
 .muted {
@@ -75,37 +138,105 @@
 }
 
 .emptyCell {
-  padding: layout.$spacing-06 !important;
+  padding: layout.$spacing-07 !important;
   color: $text-02;
   text-align: center;
 }
 
-/* Expanded row: the rest of the record as a tidy label · value grid */
-.details {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr));
-  gap: layout.$spacing-04 layout.$spacing-06;
-  margin: 0;
-  padding: layout.$spacing-03 0;
+/* Open row: a plain white panel under the row, no cards or colour */
+.openRow td {
+  border-bottom-color: transparent !important;
 }
 
-.detail {
+.expanded > td {
+  padding: 0 !important;
+  background-color: $ui-02 !important;
+  border-bottom: 1px solid $ui-03;
+}
+
+.details {
+  display: flex;
+  flex-direction: column;
+  row-gap: layout.$spacing-04;
+  padding: layout.$spacing-02 layout.$spacing-05 layout.$spacing-04 3rem;
+}
+
+/* Sections: compact plain label · value lists in three columns
+   (Patient + Vitals stacked · Appointments · Treatment); hairline between rows */
+.cards {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: layout.$spacing-04 layout.$spacing-06;
+  align-items: start;
+}
+
+.column {
+  display: flex;
+  flex-direction: column;
+  row-gap: layout.$spacing-05;
   min-width: 0;
+}
+
+.card {
+  min-width: 0;
+}
+
+.cardTitle {
+  @include type.type-style('label-01');
+  margin: 0;
+  padding-bottom: layout.$spacing-02;
+  border-bottom: 1px solid $ui-04;
+  color: $text-02;
+  font-weight: 600;
+  letter-spacing: 0.32px;
+  text-transform: uppercase;
+}
+
+.cardGrid {
+  margin: 0;
+}
+
+.field {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  column-gap: layout.$spacing-03;
+  padding: 3px 0;
+  border-bottom: 1px solid $ui-03;
 
   dt {
     @include type.type-style('label-01');
+    line-height: 1.125rem;
     color: $text-02;
   }
 
   dd {
-    @include type.type-style('body-compact-01');
-    margin: layout.$spacing-01 0 0;
+    @include type.type-style('label-01');
+    line-height: 1.125rem;
+    font-size: 0.8125rem;
+    margin: 0;
     color: $ui-05;
-    overflow-wrap: anywhere;
+    overflow-wrap: break-word; /* whole words first; only very long numbers break */
   }
 }
 
-/* Phones: No. · Name (CCC · phone · program underneath) · RTC date; the rest in the expanded row */
+/* Medium screens: two groups across */
+@media (max-width: 66rem) {
+  .cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  /* Treatment moves under the first two, full width */
+  .column:last-child {
+    grid-column: 1 / -1;
+  }
+}
+
+/* Columns the table hides on phones are listed here instead */
+.phoneOnly {
+  display: none;
+}
+
+/* Phones: No. · Patient (sex/age, CCC · phone underneath) · RTC date; the rest in the expanded row */
 @media (max-width: 42rem) {
   .wideOnly {
     display: none;
@@ -115,19 +246,63 @@
     width: 100%;
   }
 
-  .phoneMeta:not(:empty) {
-    display: block;
-    margin-top: layout.$spacing-01;
-    color: $text-02;
-    font-size: 0.75rem;
-    font-weight: 400;
+  .list {
+    padding: layout.$spacing-03 0 0;
   }
 
-  .details {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+  /* Narrow cells; the table still scrolls sideways if a long value needs it */
+  .table {
+    th,
+    td {
+      padding-inline: layout.$spacing-03 !important;
+    }
+
+    td.nowrap {
+      font-size: 0.8125rem;
+    }
   }
 
   .indexCol {
     width: 2rem;
+  }
+
+  .nameCell {
+    min-width: 0;
+  }
+
+  .phoneMeta:not(:empty) {
+    @include type.type-style('label-01');
+    display: flex;
+    flex-direction: column;
+
+    span {
+      white-space: nowrap;
+    }
+    margin-top: 2px;
+    color: $text-02;
+  }
+
+  .details {
+    padding: layout.$spacing-02 layout.$spacing-03 layout.$spacing-04;
+  }
+
+  .cards {
+    grid-template-columns: 1fr;
+    row-gap: layout.$spacing-05;
+  }
+
+  .field {
+    grid-template-columns: 8rem minmax(0, 1fr);
+  }
+
+  /* Very narrow phones: give values more room than labels */
+  @media (max-width: 22rem) {
+    .field {
+      grid-template-columns: 6.5rem minmax(0, 1fr);
+    }
+  }
+
+  .phoneOnly {
+    display: grid;
   }
 }

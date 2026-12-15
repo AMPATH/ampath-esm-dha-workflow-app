@@ -13,7 +13,14 @@ interface DischargeModalProps {
   onModalClose: () => void;
   onDischarge: () => void;
 }
-const DischargeModal: React.FC<DischargeModalProps> = ({ open, bedId, patientUuid, locationUuid, onModalClose, onDischarge }) => {
+const DischargeModal: React.FC<DischargeModalProps> = ({
+  open,
+  bedId,
+  patientUuid,
+  locationUuid,
+  onModalClose,
+  onDischarge,
+}) => {
   const session = useSession();
   const location = session.sessionLocation;
   const handleDischarge = async () => {

@@ -17,7 +17,13 @@
     /* A line under the band so the tabs read as a switcher for everything below */
     border-bottom: 1px solid $ui-03;
 
+    min-height: 2.5rem;
+
+    /* Standard tab height across the app: 2.5rem (Carbon's default is 3rem) */
     :global(.cds--tabs__nav-item) {
+      height: 2.5rem;
+      min-height: 2.5rem;
+      padding-block: 0;
       width: 10rem;
       min-width: 10rem;
       justify-content: center;

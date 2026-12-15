@@ -13,14 +13,22 @@
 
 .filterRow {
   display: grid;
-  grid-template-columns: 12rem 16rem auto;
+  grid-template-columns: auto 16rem auto;
   justify-content: start;
-  align-items: end;
+  align-items: start;
   gap: layout.$spacing-05;
 }
 
 .filterFormGroup {
   min-width: 0;
+
+  /* Same label box for Date and Department: Carbon draws the dropdown's label inline, which
+     sat it 2px lower than the date picker's */
+  :global(.cds--label) {
+    display: block;
+    margin: 0 0 layout.$spacing-03;
+    line-height: 1rem;
+  }
 
   /* Full-width date field: Carbon fixes the input at 18rem inside an unstyled span */
   :global(.cds--date-picker),
@@ -35,14 +43,183 @@
   }
 }
 
+/* Generate lines up with the inputs (centred on their 2.5rem row), not with the text under them */
 .filterAction {
   display: flex;
+  align-items: center;
+  min-height: 2.5rem;
+  margin-top: 1.5rem; /* label height */
+}
+
+/* Boxed fields: Carbon only draws a bottom line, which reads as shapeless on the grey panel */
+.filterFormGroup {
+  :global(.cds--date-picker__input),
+  :global(.cds--list-box) {
+    border: 1px solid $ui-04;
+    background-color: $ui-02;
+  }
+
+  :global(.cds--list-box) {
+    border-bottom-color: $ui-04;
+  }
+
+  :global(.cds--date-picker__input:focus),
+  :global(.cds--list-box--expanded),
+  :global(.cds--list-box:focus-within) {
+    border-color: brand.$brand;
+    outline: 1px solid brand.$brand;
+    outline-offset: -2px;
+  }
+
+  /* Errors: the red box replaces the grey one */
+  :global(.cds--date-picker__input[data-invalid]),
+  :global(.cds--list-box[data-invalid]) {
+    border-color: $danger;
+  }
+}
+
+/* Date ↵ ‹ [date] › Today: one label over the group, buttons level with the input */
+.groupLabel {
+  display: block;
+}
+
+.dateControls {
+  display: flex;
+  align-items: flex-start;
+  column-gap: 1px;
+
+  :global(.cds--form-item) {
+    width: 12rem;
+    flex: 0 0 12rem;
+  }
+}
+
+.dayButton,
+.todayButton {
+  flex-shrink: 0;
+}
+
+.dayButton,
+.todayButton {
+  min-height: 2.5rem;
+  height: 2.5rem;
+  border: 1px solid brand.$brand;
+  background-color: $ui-02;
+  color: brand.$brand;
+  font-weight: 600;
+
+  svg {
+    fill: brand.$brand;
+  }
+
+  &:hover:not(:disabled),
+  &:focus:not(:disabled) {
+    border-color: brand.$brand;
+    background-color: brand.$brand;
+    color: $ui-02;
+
+    svg {
+      fill: $ui-02;
+    }
+  }
+
+  &:focus {
+    box-shadow: inset 0 0 0 1px $ui-02;
+  }
+}
+
+/* Square arrow buttons hugging the date field */
+.dayButton {
+  width: 2.5rem;
+  padding: 0;
+  justify-content: center;
+}
+
+.todayButton {
+  margin-left: layout.$spacing-03;
+  padding-inline: layout.$spacing-05;
+  max-width: none;
+}
+
+/* Already on today: shown as the current choice */
+.todayActive:not(:hover):not(:focus) {
+  background-color: brand.$brand-tint-10;
+}
+
+.generateButton {
+  min-width: 8rem;
+}
+
+.generating {
+  min-height: 2.5rem;
+  white-space: nowrap;
+}
+
+.formError {
+  margin: layout.$spacing-04 0 0;
+  color: $danger;
+  font-size: 0.75rem;
+}
+
+/* Small (2rem) controls for both Daily and Monthly: buttons, date, dropdown and Generate line up */
+.compact {
+  :global(.cds--btn) {
+    min-height: 2rem;
+    height: 2rem;
+  }
+
+  .dayButton,
+  :global(.cds--btn--icon-only) {
+    width: 2rem;
+  }
+
+  :global(.cds--date-picker__input) {
+    height: 2rem;
+  }
+
+  .filterAction,
+  .generating {
+    min-height: 2rem;
+  }
 }
 
 /* Phones: one field per row, Generate full width */
 @media (max-width: 42rem) {
   .filterRow {
     grid-template-columns: 1fr;
+  }
+
+  .filterAction {
+    margin-top: 0;
+  }
+
+  .filterLayout {
+    padding: layout.$spacing-04;
+  }
+
+  /* ‹ [date stretches] › on one line, Today full width under it */
+  .dateControls {
+    flex-wrap: wrap;
+    row-gap: layout.$spacing-03;
+
+    :global(.cds--form-item) {
+      width: auto;
+      flex: 1 1 0;
+      min-width: 0;
+    }
+
+    /* Room for the whole date beside the calendar icon on narrow phones */
+    :global(.cds--date-picker__input) {
+      padding-inline: layout.$spacing-03 2.25rem;
+      font-size: 0.8125rem;
+    }
+  }
+
+  .todayButton {
+    flex: 1 0 100%;
+    max-width: none;
+    margin-left: 0;
+    justify-content: center;
   }
 
   .filterAction :global(.cds--btn) {

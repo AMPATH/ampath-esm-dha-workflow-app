@@ -1,3 +1,4 @@
+@use '../../../../shared/styles/tabbed-section';
 .radioButton {
     margin: 2rem;
 }
@@ -13,4 +14,9 @@
     flex-wrap: wrap;
     gap: 0.5rem;
     margin: 0.5rem 0;
+}
+
+/* Sub-tabs: standard 2.5rem height and brand colours (see tabbed-section) */
+.subTabs {
+  @include tabbed-section.sub-tabs;
 }

@@ -321,7 +321,7 @@ const PatientBillDetails: React.FC<patientBillDetailsProps> = ({ patientUuid, lo
 
         {visitType && (
           <Tabs>
-            <TabList scrollDebounceWait={200}>
+            <TabList contained aria-label="Bill views" scrollDebounceWait={200} className={styles.subTabs}>
               <Tab>Bill Details</Tab>
               <Tab>Claim</Tab>
             </TabList>

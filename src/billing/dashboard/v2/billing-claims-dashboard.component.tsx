@@ -1,13 +1,14 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import styles from './billing-claims-dashboard.component.scss';
 import { DatePicker, DatePickerInput, Modal, Tab, TabList, TabPanel, TabPanels, Tabs, Tooltip } from '@carbon/react';
-import { Information, Wallet } from '@carbon/react/icons';
+import { Information } from '@carbon/react/icons';
 import FacilityBills, {
   CASH_PAYER_TAB,
   resetFacilityBillsFilters,
   SHA_PAYER_TAB,
 } from './facility-bills/facility-bills.component';
-import { useSession } from '@openmrs/esm-framework';
+import { useSession, PaymentsDeskPictogram } from '@openmrs/esm-framework';
+import PageHeader from '../../../shared/ui/page-header/page-header.component';
 import ActiveVisits from './active-visits/active-visits.component';
 import Clearance from './clearance/clearance.component';
 import { billBalance, getPayableBills } from './cash-checklist/cash-checklist.resource';
@@ -205,7 +206,7 @@ const BillingClaimsDashboard: React.FC<billingClaimsDashboardProps> = () => {
 
   const claimTileValue = (bucketKey: string) => (claimCountsReady ? (claimCounts[bucketKey] ?? 0) : 0);
 
-const claimSummaryDefaults = useMemo(
+  const claimSummaryDefaults = useMemo(
     () => ({
       draft: null,
       submitted: null,
@@ -231,30 +232,25 @@ const claimSummaryDefaults = useMemo(
   return (
     <>
       <div className={styles.bcLayout}>
-        <div className={styles.bcHeader}>
-          <span className={styles.bcHeaderIcon}>
-            <Wallet size={24} />
-          </span>
-          <div className={styles.bcHeaderTitle}>
-            <h3 className={styles.bcTitle}>Billing &amp; Claims</h3>
-          </div>
-        </div>
-        <div className={styles.bcFilterRow}>
-          <div>
-            <DatePicker
-              className={styles.tabRowDate}
-              datePickerType="single"
-              dateFormat="Y-m-d"
-              value={billingDate}
-              maxDate={today()}
-              onChange={(dates) => handleDateChange(dates?.[0] ? (dates[0] as Date).toLocaleDateString('en-CA') : '')}
-            >
-              <DatePickerInput id="billing-date" labelText="" placeholder="yyyy-mm-dd" size="sm" />
-            </DatePicker>
-          </div>
-        </div>
+        {/* Same header as Triage: pictogram + title, facility status and health worker */}
+        <PageHeader title="Billing & Claims" illustration={<PaymentsDeskPictogram />} />
         <div className={styles.bcClaimStatsRow}>
-          <ClaimsStatsDashboard reportDate={billingDate} locationUuid={locationUuid} />
+          <ClaimsStatsDashboard
+            reportDate={billingDate}
+            locationUuid={locationUuid}
+            actions={
+              <DatePicker
+                className={styles.tabRowDate}
+                datePickerType="single"
+                dateFormat="Y-m-d"
+                value={billingDate}
+                maxDate={today()}
+                onChange={(dates) => handleDateChange(dates?.[0] ? (dates[0] as Date).toLocaleDateString('en-CA') : '')}
+              >
+                <DatePickerInput id="billing-date" labelText="" placeholder="yyyy-mm-dd" size="sm" />
+              </DatePicker>
+            }
+          />
         </div>
 
         <div className={styles.bcContent}>
@@ -263,7 +259,7 @@ const claimSummaryDefaults = useMemo(
               {/* Tab list hidden while a bill's details are open, but a visited panel stays
                   mounted so FacilityBills keeps its selected patient and fetched data.
                   See useVisitedTabs for why an unvisited one renders nothing. */}
-              <TabList scrollDebounceWait={200}>
+              <TabList contained aria-label="Billing and claims" scrollDebounceWait={200}>
                 <Tab>
                   Pending clearance
                   <Hint text={PENDING_HINT} />
@@ -310,7 +306,7 @@ const claimSummaryDefaults = useMemo(
                   )}
                 </TabPanel>
                 <TabPanel>
-                  <ClaimVisits locationUuid={locationUuid} billingDate={billingDate}/>
+                  <ClaimVisits locationUuid={locationUuid} billingDate={billingDate} />
                 </TabPanel>
                 <TabPanel>
                   {visitedTabs.has(TAB_PREAUTHORIZATIONS) && (

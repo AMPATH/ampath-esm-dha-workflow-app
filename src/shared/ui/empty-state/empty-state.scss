@@ -1,0 +1,45 @@
+@use '../../styles/brand';
+@use '@carbon/layout';
+@use '@carbon/type';
+@use '@carbon/colors';
+@use '@openmrs/esm-styleguide/src/vars' as *;
+
+/* Same as the empty Triage room table */
+.empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  row-gap: layout.$spacing-03;
+  padding: layout.$spacing-07 layout.$spacing-05;
+  text-align: center;
+  background-color: $ui-02;
+}
+
+.icon {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: 50%;
+  background-color: brand.$brand-tint-10;
+  color: brand.$brand;
+}
+
+.title {
+  @include type.type-style('heading-compact-01');
+  margin: 0;
+  color: $ui-05;
+}
+
+.text {
+  @include type.type-style('body-compact-01');
+  margin: 0;
+  color: $text-02;
+}
+
+.error .icon {
+  background-color: colors.$red-10;
+  color: colors.$red-60;
+}

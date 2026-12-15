@@ -106,7 +106,7 @@ export async function fetchCashPoints(): Promise<CashPoint[]> {
 }
 
 export const createOrderBillInHie = async (payload) => {
-    const hieBaseUrl = await getHieBaseUrl();
-    const url = `${hieBaseUrl}/bill-order`;
-    return postJson<{ bill_uuid: string }>(url, payload);
-}
+  const hieBaseUrl = await getHieBaseUrl();
+  const url = `${hieBaseUrl}/bill-order`;
+  return postJson<{ bill_uuid: string }>(url, payload);
+};

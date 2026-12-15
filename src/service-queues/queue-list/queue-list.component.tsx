@@ -16,7 +16,7 @@ import {
   Tag,
   Tooltip,
 } from '@carbon/react';
-import { Bullhorn, Time } from '@carbon/react/icons';
+import { ArrowRight, Bullhorn, CheckmarkOutline, Location, Time, TrashCan, WarningAlt } from '@carbon/react/icons';
 import { type QueueEntryResult } from '../../registry/types';
 import React, { useEffect, useMemo, useState } from 'react';
 import styles from './queue-list.component.scss';
@@ -123,11 +123,13 @@ const QueueActionCell: React.FC<QueueActionCellProps> = ({
   }
 
   if (actionMessage) {
+    const hint = PAYMENT_HINTS[actionMessage];
     return (
       <TableCell>
-        <Tag size="sm" type="red" className={styles.actionTag}>
-          {actionMessage}
-        </Tag>
+        <span className={styles.actionStatus} title={hint ? `${actionMessage}. ${hint}` : actionMessage}>
+          <Time size={16} aria-hidden />
+          <span className={styles.actionStatusText}>{actionMessage}</span>
+        </span>
       </TableCell>
     );
   }
@@ -135,9 +137,13 @@ const QueueActionCell: React.FC<QueueActionCellProps> = ({
   if (error) {
     return (
       <TableCell>
-        <Tag size="sm" type="warm-gray" className={styles.actionTag} title="The payment status could not be loaded">
-          Payment check failed — refresh
-        </Tag>
+        <span
+          className={`${styles.actionStatus} ${styles.actionStatusMuted}`}
+          title="The payment status could not be loaded. Refresh the queue to try again."
+        >
+          <WarningAlt size={16} aria-hidden />
+          <span className={styles.actionStatusText}>Payment check failed</span>
+        </span>
       </TableCell>
     );
   }
@@ -175,15 +181,55 @@ const QueueActionCell: React.FC<QueueActionCellProps> = ({
   return (
     <TableCell>
       {checkIn && showQueueActions ? (
-        <OverflowMenu aria-label="overflow-menu">
-          <OverflowMenuItem itemText="Assign To" onClick={() => handleMovePatient(queueEntry)} />
-          <OverflowMenuItem itemText="Transition" onClick={() => handleTransitionPatient(queueEntry)} />
-          <OverflowMenuItem itemText="Sign Off" onClick={() => handleSignOff(queueEntry)} />
-          <OverflowMenuItem itemText="Remove Patient" onClick={() => handleRemovePatient(queueEntry)} />
+        // flipped: Action is the last column, so the menu opens leftwards (lined up with the
+        // button's right edge) and upwards, instead of running off the right side or the bottom.
+        <OverflowMenu
+          aria-label="Patient actions"
+          iconDescription="Patient actions"
+          size="sm"
+          flipped
+          direction="top"
+          className={styles.actionMenu}
+          menuOptionsClass={styles.actionMenuOptions}
+        >
+          <OverflowMenuItem
+            itemText={<MenuLabel icon={<Location size={16} />} text="Assign to" />}
+            onClick={() => handleMovePatient(queueEntry)}
+          />
+          <OverflowMenuItem
+            itemText={<MenuLabel icon={<ArrowRight size={16} />} text="Transition" />}
+            onClick={() => handleTransitionPatient(queueEntry)}
+          />
+          <OverflowMenuItem
+            itemText={<MenuLabel icon={<CheckmarkOutline size={16} />} text="Sign off" />}
+            onClick={() => handleSignOff(queueEntry)}
+          />
+          {/* Destructive: set apart and in red */}
+          <OverflowMenuItem
+            hasDivider
+            isDelete
+            itemText={<MenuLabel icon={<TrashCan size={16} />} text="Remove patient" />}
+            onClick={() => handleRemovePatient(queueEntry)}
+          />
         </OverflowMenu>
       ) : null}
     </TableCell>
   );
+};
+
+/** Icon + label for the ⋮ menu items, so every item lines up the same way. */
+const MenuLabel: React.FC<{ icon: React.ReactNode; text: string }> = ({ icon, text }) => (
+  <span className={styles.menuLabel}>
+    {icon}
+    {text}
+  </span>
+);
+
+/** What to do, shown on hover next to the payment message. */
+const PAYMENT_HINTS: Record<string, string> = {
+  'Awaiting Start of SHA Visit': "Start the patient's SHA visit before calling them.",
+  'Awaiting Cash Payment': 'The consultation must be paid before the patient is called.',
+  'Awaiting Mobile-Money Payment': 'The consultation must be paid before the patient is called.',
 };
 
 const QueueList: React.FC<QueueListProps> = ({

@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState, useCallback } from 'react';
 import styles from './admissions-dashboard.component.scss';
 import StatCard from '../shared/ui/stat-card/stat-card.component';
+import AgregateStatCard from '../shared/ui/aggregate-stat-card/aggregate-stat-card';
 import { DataTableSkeleton, SkeletonText, Tab, TabList, TabPanel, TabPanels, Tabs } from '@carbon/react';
 import { type Patient, useConfig, useSession, InPatientPictogram } from '@openmrs/esm-framework';
 import {
@@ -33,6 +34,9 @@ import LiveStatus from '../shared/ui/live-status/live-status.component';
 import AdmittedList from './bed-assigment-request/bed-assignment-request-list';
 import BedAssignmentRequestList from './bed-assigment-request/bed-assignment-request-list';
 
+/** Index of the Admitted tab, opened from the Beds tile's "View admitted" link. */
+const TAB_ADMITTED = 1;
+
 const AdmissionsDashboard: React.FC = () => {
   const [dashboardData, setDashboardData] = useState<AdmissionLocationData>(null);
   const [admissionRequests, setAdmissionRequests] = useState<FacilityAdmissionRequest[]>([]);
@@ -44,6 +48,7 @@ const AdmissionsDashboard: React.FC = () => {
   const [loading, setLoading] = useState<boolean>(false);
   const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
   const [refreshFailed, setRefreshFailed] = useState(false);
+  const [selectedTab, setSelectedTab] = useState(0);
   const session = useSession();
   const locationUuid = session.sessionLocation.uuid;
   const { maternityDischargeEncounterTypeUuid } = useConfig<ConfigObject>();
@@ -203,7 +208,8 @@ const AdmissionsDashboard: React.FC = () => {
     },
     {
       label: 'Admitted',
-      count: admitted.length,
+      // Patients in beds, not beds: the layout lists every bed in the ward, empty ones included
+      count: admitted.reduce((n, bed) => n + (bed.patients?.length ?? 0), 0),
       content: <AdmittedPatientsList admittedPatientsData={admitted} refresh={handleRefresh} />,
     },
     {
@@ -238,21 +244,23 @@ const AdmissionsDashboard: React.FC = () => {
           />
         </div>
 
-        {/* ---------- Bed tiles ---------- */}
+        {/* ---------- Tiles: same layout as Triage (wide breakdown tile, then two small ones) ---------- */}
         <div className={styles.statsSection}>
-          <StatCard title="Number of beds" label="Ward" count={dashboardData?.totalBeds ?? 0} loading={firstLoad} />
-          <StatCard
-            title="Admitted patients"
-            label="Now"
-            count={dashboardData?.occupiedBeds ?? 0}
-            loading={firstLoad}
-          />
-          <StatCard
-            title="Free beds"
-            label="Now"
-            count={dashboardData ? getFreeBeds(dashboardData) : 0}
-            loading={firstLoad}
-          />
+          <div className={styles.aggregate}>
+            <AgregateStatCard
+              title="Beds"
+              label="Ward"
+              totalCount={dashboardData?.totalBeds ?? 0}
+              stats={[
+                { title: 'Admitted patients', count: dashboardData?.occupiedBeds ?? 0 },
+                { title: 'Free beds', count: dashboardData ? getFreeBeds(dashboardData) : 0 },
+              ]}
+              breakdownLabel="Beds in use and free"
+              onStatDetailsRequest={() => setSelectedTab(TAB_ADMITTED)}
+              detailsLabel="View admitted"
+              loading={firstLoad}
+            />
+          </div>
           <StatCard
             title="Bed occupancy"
             label="Now"
@@ -260,6 +268,7 @@ const AdmissionsDashboard: React.FC = () => {
             other="%"
             loading={firstLoad}
           />
+          <StatCard title="Admission requests" label="Now" count={admissionRequests?.length ?? 0} loading={firstLoad} />
         </div>
       </div>
 
@@ -275,7 +284,7 @@ const AdmissionsDashboard: React.FC = () => {
             </div>
           </div>
         ) : (
-          <Tabs>
+          <Tabs selectedIndex={selectedTab} onChange={({ selectedIndex }) => setSelectedTab(selectedIndex)}>
             <TabList contained aria-label="Admission lists">
               {tabs.map((t) => (
                 <Tab key={t.label}>

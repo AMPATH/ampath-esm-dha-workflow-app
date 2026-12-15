@@ -21,6 +21,8 @@ interface AgregateStatCardProps {
   className?: string;
   /** First load: skeleton number and breakdown instead of values. */
   loading?: boolean;
+  /** Accessible name for the breakdown list; defaults to "{title} by room". */
+  breakdownLabel?: string;
 }
 
 /** O3 summary tile with a "View patients" link and a per-room breakdown on the right. */
@@ -35,6 +37,7 @@ const AgregateStatCard: React.FC<AgregateStatCardProps> = ({
   aside,
   className,
   loading = false,
+  breakdownLabel,
 }) => {
   if (!title) {
     return <></>;
@@ -68,7 +71,7 @@ const AgregateStatCard: React.FC<AgregateStatCardProps> = ({
           <div className={styles.aside}>{aside}</div>
         ) : (
           stats.length > 0 && (
-            <ul className={styles.breakdown} aria-label={`${title} by room`}>
+            <ul className={styles.breakdown} aria-label={breakdownLabel ?? `${title} by room`}>
               {stats.map((s) => (
                 <li key={s.title}>
                   <span className={styles.room}>{s.title}</span>

@@ -61,6 +61,23 @@ export type DailyBookingsReponse = {
   result: DailyBookingsResult[];
 };
 
+/** Open the Daily view already filtered (from a Monthly calendar count). */
+export type DailyBookingsStart = {
+  startDate: string; // YYYY-MM-DD
+  department: string;
+  list: DailyBookingType;
+};
+
+export type MonthlyScheduleDay = {
+  date: string; // YYYY-MM-DD
+  count: { scheduled?: number; attended?: number; has_not_returned?: number };
+};
+
+export type MonthlyScheduleResponse = {
+  results: MonthlyScheduleDay[];
+  totals?: { scheduled?: number; attended?: number; hasNotReturned?: number };
+};
+
 export enum DailyBookingType {
   Appointments = 'daily-appointments',
   Visits = 'daily-visits',
