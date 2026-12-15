@@ -1,0 +1,14 @@
+@use '@carbon/layout';
+
+/* The chart has no page gutter to bleed into: sit flush, with the chart's own 1rem inset */
+.chartHeader .inChart {
+  margin: 0;
+  padding-inline: layout.$spacing-05;
+}
+
+/* The HIE module also puts its plain banner (PUID / speciality / license tags + View) in this
+   slot. Ours shows the same worker details, restyled, so hide that one while ours is there. */
+:global([data-extension-slot-name='patient-header-slot']:has([data-ampath-chart-header])
+    > [data-extension-id='hie-health-worker-banner']) {
+  display: none;
+}

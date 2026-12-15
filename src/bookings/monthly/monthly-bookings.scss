@@ -286,3 +286,9 @@
     padding: layout.$spacing-04;
   }
 }
+
+/* The Daily message sits inside the full-width tab band, hence its page-gutter margin; here it
+   lines up with the panel above instead. */
+.message {
+  margin: 0;
+}

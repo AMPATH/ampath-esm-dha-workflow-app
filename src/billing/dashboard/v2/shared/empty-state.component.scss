@@ -1,24 +1,42 @@
 @use '@carbon/layout';
 @use '@carbon/colors';
 @use '@carbon/type';
+@use '@openmrs/esm-styleguide/src/vars' as *;
 
-/* Plain: a centred line where the rows would have been, with no box drawn round it. */
+/* Same box as the table skeleton, so a tab doesn't change shape between loading and empty */
 .emptyState {
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: layout.$spacing-03;
+  min-height: 12rem;
   padding: layout.$spacing-07 layout.$spacing-05;
+  border: 1px solid $ui-03;
+  background-color: $ui-02;
   text-align: center;
 }
 
 .emptyIcon {
-  color: colors.$gray-40;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  margin-bottom: layout.$spacing-04;
+  border-radius: 50%;
+  background-color: colors.$gray-10;
+  color: colors.$gray-50;
 }
 
 .emptyText {
-  @include type.type-style('body-01');
-  color: colors.$gray-70;
+  @include type.type-style('heading-compact-01');
   margin: 0;
+  color: colors.$gray-100;
+}
+
+.emptyHint {
+  @include type.type-style('helper-text-01');
+  max-width: 60ch;
+  margin: layout.$spacing-02 0 0;
+  color: colors.$gray-60;
 }

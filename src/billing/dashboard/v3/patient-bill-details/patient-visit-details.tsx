@@ -16,18 +16,12 @@ import {
   useInvalidatePatientBillDetails,
   usePatientBillDetails,
 } from '../../../billing-claims.resource';
-import {
-  Button,
-  InlineLoading,
-  RadioButton,
-  RadioButtonGroup,
-  Tab,
-  TabList,
-  TabPanel,
-  TabPanels,
-  Tabs,
-} from '@carbon/react';
-import { formatDate, parseDate, showModal, showSnackbar } from '@openmrs/esm-framework';
+import { ContentSwitcher, Switch, Tab, TabList, TabPanel, TabPanels, Tabs } from '@carbon/react';
+import { showSnackbar } from '@openmrs/esm-framework';
+import VisitPicker from './visit-picker/visit-picker.component';
+import TableSkeleton from '../../v2/shared/table-skeleton.component';
+import EmptyState from '../../v2/shared/empty-state.component';
+import { FinalizeBillContent } from '../finalize-bill/finalize-bill.component';
 
 import styles from './patient-visit.scss';
 import BillDetails from './bill-details/bill-details';
@@ -64,6 +58,8 @@ const PatientVisitDetailsComponent: React.FC<PatientVisitDetailsComponentProps> 
   const [encounterDiagnosisLoading, setEncounterDiagnosisLoading] = useState<boolean>(true);
   const diagnosisLoading = visitDiagnosisLoading || maternityDiagnosisLoading || encounterDiagnosisLoading;
   const [consentToken, setConsentToken] = useState<string>('');
+  const [selectedTab, setSelectedTab] = useState(0);
+  const [selectedBillIndex, setSelectedBillIndex] = useState(0);
 
   const { results: patientBillDetails, isLoading, isValidating } = usePatientBillDetails(selectedVisitUuid);
   const invalidatePatientBillDetails = useInvalidatePatientBillDetails();
@@ -85,6 +81,7 @@ const PatientVisitDetailsComponent: React.FC<PatientVisitDetailsComponentProps> 
     });
     setSelectedVisitUuid(selectedVisit?.visit_uuid ?? '');
     setConsentToken(selectedVisit?.consent_token ?? '');
+    setSelectedBillIndex(0);
   };
 
   useEffect(() => {
@@ -198,93 +195,96 @@ const PatientVisitDetailsComponent: React.FC<PatientVisitDetailsComponentProps> 
     };
   }
 
-  if (isLoading && !patientBillDetails) {
-    return <InlineLoading description="Loading bill details ..." />;
-  }
-
-  if (isValidating && !patientBillDetails) {
-    return <InlineLoading description="Refreshing bill details ..." />;
-  }
-
-  function formatVisitDate(visitDateTime: string) {
-    if (!visitDateTime) {
-      return '';
-    }
-    return new Date(visitDateTime).toISOString().slice(0, 16).replace('T', ' ') ?? '';
-  }
-
-  function openBillFinalization(billUuid: string) {
-    const dispose = showModal('finalize-bill-modal', {
-      billUuid,
-      closeModal: () => dispose(),
-      size: 'lg',
-    });
-  }
+  const billsLoading = (isLoading || isValidating) && !patientBillDetails;
+  const activeBillUuid = billUuids[Math.min(selectedBillIndex, billUuids.length - 1)];
 
   return (
-    <>
-      <div className={styles.visitDetailsLayout}>
-        <RadioButtonGroup name="patient-visits" onChange={handVisitTypeChange} defaultSelected={selectedVisitUuid}>
-          {patientVisits &&
-            patientVisits?.map((v) => {
-              return (
-                <RadioButton
-                  id={v.visit_uuid}
-                  labelText={`${v.visit_type}: ${formatVisitDate(v.date_started)}`}
-                  value={v.visit_uuid}
-                />
-              );
-            })}
-        </RadioButtonGroup>
-        {billUuids.length > 0 ? (
-          <div className={styles.billFinalizationActions}>
-            {billUuids.map((billUuid) => (
-              <Button key={billUuid} kind="primary" size="sm" onClick={() => openBillFinalization(billUuid)}>
-                {t('openBill', 'Open bill')}
-              </Button>
-            ))}
-          </div>
-        ) : null}
+    <div className={styles.visitDetailsLayout}>
+      {/* The visit: one line, or every visit on the date to choose from */}
+      <VisitPicker visits={patientVisits} selectedVisitUuid={selectedVisitUuid} onSelect={handVisitTypeChange} />
 
-        {selectedVisitUuid && (
-          <Tabs>
-            <TabList contained aria-label="Bill views" scrollDebounceWait={200} className={styles.subTabs}>
-              <Tab>Bill Details</Tab>
-              <Tab>Claim</Tab>
-            </TabList>
-            <TabPanels>
-              <TabPanel>
-                {patientBillDetails && (
-                  <BillDetails
-                    patientBillDetails={patientBillDetails}
-                    patientPayments={patientBillPayments}
-                    amrsVisitDiagnosis={patientAmrsVisitDiagnosis}
-                    locationUuid={locationUuid}
-                    consentToken={consentToken}
-                    claimsVisit={claimsVisit}
-                  />
-                )}
-              </TabPanel>
-              <TabPanel>
-                {locationUuid && consentToken ? (
-                  <PatientClaimDetails
-                    locationUuid={locationUuid}
-                    patientBillDetails={patientBillDetails}
-                    consentToken={consentToken ?? ''}
-                    onBillDetailsChange={() => invalidatePatientBillDetails()}
-                    billingDate={billingDate}
-                    onLoadingClaimVisit={onLoadingClaimVisit}
-                    patientUuid={patientUuid}
+      {!selectedVisitUuid ? (
+        billsLoading || patientVisits.length === 0 ? (
+          <TableSkeleton columns={6} />
+        ) : null
+      ) : (
+        <Tabs selectedIndex={selectedTab} onChange={({ selectedIndex }) => setSelectedTab(selectedIndex)}>
+          <TabList contained aria-label={t('billViews', 'Bill views')} className={styles.subTabs}>
+            <Tab>{t('billDetails', 'Bill details')}</Tab>
+            <Tab>{t('claim', 'Claim')}</Tab>
+            <Tab>
+              {t('openBill', 'Open bill')}
+              {billUuids.length > 1 ? ` (${billUuids.length})` : ''}
+            </Tab>
+          </TabList>
+          <TabPanels>
+            <TabPanel>
+              {billsLoading ? (
+                <TableSkeleton columns={9} />
+              ) : patientBillDetails?.length ? (
+                <BillDetails
+                  patientBillDetails={patientBillDetails}
+                  patientPayments={patientBillPayments}
+                  amrsVisitDiagnosis={patientAmrsVisitDiagnosis}
+                  locationUuid={locationUuid}
+                  consentToken={consentToken}
+                  claimsVisit={claimsVisit}
+                />
+              ) : (
+                <EmptyState message={t('noBillItems', 'No bill items for this visit')} />
+              )}
+            </TabPanel>
+            <TabPanel>
+              {/* Always mounted: it loads the claim visit that Bill details needs for "Add claim line" */}
+              {locationUuid && consentToken ? (
+                <PatientClaimDetails
+                  locationUuid={locationUuid}
+                  patientBillDetails={patientBillDetails}
+                  consentToken={consentToken ?? ''}
+                  onBillDetailsChange={() => invalidatePatientBillDetails()}
+                  billingDate={billingDate}
+                  onLoadingClaimVisit={onLoadingClaimVisit}
+                  patientUuid={patientUuid}
+                />
+              ) : (
+                <EmptyState
+                  message={t('noShaClaim', 'No SHA claim for this visit')}
+                  hint={t('noShaClaimHint', 'Only SHA visits with a consent token have a claim.')}
+                />
+              )}
+            </TabPanel>
+            <TabPanel>
+              {/* Mounted only while open, so the bill isn't fetched until it's wanted */}
+              {selectedTab === 2 &&
+                (billsLoading ? (
+                  <TableSkeleton columns={6} rows={3} />
+                ) : billUuids.length === 0 ? (
+                  <EmptyState
+                    message={t('noOpenBill', 'No bill for this visit')}
+                    hint={t('noOpenBillHint', 'A bill appears here once services are ordered for the visit.')}
                   />
                 ) : (
-                  <></>
-                )}
-              </TabPanel>
-            </TabPanels>
-          </Tabs>
-        )}
-      </div>
-    </>
+                  <div className={styles.openBill}>
+                    {billUuids.length > 1 ? (
+                      <ContentSwitcher
+                        size="sm"
+                        selectedIndex={Math.min(selectedBillIndex, billUuids.length - 1)}
+                        onChange={({ index }) => setSelectedBillIndex(index)}
+                        className={styles.billSwitcher}
+                      >
+                        {billUuids.map((uuid, index) => (
+                          <Switch key={uuid} name={uuid} text={t('billN', 'Bill {{n}}', { n: index + 1 })} />
+                        ))}
+                      </ContentSwitcher>
+                    ) : null}
+                    <FinalizeBillContent key={activeBillUuid} billUuid={activeBillUuid} />
+                  </div>
+                ))}
+            </TabPanel>
+          </TabPanels>
+        </Tabs>
+      )}
+    </div>
   );
 };
 

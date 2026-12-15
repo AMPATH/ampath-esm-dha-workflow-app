@@ -240,7 +240,7 @@ const BillingClaimsDashboard: React.FC<billingClaimsDashboardProps> = () => {
             locationUuid={locationUuid}
             actions={
               <DatePicker
-                className={styles.tabRowDate}
+                className={styles.statsDate}
                 datePickerType="single"
                 dateFormat="Y-m-d"
                 value={billingDate}

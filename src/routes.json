@@ -483,6 +483,12 @@
       "meta": {
         "fullWidth": true
       }
+    },
+    {
+      "name": "ampath-chart-page-header",
+      "component": "chartPageHeader",
+      "slot": "patient-header-slot",
+      "order": 0
     }
   ],
   "workspaces2": [
@@ -560,6 +566,21 @@
       "name": "shr-consent-workspace",
       "component": "shrConsentWorkspace",
       "window": "shr-consent-window"
+    },
+    {
+      "name": "claims-list-workspace",
+      "component": "claimsListWorkspace",
+      "window": "claims-list-window"
+    },
+    {
+      "name": "claim-details-workspace",
+      "component": "claimDetailsWorkspace",
+      "window": "claim-details-window"
+    },
+    {
+      "name": "patient-bill-workspace",
+      "component": "patientBillWorkspace",
+      "window": "patient-bill-window"
     },
     {
       "name": "checked-in-patients-workspace",
@@ -669,6 +690,24 @@
       "width": "narrow"
     },
     {
+      "name": "claims-list-window",
+      "group": "claims-list-group",
+      "canMaximize": true,
+      "width": "extra-wide"
+    },
+    {
+      "name": "claim-details-window",
+      "group": "claim-details-group",
+      "canMaximize": true,
+      "width": "extra-wide"
+    },
+    {
+      "name": "patient-bill-window",
+      "group": "patient-bill-group",
+      "canMaximize": true,
+      "width": "extra-wide"
+    },
+    {
       "name": "checked-in-patients-window",
       "group": "checked-in-patients-group",
       "canMaximize": true,
@@ -735,12 +774,12 @@
     },
     {
       "name": "send-to-queue-workspace-group",
-      "persistence": "closable",
+      "persistence": "app-wide",
       "overlay": false
     },
     {
       "name": "payer-preview-workspace-group",
-      "persistence": "closable",
+      "persistence": "app-wide",
       "overlay": false
     },
     {
@@ -752,6 +791,21 @@
       "name": "admissions-form-group",
       "scopePattern": "/admissions-clinical-forms",
       "persistence": "closable",
+      "overlay": false
+    },
+    {
+      "name": "claims-list-group",
+      "persistence": "app-wide",
+      "overlay": false
+    },
+    {
+      "name": "claim-details-group",
+      "persistence": "app-wide",
+      "overlay": false
+    },
+    {
+      "name": "patient-bill-group",
+      "persistence": "app-wide",
       "overlay": false
     },
     {

@@ -24,12 +24,14 @@ const PaymentForm: React.FC<PaymentFormProps> = ({ disablePayment, payments }) =
       {payments.map((payment, index) => (
         <div className={styles.paymentMethodContainer} key={payment.key}>
           <TextInput
+            size="sm"
             id={`payment-method-${payment.key}`}
             labelText={t('paymentMethod', 'Payment method')}
             value={payment.paymentModeName}
             readOnly
           />
           <TextInput
+            size="sm"
             id={`payment-amount-${payment.key}`}
             labelText={t('amount', 'Amount')}
             value={payment.amount.toFixed(2)}
@@ -40,6 +42,7 @@ const PaymentForm: React.FC<PaymentFormProps> = ({ disablePayment, payments }) =
             control={control}
             render={({ field }) => (
               <TextInput
+                size="sm"
                 id={`payment-reference-${payment.key}`}
                 labelText={t('referenceNumber', 'Reference number')}
                 name={field.name}

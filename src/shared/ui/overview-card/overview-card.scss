@@ -48,7 +48,11 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
+  justify-content: flex-end;
   gap: layout.$spacing-04 layout.$spacing-05;
+  /* Beside the title this changes nothing; once it wraps under the title (phones), it takes the
+     whole row instead of a narrow column on the right. */
+  flex-grow: 1;
 }
 
 @media (max-width: 42rem) {

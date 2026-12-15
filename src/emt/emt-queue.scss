@@ -1,86 +1,138 @@
+@use '@carbon/layout';
+@use '@carbon/type';
 @use '../shared/styles/page-layout' as page;
-  .container {
-    padding: page.$page-padding;
-    display: flex;
-    flex-direction: column;
-    gap: 0.75rem;
-  }
+@use '../shared/styles/tabbed-section';
 
-  .header {
-    /* Matches FacilityAndWorkerSlot layout in other queue pages. */
-  }
+/* Same page template as Accounting and Reports: header, overview card, then the tab section */
+.container {
+  display: flex;
+  flex-direction: column;
+  gap: layout.$spacing-05;
+  width: 100%;
+  min-height: 100%;
+  padding: page.$page-padding;
+  background-color: #fff;
+}
 
-  .toolbarRow {
-    display: flex;
-    align-items: flex-start;
-    justify-content: space-between;
-    gap: 1rem;
-    flex-wrap: wrap;
-  }
+section.overviewCard {
+  padding-block: layout.$spacing-05;
+  row-gap: layout.$spacing-04;
+}
 
-  .title {
+.subtitle {
+  @include type.type-style('helper-text-01');
+  margin: 0;
+  color: var(--cds-text-secondary, #525252);
+}
+
+/* Tab bar from the page's left edge; the panel keeps the page inset */
+.tabsSection {
+  @include tabbed-section.section;
+  @include tabbed-section.even-tabs;
+  @include tabbed-section.full-bleed;
+
+  :global(.cds--tab-content) {
+    padding-block-start: layout.$spacing-05;
+    padding-inline: page.$page-gutter;
+  }
+}
+
+.tabCount {
+  @include tabbed-section.tab-count;
+}
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: layout.$spacing-04;
+}
+
+.errorBanner {
+  max-width: none;
+}
+
+/* Table cells, as in the other tables. Scoped under .tableCard: Carbon's cell rules are one
+   step more specific than a single class. */
+.tableCard {
+  overflow-x: auto;
+}
+
+.tableCard th {
+  white-space: nowrap;
+}
+
+.tableCard .numCol {
+  width: 3rem;
+  color: var(--cds-text-secondary, #525252);
+  font-variant-numeric: tabular-nums;
+}
+
+.tableCard .nowrap {
+  white-space: nowrap;
+}
+
+.tableCard .rowAction {
+  width: 1%;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.tableCard .rowAction :global(.cds--btn) {
+  white-space: nowrap;
+}
+
+.patientCell,
+.timeCell {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.3;
+}
+
+.patientName {
+  display: inline-flex;
+  align-items: center;
+  gap: layout.$spacing-02;
+  font-weight: 600;
+}
+
+.crLoading {
+  min-height: 0;
+  inline-size: auto;
+}
+
+.secondary {
+  @include type.type-style('helper-text-01');
+  color: var(--cds-text-secondary, #525252);
+}
+
+.tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: layout.$spacing-02;
+
+  :global(.cds--tag) {
     margin: 0;
-    font-size: 1rem;
-    font-weight: 600;
-    color: #161616;
   }
-
-  .subtitle {
-    margin: 0.125rem 0 0;
-    font-size: 0.8125rem;
-    color: #6f6f6f;
-  }
-
-  .errorBanner {
-    display: flex;
-    align-items: center;
-    gap: 0.75rem;
-    padding: 0.75rem 1rem;
-    background-color: #fff1f1;
-    border: 1px solid #e0737a;
-    border-radius: 0.25rem;
-    color: #da1e28;
-    font-size: 0.8125rem;
-  }
-
-  .tableCard {
-    overflow-x: auto;
-  }
-
-  .actionCell {
-    white-space: nowrap;
-  }
-
-  .actionCell :global(.cds--btn) {
-    min-height: 2rem;
-    width: max-content;
-    white-space: nowrap;
-    padding-inline: 0.75rem;
-  }
-
-  .patientCell {
-    display: flex;
-    align-items: center;
-    gap: 0.375rem;
-    flex-wrap: wrap;
-  }
+}
 
 .notesCell {
-  // Referral notes carry clinically important detail (chief complaint, history of
-  // present illness, etc.) — show the whole thing, wrapped, rather than clamping
-  // it to a line or two and hiding the rest behind a hover tooltip.
+  // Referral notes carry clinically important detail (chief complaint, history of present
+  // illness, etc.): show the whole thing, wrapped, rather than clamping it.
   min-width: 16rem;
   max-width: 24rem;
   white-space: normal;
   overflow-wrap: break-word;
 }
-  .timeCell {
-    display: flex;
-    flex-direction: column;
-    line-height: 1.3;
-  }
 
-  .muted {
-    color: #a8a8a8;
-    font-size: 0.75rem;
-  }
+.none {
+  color: var(--cds-text-placeholder, #a8a8a8);
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}

@@ -1,6 +1,7 @@
 @use '@carbon/colors';
 @use '@carbon/layout';
 @use '@carbon/type';
+@use '../shared/styles/page-layout' as page;
 
 .container {
   min-width: 0;
@@ -88,4 +89,153 @@
 
 .iconDanger {
   color: colors.$red-60;
+}
+
+/* ---------- Home page: same template as the other workflow pages ---------- */
+/* The page fills the window below the app's 3rem nav bar, and the session panel takes all the
+   height the header leaves, so the consult grows and shrinks with the window. */
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: layout.$spacing-03;
+  width: 100%;
+  min-width: 0;
+  min-height: calc(100vh - 3rem);
+  padding: page.$page-padding;
+  background-color: #fff;
+}
+
+section.sessionCard {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 24rem;
+  /* Tight top: the panel title sits close to the page header. Narrow sides: the partner app is a
+     full desktop app (menu, filters, a seven-day calendar) and needs all the width it can get. */
+  padding: layout.$spacing-03 layout.$spacing-05;
+  row-gap: layout.$spacing-04;
+}
+
+.headerActions .provenance {
+  @include type.type-style('helper-text-01');
+  align-self: center;
+  margin: 0;
+}
+
+/* The consult fills the panel body */
+.iframeFramed {
+  position: relative;
+  display: flex;
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+}
+
+.iframe.iframePage {
+  flex: 1 1 auto;
+  height: auto;
+  min-height: 20rem;
+  border: 1px solid colors.$gray-20;
+  background-color: colors.$white;
+}
+
+/* Skeleton of the partner app (menu, filters, week calendar) while it starts or loads */
+.appSkeleton {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: layout.$spacing-05;
+  min-height: 20rem;
+  padding: layout.$spacing-05;
+  border: 1px solid colors.$gray-20;
+  background-color: colors.$white;
+  overflow: hidden;
+}
+
+/* Over the frame until the partner app has loaded */
+.appSkeletonOverlay {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+}
+
+.skelMenu,
+.skelFilters,
+.skelToolbar {
+  display: flex;
+  align-items: center;
+  gap: layout.$spacing-05;
+}
+
+.skelMenu {
+  padding-bottom: layout.$spacing-04;
+  border-bottom: 1px solid colors.$gray-20;
+}
+
+.skelMenuItem {
+  block-size: 0.75rem;
+}
+
+.skelFilter {
+  display: flex;
+  flex-direction: column;
+  gap: layout.$spacing-03;
+  inline-size: 12rem;
+  max-inline-size: 45%;
+}
+
+.skelLabel {
+  inline-size: 5rem;
+  block-size: 0.75rem;
+}
+
+.skelInput {
+  inline-size: 100%;
+  block-size: 2rem;
+}
+
+.skelToolbar {
+  justify-content: space-between;
+}
+
+.skelButtons {
+  inline-size: 8rem;
+  block-size: 1.75rem;
+}
+
+.skelCalendar {
+  display: grid;
+  flex: 1 1 auto;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  border: 1px solid colors.$gray-20;
+  border-right: 0;
+}
+
+.skelDay {
+  border-right: 1px solid colors.$gray-20;
+  padding: layout.$spacing-03;
+}
+
+.skelDayHead {
+  inline-size: 70%;
+  block-size: 0.75rem;
+  margin-inline: auto;
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/* Status messages inside the panel: a bordered box like the other pages' empty states,
+   filling the panel so it doesn't jump when the consult loads */
+.statusBoxed {
+  flex: 1 1 auto;
+  border: 1px solid colors.$gray-20;
+  background-color: colors.$white;
+  padding-block: layout.$spacing-08;
 }

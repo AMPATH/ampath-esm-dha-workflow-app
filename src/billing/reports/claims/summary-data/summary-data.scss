@@ -1,24 +1,158 @@
-.claimSummaryLayout{
-    display: flex;
-    flex-direction: column;
-    width: 100%;
-    row-gap: 10px;
-    .claimSummary{
-        display: flex;
-        flex-direction: column;
-        width: 100%;
-        row-gap: 10px;
-    }
-    .claimSummaryList{
-        display: flex;
-        flex-direction: column;
-        width: 100%;
-        row-gap: 10px;
-    }
+@use '@carbon/layout';
+@use '@carbon/type';
+
+.claimSummaryLayout {
+  display: flex;
+  flex-direction: column;
+  gap: layout.$spacing-07;
+  width: 100%;
 }
-.claimSummaryVal{
-    color: blue;
+
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: layout.$spacing-03;
 }
-.claimSummaryVal:hover{
-    cursor: pointer;
+
+.hint {
+  @include type.type-style('helper-text-01');
+  color: var(--cds-text-secondary, #525252);
+}
+
+/* Table cells, as in the other Accounting tables. Scoped under .tableCard: Carbon's cell
+   alignment rule is one step more specific than a single class. */
+.tableCard {
+  overflow-x: auto;
+}
+
+.tableCard th {
+  white-space: nowrap;
+}
+
+.tableCard .numCol {
+  width: 3rem;
+  color: var(--cds-text-secondary, #525252);
+  font-variant-numeric: tabular-nums;
+}
+
+.tableCard :global(.cds--data-table) .amountCol {
+  text-align: right;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.tableCard th.amountCol :global(.cds--table-header-label) {
+  width: 100%;
+  text-align: right;
+}
+
+.tableCard .nowrap {
+  white-space: nowrap;
+}
+
+.tableCard .rowAction {
+  width: 1%;
+  text-align: right;
+  white-space: nowrap;
+}
+
+/* View: label and arrow close together, as in SHA claims */
+.tableCard .rowAction :global(.cds--btn) {
+  padding-inline: layout.$spacing-03;
+  column-gap: layout.$spacing-02;
+}
+
+.tableCard .rowAction :global(.cds--btn__icon) {
+  position: static;
+  margin-inline-start: layout.$spacing-02;
+}
+
+/* Status rows open on click anywhere; the open one is light green with a green edge */
+.tableCard .statusRow {
+  cursor: pointer;
+}
+
+.tableCard .openRow td {
+  background: #defbe6 !important; /* green 10 */
+  border-bottom-color: transparent;
+}
+
+.tableCard .openRow td:first-child {
+  box-shadow: inset 3px 0 0 #24a148; /* green 50 */
+}
+
+/* The claims, inset under their status row */
+.tableCard .expanded > td {
+  padding: layout.$spacing-03 layout.$spacing-05 layout.$spacing-05 layout.$spacing-09 !important;
+  background: #f6fdf8 !important;
+  box-shadow: inset 3px 0 0 #24a148;
+}
+
+/* Width 0 + min-width 100%: the claims never widen the summary table; they scroll sideways instead */
+.expandedInner {
+  display: flex;
+  flex-direction: column;
+  width: 0;
+  min-width: 100%;
+}
+
+.lineListCard {
+  overflow-x: auto;
+  border: 1px solid var(--cds-border-subtle-01, #e0e0e0);
+  background: var(--cds-layer-01, #fff);
+}
+
+.lineListCard th {
+  white-space: nowrap;
+}
+
+.lineListMessage {
+  display: flex;
+  align-items: center;
+  gap: layout.$spacing-03;
+  padding: layout.$spacing-04;
+  color: var(--cds-text-error, #da1e28);
+}
+
+.tableCard .totalsRow td {
+  @include type.type-style('heading-compact-01');
+  background: var(--cds-layer-accent-01, #e0e0e0) !important;
+  border-top: 1px solid var(--cds-border-strong-01, #8d8d8d);
+}
+
+.none {
+  color: var(--cds-text-placeholder, #a8a8a8);
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/* Carbon indents every cell of a table inside an expanded row by 3.5rem and pads it like a
+   medium row; give the claims table its own normal small-table cells. */
+.expandedInner :global(.cds--data-table) td,
+.expandedInner :global(.cds--data-table) th {
+  padding: layout.$spacing-03 layout.$spacing-05 !important;
+  block-size: 2rem;
+}
+
+.expandedInner :global(.cds--data-table) tbody tr {
+  block-size: 2rem;
+}
+
+.expandedInner :global(.cds--data-table) td.rowAction {
+  padding-block: 0 !important;
+  padding-inline-end: layout.$spacing-03 !important;
+}
+
+/* The last column (Total claim amount) sits at the page's right edge, under the app's floating
+   help buttons; keep its figures clear of them. */
+.tableCard :global(.cds--data-table) > thead > tr > th:last-child,
+.tableCard :global(.cds--data-table) > tbody > tr > td.amountCol:last-child {
+  padding-inline-end: layout.$spacing-10;
 }

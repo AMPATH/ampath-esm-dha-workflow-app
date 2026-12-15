@@ -34,6 +34,7 @@ const Chart: React.FC<ChartProps> = ({ dashboardId }) => {
   }
 
   useEffect(() => {
+    if (!subDomainUrl) return;
     embedDashboard({
       id: dashboardId,
       supersetDomain: `${subDomainUrl}/superset`,

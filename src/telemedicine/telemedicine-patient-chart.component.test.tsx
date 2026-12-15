@@ -25,6 +25,13 @@ jest.mock('@openmrs/esm-framework', () => ({
   useVisit: () => mockUseVisit(),
 }));
 
+// telemedicine.component also holds the home page, which uses the shared page header; this tab
+// never renders it, so a stub keeps the header's framework imports out of this test.
+jest.mock('../shared/ui/page-header/page-header.component', () => ({
+  __esModule: true,
+  default: () => null,
+}));
+
 jest.mock('./telemedicine.resource', () => ({
   getPractitionerNationalId: (...args: unknown[]) => mockGetNationalId(...args),
   fetchPatientTelemedicineSession: (...args: unknown[]) => mockFetchSession(...args),

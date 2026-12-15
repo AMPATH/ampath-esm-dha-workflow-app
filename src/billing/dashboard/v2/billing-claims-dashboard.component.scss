@@ -153,15 +153,6 @@
                 z-index: 2;
             }
 
-            // Remove the default Carbon tab-panel padding so the bordered panel
-            // content (e.g. the clearance card) sits flush against the
-            // Pending clearance / Bills / Claims tab bar on all sides.
-            :global(.cds--tab-content) {
-                padding-top: 0;
-                padding-left: 0;
-                padding-right: 0;
-            }
-
             /* Edge to edge like Triage: the tab bar starts at the page's left edge, while the
                panels keep the page inset so their cards line up with the rest of the page. */
             @include tabbed-section.full-bleed;
@@ -204,4 +195,12 @@
   display: flex;
   flex-direction: column;
   width: 100%;
+}
+
+/* The Claim statistics date: Carbon's form item stretches to fill the header, which left the
+   date beside the title. At its own width it sits on the right, like the Reports filters. */
+.bcClaimStatsRow .statsDate {
+    flex: 0 0 auto;
+    margin-inline-start: auto;
+    width: auto;
 }

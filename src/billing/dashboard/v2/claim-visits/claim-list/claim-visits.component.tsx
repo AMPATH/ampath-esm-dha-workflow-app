@@ -2,11 +2,10 @@ import React, { useEffect, useMemo, useState } from 'react';
 import styles from './claim-visits.component.scss';
 import { fetchFacilityClaimVisits } from '../../../../billing-claims.resource';
 import { type ClaimVisitReponse, type ClaimVisitsDto } from '../../types';
-import { formatDate, parseDate, showSnackbar } from '@openmrs/esm-framework';
+import { formatDate, launchWorkspace2, parseDate, showSnackbar } from '@openmrs/esm-framework';
 import {
   Button,
   ComboBox,
-  InlineLoading,
   Table,
   TableBody,
   TableCell,
@@ -16,9 +15,23 @@ import {
   Tag,
   TextInput,
 } from '@carbon/react';
-import ClaimDetailsModal from '../../../../../billing/dashboard/v3/patient-bill-details/modals/claim-details/claim-details.modal';
+import {
+  CLAIM_DETAILS_WORKSPACE,
+  type ClaimDetailsWorkspaceProps,
+} from '../claim-details-workspace/claim-details.workspace';
 import { ClaimPayerStatus, ClaimProviderStatus, ClaimServiceType } from '../../../../../billing/dashboard/v3/types';
 import { type TagColor } from 'src/types/types';
+import TableSkeleton from '../../shared/table-skeleton.component';
+import { formatKes, humanize, payerTagType } from '../../shared/table-format';
+import EmptyState, { DATE_HINT } from '../../shared/empty-state.component';
+import { ArrowRight, Renew, Reset } from '@carbon/react/icons';
+import Paginated from '../../../../../shared/ui/paginated/paginated.component';
+/** The "ALL" choice at the top of each filter: one shared object so the box can show it as selected. */
+const ALL_OPTION = { text: 'ALL', id: 'ALL' };
+/** The option a filter box shows for a filter value; nothing (an empty box) once the filters are reset. */
+const optionFor = (options: { text: string; id: string }[], id: string) =>
+  id === ALL_OPTION.id ? ALL_OPTION : (options.find((o) => o.id === id) ?? null);
+
 interface claimVisitsProps {
   locationUuid: string;
   billingDate: string;
@@ -26,9 +39,7 @@ interface claimVisitsProps {
 }
 const ClaimVisits: React.FC<claimVisitsProps> = ({ locationUuid, billingDate, onDateChange }) => {
   const [claimVisits, setClaimVisits] = useState<ClaimVisitReponse[]>();
-  const [showClaimsVisitModal, setShowClaimsVisitModal] = useState<boolean>(false);
   const [loading, setLoading] = useState<boolean>(false);
-  const [consentToken, setConsentToken] = useState<string>();
   const [selectedProviderStatus, setSelectedProviderStatus] = useState<string>('');
   const [selectedPayerStatus, setSelectedPayerStatus] = useState<string>('');
   const [searchString, setSearchString] = useState<string>();
@@ -87,12 +98,13 @@ const ClaimVisits: React.FC<claimVisitsProps> = ({ locationUuid, billingDate, on
       setLoading(false);
     }
   }
-  async function handleSelectedClaimsVisit(selectedVisit: ClaimVisitReponse) {
-    setConsentToken(selectedVisit.authorizationCode);
-    setShowClaimsVisitModal(true);
-  }
-  function handleCloseClaimsModal() {
-    setShowClaimsVisitModal(false);
+  // The claim's details open in a side drawer, so the list stays where it was underneath
+  function handleSelectedClaimsVisit(selectedVisit: ClaimVisitReponse) {
+    void launchWorkspace2<ClaimDetailsWorkspaceProps, object, object>(CLAIM_DETAILS_WORKSPACE, {
+      consentToken: selectedVisit.authorizationCode,
+      locationUuid,
+      title: selectedVisit.patientId,
+    });
   }
   function providerStatusChangeHandler(selectedStatus: { selectedItem: { id: string; text: string } }) {
     let status = '';
@@ -176,10 +188,19 @@ const ClaimVisits: React.FC<claimVisitsProps> = ({ locationUuid, billingDate, on
         return b.serviceType === selectedServiceType;
       });
   }
+  // Filters only once there's something to filter; Refresh stays either way
+  const hasData = (claimVisits ?? []).length > 0;
+  // First load (or a new date): only the skeleton. The toolbar returns once there is data,
+  // or with just Refresh when the date has nothing.
+  const firstLoad = loading && !hasData;
+  const filtersActive =
+    Boolean(searchString) ||
+    [selectedProviderStatus, selectedPayerStatus, selectedServiceType].some((v) => v && v !== 'ALL');
   function handleResetFilters() {
     setSearchString('');
-    setSelectedProviderStatus('ALL');
-    setSelectedPayerStatus('ALL');
+    setSelectedProviderStatus('');
+    setSelectedPayerStatus('');
+    setSelectedServiceType('');
   }
   function handleRefresh() {
     getFacilityClaimVisits();
@@ -187,125 +208,145 @@ const ClaimVisits: React.FC<claimVisitsProps> = ({ locationUuid, billingDate, on
   return (
     <>
       <div className={styles.claimVisitsLayout}>
-        <div className={styles.filterRow}>
-          <div className={styles.filter}>
-            <ComboBox
-              onChange={providerStatusChangeHandler}
-              id="provider-status-combobox"
-              items={[
-                {
-                  text: 'ALL',
-                  id: 'ALL',
-                },
-                ...providerStatusOptions,
-              ]}
-              itemToString={(item) => (item ? item.text : '')}
-              titleText="Claim Provider Status"
-              value={selectedProviderStatus}
-            />
+        {!firstLoad && (
+          <div className={styles.filterRow}>
+            {hasData && (
+              <>
+                <div className={styles.filter}>
+                  <ComboBox
+                    size="sm"
+                    onChange={providerStatusChangeHandler}
+                    id="provider-status-combobox"
+                    items={[ALL_OPTION, ...providerStatusOptions]}
+                    itemToString={(item) => (item ? item.text : '')}
+                    titleText="Claim Provider Status"
+                    selectedItem={optionFor(providerStatusOptions, selectedProviderStatus)}
+                  />
+                </div>
+                <div className={styles.filter}>
+                  <ComboBox
+                    size="sm"
+                    onChange={serviceTypeChangeHandler}
+                    id="service-type-combobox"
+                    items={[ALL_OPTION, ...serviceTypeOptions]}
+                    itemToString={(item) => (item ? item.text : '')}
+                    titleText="Service Type"
+                    selectedItem={optionFor(serviceTypeOptions, selectedServiceType)}
+                  />
+                </div>
+                <div className={styles.filter}>
+                  <ComboBox
+                    size="sm"
+                    onChange={payerStatusChangeHandler}
+                    id="payer-status-combobox"
+                    items={[ALL_OPTION, ...payerStatusOptions]}
+                    itemToString={(item) => (item ? item.text : '')}
+                    titleText="Claim Payer Status"
+                    selectedItem={optionFor(payerStatusOptions, selectedPayerStatus)}
+                  />
+                </div>
+                <div className={styles.filter}>
+                  <TextInput
+                    size="sm"
+                    id="queue-search"
+                    labelText="Identifier"
+                    onChange={(e) => handleVisitsSearch(e.target.value)}
+                    placeholder="Enter patient identifier to filter"
+                    value={searchString}
+                  />
+                </div>
+              </>
+            )}
+            <div className={styles.actionCol}>
+              {hasData && (
+                <Button
+                  kind="ghost"
+                  size="sm"
+                  renderIcon={Reset}
+                  disabled={!filtersActive}
+                  onClick={handleResetFilters}
+                >
+                  Reset filters
+                </Button>
+              )}
+              <Button kind="tertiary" size="sm" renderIcon={Renew} disabled={loading} onClick={handleRefresh}>
+                {loading ? 'Refreshing…' : 'Refresh'}
+              </Button>
+            </div>
           </div>
-          <div className={styles.filter}>
-            <ComboBox
-              onChange={serviceTypeChangeHandler}
-              id="service-type-combobox"
-              items={[
-                {
-                  text: 'ALL',
-                  id: 'ALL',
-                },
-                ...serviceTypeOptions,
-              ]}
-              itemToString={(item) => (item ? item.text : '')}
-              titleText="Service Type"
-              value={selectedServiceType}
-            />
-          </div>
-          <div className={styles.filter}>
-            <ComboBox
-              onChange={payerStatusChangeHandler}
-              id="payer-status-combobox"
-              items={[
-                {
-                  text: 'ALL',
-                  id: 'ALL',
-                },
-                ...payerStatusOptions,
-              ]}
-              itemToString={(item) => (item ? item.text : '')}
-              titleText="Claim Payer Status"
-              value={selectedPayerStatus}
-            />
-          </div>
-          <div className={styles.filter}>
-            <TextInput
-              id="queue-search"
-              labelText="Identifier"
-              onChange={(e) => handleVisitsSearch(e.target.value)}
-              placeholder="Enter patient identifier to filter"
-              value={searchString}
-            />
-          </div>
-          <div className={styles.actionCol}>
-            <Button kind="secondary" onClick={handleResetFilters}>
-              Reset Filters
-            </Button>
-            <Button kind="tertiary" onClick={handleRefresh}>
-              Refresh
-            </Button>
-          </div>
-        </div>
-        <div>
-          <Table aria-label="claim visits" size="sm">
-            <TableHead>
-              <TableRow>
-                <TableHeader>No</TableHeader>
-                <TableHeader>Date</TableHeader>
-                <TableHeader>Patient</TableHeader>
-                <TableHeader>Service Type</TableHeader>
-                <TableHeader>Total Claim Amount</TableHeader>
-                <TableHeader>Provider Status</TableHeader>
-                <TableHeader>Payer Status</TableHeader>
-                <TableHeader>Action</TableHeader>
-              </TableRow>
-            </TableHead>
-            <TableBody>
-              {filteredClaimVisits &&
-                filteredClaimVisits.map((cv, index) => {
-                  return (
-                    <>
+        )}
+        {loading ? (
+          <TableSkeleton columns={8} />
+        ) : (filteredClaimVisits ?? []).length === 0 ? (
+          <>
+            {(claimVisits ?? []).length === 0 ? (
+              <EmptyState message="No claims for this date" hint={DATE_HINT} />
+            ) : (
+              <EmptyState message="No claims match these filters" hint="Use Reset filters to see every claim." />
+            )}
+          </>
+        ) : (
+          <Paginated items={filteredClaimVisits} itemsPerPageText="Claims per page:">
+            {(pageRows, offset) => (
+              <div className={styles.tableCard}>
+                <Table aria-label="SHA claims" size="sm" useZebraStyles>
+                  <TableHead>
+                    <TableRow>
+                      <TableHeader className={styles.numCol}>#</TableHeader>
+                      <TableHeader>Visit date</TableHeader>
+                      <TableHeader>Patient (CR)</TableHeader>
+                      <TableHeader>Service type</TableHeader>
+                      <TableHeader className={styles.amountCol}>Claim amount</TableHeader>
+                      <TableHeader>Provider status</TableHeader>
+                      <TableHeader>Payer status</TableHeader>
+                      <TableHeader className={styles.rowAction}>
+                        <span className={styles.srOnly}>Actions</span>
+                      </TableHeader>
+                    </TableRow>
+                  </TableHead>
+                  <TableBody>
+                    {pageRows.map((cv, index) => (
                       <TableRow key={cv.id}>
-                        <TableCell>{index + 1}</TableCell>
-                        <TableCell>{formatDate(parseDate(cv.visitStart))}</TableCell>
+                        <TableCell className={styles.numCol}>{offset + index + 1}</TableCell>
+                        <TableCell className={styles.nowrap}>{formatDate(parseDate(cv.visitStart))}</TableCell>
+                        <TableCell className={styles.nowrap}>{cv.patientId}</TableCell>
+                        <TableCell>{humanize(cv.serviceType)}</TableCell>
+                        <TableCell className={styles.amountCol}>{formatKes(cv.totalClaimAmount)}</TableCell>
                         <TableCell>
-                          <div>{cv.patientId}</div>
+                          {cv.providerStatus ? (
+                            <Tag size="sm" type={getTagTypeByStatus(cv.providerStatus)}>
+                              {humanize(cv.providerStatus)}
+                            </Tag>
+                          ) : (
+                            <span className={styles.none}>—</span>
+                          )}
                         </TableCell>
-                        <TableCell>{cv.serviceType}</TableCell>
-                        <TableCell>KES {cv.totalClaimAmount}</TableCell>
                         <TableCell>
-                          <Tag type={getTagTypeByStatus(cv.providerStatus ?? '')}>{cv.providerStatus}</Tag>
+                          {cv.payerStatus ? (
+                            <Tag size="sm" type={payerTagType(cv.payerStatus)}>
+                              {humanize(cv.payerStatus)}
+                            </Tag>
+                          ) : (
+                            <span className={styles.none}>—</span>
+                          )}
                         </TableCell>
-                        <TableCell>{cv.payerStatus}</TableCell>
-                        <TableCell>
-                          <Button kind="ghost" onClick={() => handleSelectedClaimsVisit(cv)} size="sm">
-                            {loading ? <InlineLoading description="Fetching data...." /> : 'View'}
+                        <TableCell className={styles.rowAction}>
+                          <Button
+                            kind="ghost"
+                            size="sm"
+                            renderIcon={ArrowRight}
+                            onClick={() => handleSelectedClaimsVisit(cv)}
+                          >
+                            View
                           </Button>
                         </TableCell>
                       </TableRow>
-                    </>
-                  );
-                })}
-            </TableBody>
-          </Table>
-        </div>
-        {showClaimsVisitModal && consentToken ? (
-          <ClaimDetailsModal
-            open={showClaimsVisitModal}
-            consentToken={consentToken}
-            onClose={handleCloseClaimsModal}
-            locationUuid={locationUuid}
-          />
-        ) : (
-          <></>
+                    ))}
+                  </TableBody>
+                </Table>
+              </div>
+            )}
+          </Paginated>
         )}
       </div>
     </>

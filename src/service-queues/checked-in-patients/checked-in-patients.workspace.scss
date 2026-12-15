@@ -1,3 +1,4 @@
+@use '../../shared/styles/page-layout' as page;
 @use '@carbon/layout';
 @use '@carbon/type';
 @use '@carbon/colors';
@@ -163,6 +164,8 @@
 
 .pagination {
   border-top: 1px solid $ui-03;
+  /* Keep "next page" clear of the floating help (?) and dev-tools buttons */
+  padding-inline-end: page.$floating-actions-clearance;
 }
 
 .indexCol {
@@ -235,6 +238,16 @@
 
 /* Phones: the three status tabs fill the width */
 @media (max-width: 42rem) {
+  .layout {
+    padding: layout.$spacing-04;
+  }
+
+  /* The table scrolls sideways here, so give the ID chips room to sit side by side
+     instead of stacking into very tall rows */
+  .identifiers {
+    min-width: 18rem;
+  }
+
   .tabs {
     :global(.cds--tab--list) {
       width: 100%;

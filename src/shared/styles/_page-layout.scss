@@ -11,3 +11,7 @@ $page-gutter-block: layout.$spacing-04;
 
 /// Use on a page's outer container: `padding: page.$page-padding;`
 $page-padding: $page-gutter-block $page-gutter;
+
+// Room kept clear at the right end of anything pinned to the bottom of the window (pagination,
+// drawer footers): the floating help (?) and dev-tools buttons sit in the bottom-right corner.
+$floating-actions-clearance: 3.5rem;

@@ -18,8 +18,11 @@ jest.mock('./finalize-bill.resource', () => ({
 }));
 jest.mock('./helpers', () => ({ convertToCurrency: (amount) => String(amount) }));
 jest.mock('./bill-line-items/bill-line-items.component', () => () => null);
-jest.mock('./payments/payments.component', () => ({ onFinalizeBill, bill }) =>
-  bill.status === 'PENDING' ? <button onClick={onFinalizeBill}>Finalize bill</button> : null,
+jest.mock(
+  './payments/payments.component',
+  () =>
+    ({ onFinalizeBill, bill }) =>
+      bill.status === 'PENDING' ? <button onClick={onFinalizeBill}>Finalize bill</button> : null,
 );
 jest.mock('./payments/printable-invoice/bill-document-preview.component', () => ({
   InvoicePreview: () => null,
@@ -49,7 +52,7 @@ describe('finalize bill actions', () => {
     render(<FinalizeBill billUuid="bill-1" closeModal={jest.fn()} />);
     const buttons = screen.getAllByRole('button', { name: 'Finalize bill' });
     expect(buttons).toHaveLength(2);
-    expect(buttons[0].nextElementSibling).toBe(screen.getByRole('button', { name: 'Apply Discount' }));
+    expect(buttons[0].nextElementSibling).toBe(screen.getByRole('button', { name: 'Apply discount' }));
     await user.click(buttons[0]);
     await user.click(buttons[1]);
     expect(mockShowModal).toHaveBeenCalledTimes(2);

@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import styles from './claim-visit-details.component.scss';
+import SectionHeading from '../../shared/section-heading.component';
 import {
   type PatientFacilityBillDetails,
   type ClaimsVisit,
@@ -12,7 +13,7 @@ import ClaimInterventionDetails from '../claim-intervention-details/claim-interv
 import ClaimDiagnosisDetails from '../claim-diagnosis-details/claim-diagnosis-details.component';
 import { formatDate, launchWorkspace2, parseDate, showSnackbar, useVisit } from '@openmrs/esm-framework';
 import { useTranslation } from 'react-i18next';
-import { Button, InlineLoading, InlineNotification, Tile } from '@carbon/react';
+import { Button, InlineLoading, InlineNotification } from '@carbon/react';
 import CloseClaimModal from '../modal/close-claim/close-claim.modal';
 import SubmitClaimModal from '../modal/submit-claim/submit-claim.modal';
 import {
@@ -48,6 +49,7 @@ interface claimVisitDetailsProps {
   billingDate?: string;
   patientUuid?: string;
   lineItems?: PatientFacilityBillDetails[];
+  embedded?: boolean;
 }
 const ClaimVisitDetails: React.FC<claimVisitDetailsProps> = ({
   claimsVisit,
@@ -58,6 +60,7 @@ const ClaimVisitDetails: React.FC<claimVisitDetailsProps> = ({
   billingDate,
   patientUuid,
   lineItems,
+  embedded = false,
 }) => {
   const [showCloseClaimModal, setShowCloseClaimModal] = useState<boolean>();
   const [showSubmitClaimModal, setSubmitCloseClaimModal] = useState<boolean>(false);
@@ -300,24 +303,25 @@ const ClaimVisitDetails: React.FC<claimVisitDetailsProps> = ({
 
   return (
     <>
-      <div className={styles.cvLayout}>
+      <div className={`${styles.cvLayout} ${embedded ? styles.embedded : ''}`}>
         <div className={styles.cvHeaderSection}>
           <div className={styles.headerTitle}>
             <h4>Claim Visit Details</h4>
           </div>
           <div className={styles.headerAction}>
             {isEmergencyPatient && claimsVisit?.member_number === 'SHANULL' && (
-              <Button kind="primary" onClick={handleIdentifyUnknownPatient}>
+              <Button size="sm" kind="primary" onClick={handleIdentifyUnknownPatient}>
                 Identify Unknown Patient
               </Button>
             )}
-            <Button kind="primary" onClick={displayCloseClaimModal} disabled={!canEditClaim}>
+            <Button size="sm" kind="primary" onClick={displayCloseClaimModal} disabled={!canEditClaim}>
               Close Claim
             </Button>
-            <Button kind="tertiary" onClick={displayCloseSubmitClaimModal} disabled={!canEditClaim}>
+            <Button size="sm" kind="tertiary" onClick={displayCloseSubmitClaimModal} disabled={!canEditClaim}>
               Submit claim
             </Button>
             <Button
+              size="sm"
               kind="tertiary"
               onClick={handleSwitchIntervention}
               disabled={!canSwitchIntervention || !hasSwitchableIntervention}
@@ -340,15 +344,13 @@ const ClaimVisitDetails: React.FC<claimVisitDetailsProps> = ({
           <></>
         )}
 
-        <Tile id="provider-preview">
+        <section id="provider-preview" className={styles.card}>
           <div className={styles.tileHeader}>
-            <dd>Provider preview</dd>
+            <h5 className={styles.cardTitle}>Provider preview</h5>
             <Button size="sm" kind="ghost" renderIcon={Renew} onClick={handleRefresh} disabled={claimRefreshing}>
               Refresh
             </Button>
           </div>
-          <br />
-          <br />
           <dl className={styles.detailsGrid}>
             <div className={styles.detailRow}>
               <dt>State</dt>
@@ -414,13 +416,13 @@ const ClaimVisitDetails: React.FC<claimVisitDetailsProps> = ({
               <dd>{claimsVisit.total_claim_net_amount}</dd>
             </div>
           </dl>
-        </Tile>
+        </section>
         {payerPreviewResult && (
           <PayerPreviewTile isLoadingPayerPreview={isLoadingPayerPreview} payerPreviewResult={payerPreviewResult} />
         )}
         <div className={styles.cvContentSection}>
           <section className={styles.section}>
-            <h6>Invoices</h6>
+            <SectionHeading title="Invoices" count={claimsVisit.invoices?.length ?? 0} />
             <div className={styles.tableScroll}>
               {claimsVisit.invoices && (
                 <ClaimInvoiceDetails
@@ -431,7 +433,7 @@ const ClaimVisitDetails: React.FC<claimVisitDetailsProps> = ({
             </div>
           </section>
           <section className={styles.section}>
-            <h6>Interventions</h6>
+            <SectionHeading title="Interventions" count={claimsVisit.interventions?.length ?? 0} />
             <div className={styles.tableScroll}>
               {billingDate && claimsVisit.interventions && (
                 <ClaimInterventionDetails
@@ -453,20 +455,22 @@ const ClaimVisitDetails: React.FC<claimVisitDetailsProps> = ({
             </div>
           </section>
           <section className={styles.section}>
-            <h6>Diagnosis</h6>
+            <SectionHeading title="Diagnosis" count={claimsVisit.claim_diagnoses?.length ?? 0} />
             <div className={styles.tableScroll}>
               {claimsVisit.claim_diagnoses && <ClaimDiagnosisDetails claimDiagnosiss={claimsVisit.claim_diagnoses} />}
             </div>
           </section>
           <section className={styles.section}>
-            <h6>Doctors</h6>
+            <SectionHeading title="Doctors" count={claimsVisit.claim_doctors?.length ?? 0} />
             <div className={styles.tableScroll}>
               <ClaimDoctors claimDoctors={claimsVisit.claim_doctors ?? []} />
             </div>
           </section>
           <section className={styles.section}>
-            <h6>Attachments</h6>
-            <ClaimDocuments claimAttachments={claimsVisit.claim_attachments ?? []} />
+            <SectionHeading title="Attachments" count={claimsVisit.claim_attachments?.length ?? 0} />
+            <div className={styles.attachments}>
+              <ClaimDocuments claimAttachments={claimsVisit.claim_attachments ?? []} />
+            </div>
           </section>
         </div>
       </div>

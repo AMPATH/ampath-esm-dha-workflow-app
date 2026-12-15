@@ -1,15 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import {
-  Button,
-  DataTableSkeleton,
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-  Tag,
-} from '@carbon/react';
+import { Button, Table, TableBody, TableCell, TableHead, TableHeader, TableRow, Tag } from '@carbon/react';
 import { Renew } from '@carbon/react/icons';
 import { showSnackbar } from '@openmrs/esm-framework';
 import {
@@ -18,7 +8,7 @@ import {
   readPreauthCheck,
   type PreauthCheckKind,
 } from '../../../../claims/claims.resource';
-import EmptyState from '../shared/empty-state.component';
+import EmptyState, { DATE_HINT } from '../shared/empty-state.component';
 import TableToolbar from '../shared/table-toolbar.component';
 import { type PatientFacilityBillDetails } from '../types';
 import styles from './preauth-list.component.scss';
@@ -31,6 +21,8 @@ import {
   resolveConsentTokenForVisit,
 } from './preauth.resource';
 import PreauthStatusTag, { type PreauthStatusDisplayKind } from './preauth-status-tag.component';
+import TableSkeleton from '../shared/table-skeleton.component';
+import Paginated from '../../../../shared/ui/paginated/paginated.component';
 
 interface PreauthListProps {
   locationUuid: string;
@@ -155,84 +147,87 @@ const PreauthList: React.FC<PreauthListProps> = ({ locationUuid, billingDate, on
 
   return (
     <div className={styles.preauthList}>
-      <p className={styles.muted}>
-        Interventions that still need preauth. Open the patient under Facility bills to raise from Claim details.
-      </p>
-      <div className={styles.toolbarRow}>
-        <TableToolbar
-          id="preauth-list"
-          search={search}
-          onSearch={setSearch}
-          searchPlaceholder="Search patient or intervention…"
-          onDate={onDateChange}
-        />
-        <Button
-          kind="ghost"
-          size="md"
-          renderIcon={Renew}
-          iconDescription="Refresh preauth status"
-          hasIconOnly
-          disabled={loading}
-          onClick={() => load(true)}
-          className={styles.refreshBtn}
-        />
-      </div>
+      <TableToolbar
+        id="preauth-list"
+        hideSearch={items.length === 0}
+        search={search}
+        onSearch={setSearch}
+        searchPlaceholder="Search patient or intervention…"
+        date={billingDate}
+        onDate={onDateChange}
+        actions={
+          <Button kind="tertiary" size="sm" renderIcon={Renew} disabled={loading} onClick={() => load(true)}>
+            {loading ? 'Refreshing…' : 'Refresh'}
+          </Button>
+        }
+      />
       {loading ? (
-        <DataTableSkeleton showHeader={false} rowCount={5} />
+        <TableSkeleton columns={6} />
       ) : items.length === 0 ? (
-        <EmptyState message="No bill items needing preauth for this date." />
+        <EmptyState message="No bill items need preauth" hint={DATE_HINT} />
       ) : filtered.length === 0 ? (
-        <EmptyState message="No items match your search." />
+        <EmptyState message="No items match your search" hint="Clear the search to see every item." />
       ) : needsRaiseRows.length === 0 ? (
-        <EmptyState message="No items left to raise. Check Status for in-flight or clarified preauths." />
+        <EmptyState
+          message="Nothing left to raise"
+          hint="Check Status for preauths that are in progress or need clarification."
+        />
       ) : (
-        <Table aria-label="Preauth bill items" size="sm">
-          <TableHead>
-            <TableRow>
-              <TableHeader>Patient</TableHeader>
-              <TableHeader>Intervention</TableHeader>
-              <TableHeader>Order</TableHeader>
-              <TableHeader>Form</TableHeader>
-              <TableHeader>Bill status</TableHeader>
-              <TableHeader>Preauth</TableHeader>
-            </TableRow>
-          </TableHead>
-          <TableBody>
-            {needsRaiseRows.map((item) => {
-              const key = rowKey(item);
-              const flags = interventionFlagsFromBillItem(item);
-              const meta = rowMeta[key];
-              const elective = needsElectivePreauth(item);
-              return (
-                <TableRow key={key}>
-                  <TableCell>
-                    <div>{item.patient_name}</div>
-                    <div className={styles.muted}>{item.cr_no}</div>
-                  </TableCell>
-                  <TableCell>
-                    <div>{item.intervention_code}</div>
-                    <div className={styles.muted}>{item.service_type || item.billable_service}</div>
-                  </TableCell>
-                  <TableCell>{item.order_no ?? '—'}</TableCell>
-                  <TableCell>
-                    <Tag size="sm" type={elective ? 'magenta' : 'blue'}>
-                      {elective ? 'Elective' : preauthFormLabel(flags)}
-                    </Tag>
-                  </TableCell>
-                  <TableCell>{item.status ?? item.paid_status ?? '—'}</TableCell>
-                  <TableCell>
-                    <PreauthStatusTag
-                      kind={meta?.kind}
-                      status={meta?.status}
-                      preauthCode={meta?.preauthCode}
-                      loading={!meta || meta.kind === 'loading'}
-                    />
-                  </TableCell>
-                </TableRow>
-              );
-            })}
-          </TableBody>
-        </Table>
+        <>
+          {/* The rows have no Raise button: say where raising happens, now there is something to raise */}
+          <p className={styles.tableNote}>To raise one, open the patient under Facility bills and use Claim details.</p>
+          <Paginated items={needsRaiseRows} itemsPerPageText="Items per page:">
+            {(pageRows) => (
+              <Table aria-label="Preauth bill items" size="sm">
+                <TableHead>
+                  <TableRow>
+                    <TableHeader>Patient</TableHeader>
+                    <TableHeader>Intervention</TableHeader>
+                    <TableHeader>Order</TableHeader>
+                    <TableHeader>Form</TableHeader>
+                    <TableHeader>Bill status</TableHeader>
+                    <TableHeader>Preauth</TableHeader>
+                  </TableRow>
+                </TableHead>
+                <TableBody>
+                  {pageRows.map((item) => {
+                    const key = rowKey(item);
+                    const flags = interventionFlagsFromBillItem(item);
+                    const meta = rowMeta[key];
+                    const elective = needsElectivePreauth(item);
+                    return (
+                      <TableRow key={key}>
+                        <TableCell>
+                          <div>{item.patient_name}</div>
+                          <div className={styles.muted}>{item.cr_no}</div>
+                        </TableCell>
+                        <TableCell>
+                          <div>{item.intervention_code}</div>
+                          <div className={styles.muted}>{item.service_type || item.billable_service}</div>
+                        </TableCell>
+                        <TableCell>{item.order_no ?? '—'}</TableCell>
+                        <TableCell>
+                          <Tag size="sm" type={elective ? 'magenta' : 'blue'}>
+                            {elective ? 'Elective' : preauthFormLabel(flags)}
+                          </Tag>
+                        </TableCell>
+                        <TableCell>{item.status ?? item.paid_status ?? '—'}</TableCell>
+                        <TableCell>
+                          <PreauthStatusTag
+                            kind={meta?.kind}
+                            status={meta?.status}
+                            preauthCode={meta?.preauthCode}
+                            loading={!meta || meta.kind === 'loading'}
+                          />
+                        </TableCell>
+                      </TableRow>
+                    );
+                  })}
+                </TableBody>
+              </Table>
+            )}
+          </Paginated>
+        </>
       )}
     </div>
   );

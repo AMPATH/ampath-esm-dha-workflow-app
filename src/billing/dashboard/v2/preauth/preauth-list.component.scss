@@ -36,3 +36,11 @@
   white-space: pre-wrap;
   word-break: break-word;
 }
+
+/* How to act on the rows, just above the table */
+.tableNote {
+  margin: 0 0 0.75rem;
+  color: var(--cds-text-secondary, #525252);
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+}

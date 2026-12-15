@@ -1,6 +1,8 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { type PatientPayment, type PatientFacilityBillDetails, type ClaimsVisit } from '../../types';
 import styles from './bill-details.scss';
+import SectionHeading from '../../shared/section-heading.component';
+import { formatKes, humanize, payerTagType } from '../../../v2/shared/table-format';
 import {
   Button,
   OverflowMenu,
@@ -215,38 +217,54 @@ const BillDetails: React.FC<billDetailsProps> = ({
     <div className={styles.billDetailsLayout}>
       {scopedBillDetails.length > 0 ? (
         <div className={styles.billRow}>
-          <div>
-            <h6>Bill Items</h6>
-          </div>
-          <div>
-            <Table aria-label="bill details" size="sm">
+          <SectionHeading title="Bill items" count={scopedBillDetails.length} />
+          <div className={styles.tableCard}>
+            <Table aria-label="Bill items" size="sm" useZebraStyles>
               <TableHead>
                 <TableRow>
-                  <TableHeader>No</TableHeader>
-                  <TableHeader>Bill Item</TableHeader>
-                  <TableHeader>Intervention Code</TableHeader>
-                  <TableHeader>Order No</TableHeader>
-                  <TableHeader>Service Type</TableHeader>
+                  <TableHeader className={styles.numCol}>#</TableHeader>
+                  <TableHeader>Bill item</TableHeader>
+                  <TableHeader>Intervention code</TableHeader>
+                  <TableHeader>Order no.</TableHeader>
+                  <TableHeader>Service type</TableHeader>
                   <TableHeader>Payer</TableHeader>
-                  <TableHeader>Payment Status</TableHeader>
-                  <TableHeader>Quantity</TableHeader>
-                  <TableHeader>Total</TableHeader>
-                  <TableHeader>Actions</TableHeader>
+                  <TableHeader>Payment status</TableHeader>
+                  <TableHeader className={styles.amountCol}>Qty</TableHeader>
+                  <TableHeader className={styles.amountCol}>Total</TableHeader>
+                  <TableHeader className={styles.rowAction}>
+                    <span className={styles.srOnly}>Actions</span>
+                  </TableHeader>
                 </TableRow>
               </TableHead>
               <TableBody>
                 {scopedBillDetails.map((b, index) => (
                   <TableRow key={b.patient_uuid}>
-                    <TableCell>{index + 1}</TableCell>
+                    <TableCell className={styles.numCol}>{index + 1}</TableCell>
                     <TableCell>{b.billable_service}</TableCell>
-                    <TableCell>{b.intervention_code ?? ''}</TableCell>
-                    <TableCell>{b.order_no ?? ''}</TableCell>
-                    <TableCell>{b.service_type ?? ''}</TableCell>
-                    <TableCell>{b.payment_scheme}</TableCell>
-                    <TableCell>{b.payment_status}</TableCell>
-                    <TableCell>{b.item_quantity}</TableCell>
-                    <TableCell>Ksh {b.item_total_price}</TableCell>
+                    <TableCell className={styles.nowrap}>{b.intervention_code || '—'}</TableCell>
+                    <TableCell className={styles.nowrap}>{b.order_no || '—'}</TableCell>
+                    <TableCell>{humanize(b.service_type)}</TableCell>
                     <TableCell>
+                      {b.payment_scheme ? (
+                        <Tag size="sm" type="teal">
+                          {b.payment_scheme}
+                        </Tag>
+                      ) : (
+                        '—'
+                      )}
+                    </TableCell>
+                    <TableCell>
+                      {b.payment_status ? (
+                        <Tag size="sm" type={payerTagType(b.payment_status)}>
+                          {humanize(b.payment_status)}
+                        </Tag>
+                      ) : (
+                        '—'
+                      )}
+                    </TableCell>
+                    <TableCell className={styles.amountCol}>{b.item_quantity}</TableCell>
+                    <TableCell className={styles.amountCol}>{formatKes(b.item_total_price)}</TableCell>
+                    <TableCell className={styles.rowAction}>
                       {!(b.status == 'PAID' || b.paid_status == 'PAID') && !b.intervention_code && (
                         <Button size="sm" kind="tertiary" onClick={() => handleBillItemPayment(b)}>
                           Pay
@@ -269,7 +287,7 @@ const BillDetails: React.FC<billDetailsProps> = ({
                               </Button>
                             )
                           ) : (
-                            <Tag>{claimsVisit.workflow_state}</Tag>
+                            <Tag size="sm">{humanize(claimsVisit.workflow_state)}</Tag>
                           )
                         ) : (
                           <></>
@@ -288,28 +306,26 @@ const BillDetails: React.FC<billDetailsProps> = ({
 
       {scopedPayments.length > 0 ? (
         <div className={styles.billRow}>
-          <div>
-            <h6>Bill Payments</h6>
-          </div>
-          <div>
-            <Table aria-label="bill details" size="sm">
+          <SectionHeading title="Payments" count={scopedPayments.length} />
+          <div className={styles.tableCard}>
+            <Table aria-label="Payments" size="sm" useZebraStyles>
               <TableHead>
                 <TableRow>
-                  <TableHeader>No</TableHeader>
-                  <TableHeader>Payment Type</TableHeader>
-                  <TableHeader>Amount</TableHeader>
-                  <TableHeader>Amount Tendered</TableHeader>
-                  <TableHeader>Date / Time</TableHeader>
+                  <TableHeader className={styles.numCol}>#</TableHeader>
+                  <TableHeader>Payment type</TableHeader>
+                  <TableHeader className={styles.amountCol}>Amount</TableHeader>
+                  <TableHeader className={styles.amountCol}>Amount tendered</TableHeader>
+                  <TableHeader>Date / time</TableHeader>
                 </TableRow>
               </TableHead>
               <TableBody>
                 {scopedPayments.map((p, index) => (
                   <TableRow key={p.cashier_bill_payment_uuid}>
-                    <TableCell>{index + 1}</TableCell>
+                    <TableCell className={styles.numCol}>{index + 1}</TableCell>
                     <TableCell>{p.payment_mode}</TableCell>
-                    <TableCell>Ksh {p.amount}</TableCell>
-                    <TableCell>Ksh {p.amount_tendered}</TableCell>
-                    <TableCell>{formatDate(parseDate(p.payment_time))}</TableCell>
+                    <TableCell className={styles.amountCol}>{formatKes(p.amount)}</TableCell>
+                    <TableCell className={styles.amountCol}>{formatKes(p.amount_tendered)}</TableCell>
+                    <TableCell className={styles.nowrap}>{formatDate(parseDate(p.payment_time))}</TableCell>
                   </TableRow>
                 ))}
               </TableBody>
@@ -320,10 +336,8 @@ const BillDetails: React.FC<billDetailsProps> = ({
 
       {scopedDiagnosis.length > 0 ? (
         <div className={styles.billRow}>
-          <div>
-            <h6>Patient Dignosis</h6>
-          </div>
-          <div>
+          <SectionHeading title="Diagnosis" count={scopedDiagnosis.length} />
+          <div className={styles.tableCard}>
             <VisitDiagnosisDetails
               amrsVisitDiagnosis={scopedDiagnosis}
               consentToken={consentToken}

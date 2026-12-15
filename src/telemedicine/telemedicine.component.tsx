@@ -1,9 +1,11 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Button, InlineLoading } from '@carbon/react';
-import { DocumentBlank, ErrorFilled, Renew } from '@carbon/react/icons';
+import { Button, InlineLoading, SkeletonPlaceholder } from '@carbon/react';
+import { DocumentBlank, ErrorFilled, Renew, VideoChat } from '@carbon/react/icons';
 import { useSession } from '@openmrs/esm-framework';
 import { useTranslation } from 'react-i18next';
 import { fetchTelemedicineSession, getPractitionerNationalId } from './telemedicine.resource';
+import PageHeader from '../shared/ui/page-header/page-header.component';
+import OverviewCard from '../shared/ui/overview-card/overview-card.component';
 import styles from './telemedicine.scss';
 
 /**
@@ -134,47 +136,51 @@ export function useTelemedicineSession(
 }
 
 /** The session chrome: header, iframe, and the centred status cards. */
-export const TelemedicineView: React.FC<{ session: TelemedicineSessionState }> = ({ session }) => {
+export const TelemedicineView: React.FC<{
+  session: TelemedicineSessionState;
+  /** On the home page: the session sits in a panel whose header carries its status and Reconnect. */
+  framed?: boolean;
+}> = ({ session, framed = false }) => {
   const { t } = useTranslation();
   const showIframe = (session.phase === 'in-session' || session.phase === 'connecting') && Boolean(session.redirectUrl);
+  // The partner app takes a few seconds to draw; until its frame loads, show a loading state over it
+  // rather than an empty box. Keyed per session so a reconnect shows it again.
+  const [loadedKey, setLoadedKey] = useState(-1);
+  const frameLoading = showIframe && loadedKey !== session.sessionKey;
 
-  return (
-    <div className={styles.container}>
-      {showIframe && (
-        <div className={styles.header}>
-          <div>
-            <h3 className={styles.title}>{t('telemedicine', 'Telemedicine')}</h3>
-            <p className={styles.provenance}>
-              {session.expiresIn > 0
-                ? t('telemedicineSessionExpires', 'Session link valid for {{minutes}} min', {
-                    minutes: Math.round(session.expiresIn / 60),
-                  })
-                : t('telemedicineSessionActive', 'Session active')}
-            </p>
-          </div>
-          <div className={styles.headerActions}>
-            <Button
-              kind="tertiary"
-              size="sm"
-              renderIcon={Renew}
-              onClick={() => void session.reconnect()}
-              disabled={session.phase === 'connecting'}
-            >
-              {session.phase === 'connecting'
-                ? t('telemedicineReconnecting', 'Reconnecting…')
-                : t('telemedicineReconnect', 'Reconnect')}
-            </Button>
-          </div>
-        </div>
-      )}
+  const statusLine =
+    session.expiresIn > 0
+      ? t('telemedicineSessionExpires', 'Session link valid for {{minutes}} min', {
+          minutes: Math.round(session.expiresIn / 60),
+        })
+      : t('telemedicineSessionActive', 'Session active');
+  const reconnectButton = (
+    <Button
+      kind="tertiary"
+      size="sm"
+      renderIcon={Renew}
+      onClick={() => void session.reconnect()}
+      disabled={session.phase === 'connecting'}
+    >
+      {session.phase === 'connecting'
+        ? t('telemedicineReconnecting', 'Reconnecting…')
+        : t('telemedicineReconnect', 'Reconnect')}
+    </Button>
+  );
 
+  const body = (
+    <>
       {showIframe && (
-        <div className={styles.iframeWrap}>
+        <div className={framed ? styles.iframeFramed : styles.iframeWrap}>
+          {framed && frameLoading && (
+            <AppSkeleton overlay label={t('telemedicineLoadingApp', 'Loading telemedicine…')} />
+          )}
           <iframe
             key={session.sessionKey}
+            onLoad={() => setLoadedKey(session.sessionKey)}
             title={t('telemedicine', 'Telemedicine')}
             src={session.redirectUrl}
-            className={styles.iframe}
+            className={framed ? `${styles.iframe} ${styles.iframePage}` : styles.iframe}
             // Without `allow` the browser silently denies camera/mic to the
             // framed app — a video consult that can neither see nor hear.
             allow="camera; microphone; display-capture; fullscreen"
@@ -183,56 +189,140 @@ export const TelemedicineView: React.FC<{ session: TelemedicineSessionState }> =
           />
         </div>
       )}
+      {renderStatus()}
+    </>
+  );
 
-      {session.phase === 'connecting' && !showIframe && (
-        <div className={styles.statusView}>
-          <InlineLoading description={t('telemedicineStarting', 'Starting telemedicine session…')} />
+  if (framed) {
+    return (
+      <OverviewCard
+        title={t('telemedicineConsultation', 'Consultation session')}
+        icon={<VideoChat size={20} />}
+        className={styles.sessionCard}
+        actions={
+          showIframe ? (
+            <div className={styles.headerActions}>
+              <span className={styles.provenance}>{statusLine}</span>
+              {reconnectButton}
+            </div>
+          ) : undefined
+        }
+      >
+        {body}
+      </OverviewCard>
+    );
+  }
+
+  return (
+    <div className={styles.container}>
+      {showIframe && (
+        <div className={styles.header}>
+          <div>
+            <h3 className={styles.title}>{t('telemedicine', 'Telemedicine')}</h3>
+            <p className={styles.provenance}>{statusLine}</p>
+          </div>
+          <div className={styles.headerActions}>{reconnectButton}</div>
         </div>
       )}
 
-      {session.phase === 'no-national-id' && (
-        <StatusCard
-          icon={<DocumentBlank size={32} className={styles.iconMuted} />}
-          title={
-            session.noNationalIdScope === 'patient'
-              ? t('telemedicinePatientNoNationalId', 'No national ID on the patient’s record')
-              : t('telemedicineNoNationalId', 'No national ID on your provider account')
-          }
-          text={
-            session.noNationalIdScope === 'patient'
-              ? t(
-                  'telemedicinePatientNoNationalIdDetail',
-                  'This patient has no national ID recorded, so a patient telemedicine session cannot be started. Capture their national ID first.',
-                )
-              : t(
-                  'telemedicineNoNationalIdDetail',
-                  'A national ID must be recorded on your provider account before a telemedicine session can be started. Ask an administrator to add it.',
-                )
-          }
-        />
-      )}
-
-      {session.phase === 'error' && (
-        <StatusCard
-          icon={<ErrorFilled size={32} className={styles.iconDanger} />}
-          title={t('telemedicineStartFailed', "Couldn't start the telemedicine session")}
-          text={
-            session.errorDetail ||
-            t(
-              'telemedicineStartFailedDetail',
-              'The telemedicine service may be unreachable from this facility. Try again.',
-            )
-          }
-          actions={
-            <Button kind="primary" size="md" onClick={() => void session.reconnect()}>
-              {t('retry', 'Retry')}
-            </Button>
-          }
-        />
-      )}
+      {body}
     </div>
   );
+
+  function renderStatus() {
+    return (
+      <>
+        {session.phase === 'connecting' &&
+          !showIframe &&
+          (framed ? (
+            <AppSkeleton label={t('telemedicineStarting', 'Starting telemedicine session…')} />
+          ) : (
+            <div className={styles.statusView}>
+              <InlineLoading description={t('telemedicineStarting', 'Starting telemedicine session…')} />
+            </div>
+          ))}
+
+        {session.phase === 'no-national-id' && (
+          <StatusCard
+            boxed={framed}
+            icon={<DocumentBlank size={32} className={styles.iconMuted} />}
+            title={
+              session.noNationalIdScope === 'patient'
+                ? t('telemedicinePatientNoNationalId', 'No national ID on the patient’s record')
+                : t('telemedicineNoNationalId', 'No national ID on your provider account')
+            }
+            text={
+              session.noNationalIdScope === 'patient'
+                ? t(
+                    'telemedicinePatientNoNationalIdDetail',
+                    'This patient has no national ID recorded, so a patient telemedicine session cannot be started. Capture their national ID first.',
+                  )
+                : t(
+                    'telemedicineNoNationalIdDetail',
+                    'A national ID must be recorded on your provider account before a telemedicine session can be started. Ask an administrator to add it.',
+                  )
+            }
+          />
+        )}
+
+        {session.phase === 'error' && (
+          <StatusCard
+            boxed={framed}
+            icon={<ErrorFilled size={32} className={styles.iconDanger} />}
+            title={t('telemedicineStartFailed', "Couldn't start the telemedicine session")}
+            text={
+              session.errorDetail ||
+              t(
+                'telemedicineStartFailedDetail',
+                'The telemedicine service may be unreachable from this facility. Try again.',
+              )
+            }
+            actions={
+              <Button kind="primary" size="sm" renderIcon={Renew} onClick={() => void session.reconnect()}>
+                {t('retry', 'Retry')}
+              </Button>
+            }
+          />
+        )}
+      </>
+    );
+  }
 };
+
+/**
+ * Stand-in for the partner app while the session starts or the app loads: its menu bar, the
+ * Schedule / Facility filters and a week calendar, so the page doesn't jump when it arrives.
+ */
+const AppSkeleton: React.FC<{ label: string; overlay?: boolean }> = ({ label, overlay = false }) => (
+  <div className={overlay ? `${styles.appSkeleton} ${styles.appSkeletonOverlay}` : styles.appSkeleton} role="status">
+    <span className={styles.srOnly}>{label}</span>
+    <div className={styles.skelMenu} aria-hidden>
+      {[5, 6, 8, 4, 4].map((w, i) => (
+        <SkeletonPlaceholder key={i} className={styles.skelMenuItem} style={{ inlineSize: `${w}rem` }} />
+      ))}
+    </div>
+    <div className={styles.skelFilters} aria-hidden>
+      {[0, 1].map((i) => (
+        <div key={i} className={styles.skelFilter}>
+          <SkeletonPlaceholder className={styles.skelLabel} />
+          <SkeletonPlaceholder className={styles.skelInput} />
+        </div>
+      ))}
+    </div>
+    <div className={styles.skelToolbar} aria-hidden>
+      <SkeletonPlaceholder className={styles.skelButtons} />
+      <SkeletonPlaceholder className={styles.skelLabel} />
+      <SkeletonPlaceholder className={styles.skelButtons} />
+    </div>
+    <div className={styles.skelCalendar} aria-hidden>
+      {Array.from({ length: 7 }, (_, i) => (
+        <div key={i} className={styles.skelDay}>
+          <SkeletonPlaceholder className={styles.skelDayHead} />
+        </div>
+      ))}
+    </div>
+  </div>
+);
 
 /** Shared centred layout for the connecting / no-ID / error states. */
 export const StatusCard: React.FC<{
@@ -240,8 +330,10 @@ export const StatusCard: React.FC<{
   title: string;
   text?: string;
   actions?: React.ReactNode;
-}> = ({ icon, title, text, actions }) => (
-  <div className={styles.statusView}>
+  /** Inside a page panel: a bordered box like the other pages' empty states. */
+  boxed?: boolean;
+}> = ({ icon, title, text, actions, boxed = false }) => (
+  <div className={boxed ? `${styles.statusView} ${styles.statusBoxed}` : styles.statusView}>
     {icon}
     <h4 className={styles.statusTitle}>{title}</h4>
     {text && <p className={styles.statusText}>{text}</p>}
@@ -272,39 +364,54 @@ const Telemedicine: React.FC = () => {
 
   const telemedicine = useTelemedicineSession(start, Boolean(locationUuid && providerUuid));
 
+  const sessionPanel = (content: React.ReactNode) => (
+    <OverviewCard
+      title={t('telemedicineConsultation', 'Consultation session')}
+      icon={<VideoChat size={20} />}
+      className={styles.sessionCard}
+    >
+      {content}
+    </OverviewCard>
+  );
+
+  let content: React.ReactNode;
   if (!locationUuid) {
-    return (
-      <div className={styles.container}>
-        <StatusCard
-          icon={<DocumentBlank size={32} className={styles.iconMuted} />}
-          title={t('noLoginLocation', 'No login location selected')}
-          text={t(
-            'telemedicineNeedsLocation',
-            'A telemedicine session must be scoped to a facility. Log in with a facility location and try again.',
-          )}
-        />
-      </div>
+    content = sessionPanel(
+      <StatusCard
+        boxed
+        icon={<DocumentBlank size={32} className={styles.iconMuted} />}
+        title={t('noLoginLocation', 'No login location selected')}
+        text={t(
+          'telemedicineNeedsLocation',
+          'A telemedicine session must be scoped to a facility. Log in with a facility location and try again.',
+        )}
+      />,
     );
+  } else if (!providerUuid) {
+    // The SSO mints the practitioner's session, so without a provider identity
+    // there is nothing to authenticate as.
+    content = sessionPanel(
+      <StatusCard
+        boxed
+        icon={<DocumentBlank size={32} className={styles.iconMuted} />}
+        title={t('telemedicineNoProvider', "Couldn't identify the logged-in provider")}
+        text={t(
+          'telemedicineNoProviderDetail',
+          'Your session has no provider attached, so a telemedicine session cannot be started. Log in with a provider account.',
+        )}
+      />,
+    );
+  } else {
+    content = <TelemedicineView session={telemedicine} framed />;
   }
 
-  // The SSO mints the practitioner's session, so without a provider identity
-  // there is nothing to authenticate as.
-  if (!providerUuid) {
-    return (
-      <div className={styles.container}>
-        <StatusCard
-          icon={<DocumentBlank size={32} className={styles.iconMuted} />}
-          title={t('telemedicineNoProvider', "Couldn't identify the logged-in provider")}
-          text={t(
-            'telemedicineNoProviderDetail',
-            'Your session has no provider attached, so a telemedicine session cannot be started. Log in with a provider account.',
-          )}
-        />
-      </div>
-    );
-  }
-
-  return <TelemedicineView session={telemedicine} />;
+  // Same page template as the other workflow pages: header band, then the content panel.
+  return (
+    <div className={styles.page}>
+      <PageHeader title={t('telemedicine', 'Telemedicine')} />
+      {content}
+    </div>
+  );
 };
 
 export default Telemedicine;

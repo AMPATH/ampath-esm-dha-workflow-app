@@ -102,3 +102,20 @@
     color: $ui-02;
   }
 }
+
+// The panels under a row of sub-tabs: one gap (spacing-05) between the tab row and whatever
+// the panel opens with, whichever list that is. The lists carry top margins of their own for
+// when they stand alone; under a tab row the panel's padding replaces them, so they don't add up.
+// Apply to the element that wraps the sub-tabs' <Tabs>.
+@mixin sub-tab-panels {
+  // !important: the page's main-tab rules reach every panel inside them, nested ones
+  // included, and some sit several classes deep; this panel's gap has to win wherever it is.
+  :global(.cds--tabs) ~ :global(.cds--tab-content) {
+    padding: layout.$spacing-05 0 0 !important;
+  }
+
+  :global(.cds--tabs) ~ :global(.cds--tab-content) > :first-child,
+  :global(.cds--tabs) ~ :global(.cds--tab-content) > :first-child > :first-child {
+    margin-top: 0;
+  }
+}

@@ -1,17 +1,17 @@
-import React  from 'react';
+import React from 'react';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@carbon/react';
 import { type ClaimVisit } from '../../types';
 import { formatDate } from '@openmrs/esm-framework';
 
 interface BillingAndClaimsPatientChartProps {
   claimVisits: ClaimVisit[];
+  /** Index of the first row when the list is paginated, so "#" keeps counting across pages. */
+  offset?: number;
 }
-const BillingAndClaimsPatientChart: React.FC<BillingAndClaimsPatientChartProps> = ({claimVisits}) => {
-
-  if(!claimVisits || claimVisits.length === 0){
-     return <>No Data to display</>
+const BillingAndClaimsPatientChart: React.FC<BillingAndClaimsPatientChartProps> = ({ claimVisits, offset = 0 }) => {
+  if (!claimVisits || claimVisits.length === 0) {
+    return <>No Data to display</>;
   }
-
 
   return (
     <>
@@ -33,7 +33,7 @@ const BillingAndClaimsPatientChart: React.FC<BillingAndClaimsPatientChartProps> 
             claimVisits.map((v, i) => {
               return (
                 <TableRow key={v.id}>
-                  <TableCell>{i + 1}</TableCell>
+                  <TableCell>{offset + i + 1}</TableCell>
                   <TableCell>{v.patientId}</TableCell>
                   <TableCell>{v.visitStart}</TableCell>
                   <TableCell>{v.serviceType}</TableCell>

@@ -1,7 +1,29 @@
-.claimInvoiceLinesModalLayout{
-    display: flex;
-    flex-direction: column;
-    width: 100%;
-    row-gap: 5px;
-    padding: 5px 5px;
+@use '@carbon/layout';
+@use '@carbon/type';
+
+.summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: layout.$spacing-03;
+  margin: 0;
+}
+
+.stat {
+  background: var(--cds-layer-02, #f4f4f4);
+  display: flex;
+  flex-direction: column;
+  gap: layout.$spacing-01;
+  min-width: 9rem;
+  padding: layout.$spacing-03 layout.$spacing-04;
+
+  dt {
+    @include type.type-style('label-01');
+    color: var(--cds-text-secondary, #525252);
+  }
+
+  dd {
+    @include type.type-style('heading-compact-01');
+    font-variant-numeric: tabular-nums;
+    margin: 0;
+  }
 }

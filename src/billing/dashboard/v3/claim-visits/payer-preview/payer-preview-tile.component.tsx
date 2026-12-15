@@ -1,55 +1,69 @@
-import React, { useEffect } from "react";
-import { PayerPreviewResult } from "../../../../types";
-import { Button, InlineLoading, Tile } from "@carbon/react";
-import styles from "./index.scss";
-import { launchWorkspace2 } from "@openmrs/esm-framework";
-import { AccessibilityColor } from "@carbon/react/icons";
+import React, { useState } from 'react';
+import PayerPreviewModal from './payer-preview.modal';
+import { PayerPreviewResult } from '../../../../types';
+import { Button, ButtonSkeleton, SkeletonText } from '@carbon/react';
+import styles from './index.scss';
+import { AccessibilityColor } from '@carbon/react/icons';
 
 interface PayerPreviewTileProps {
-    isLoadingPayerPreview: boolean;
-    payerPreviewResult: PayerPreviewResult;
+  isLoadingPayerPreview: boolean;
+  payerPreviewResult: PayerPreviewResult;
 }
 
 const PayerPreviewTile: React.FC<PayerPreviewTileProps> = ({ isLoadingPayerPreview, payerPreviewResult }) => {
-    const handlePayerPreview = () => {
-        void launchWorkspace2('payer-preview-workspace', {
-            payerPreviewResult
-        });
-    }
+  const [showPreview, setShowPreview] = useState(false);
+  const handlePayerPreview = () => setShowPreview(true);
 
-    if (isLoadingPayerPreview) {
-        return <InlineLoading title='Loading payer preview...' />;
-    }
-
-    if (!isLoadingPayerPreview && !payerPreviewResult) {
-        return;
-    }
-
+  if (isLoadingPayerPreview) {
     return (
-        <Tile
-            id="payer-preview"
-        >
-            <dd>Payer preview</dd>
-            <br />
-            <br />
-            {
-                (!isLoadingPayerPreview && payerPreviewResult) ?
-                    <>
-                        <dl className={styles.detailsGrid}>
-                            <div className={styles.detailRow}>
-                                <dt>Workflow state</dt>
-                                <dd>{payerPreviewResult.workflowState}</dd>
-                            </div>
-                            <div className={styles.detailRow}>
-                                <dt>Workflow display name</dt>
-                                <dd>{payerPreviewResult.workflowDisplayName}</dd>
-                            </div>
-                            <Button kind='tertiary' size="md" renderIcon={AccessibilityColor} onClick={handlePayerPreview}>View</Button>
-                        </dl>
-                    </> : <></>
-            }
-        </Tile>
-    )
-}
+      <section className={styles.card} aria-busy="true" aria-label="Loading payer preview">
+        <div className={styles.cardHeader}>
+          <SkeletonText width="7rem" className={styles.skeletonFlush} />
+          <ButtonSkeleton size="sm" />
+        </div>
+        <div className={styles.detailsGrid}>
+          {[0, 1].map((i) => (
+            <div key={i} className={styles.detailRow}>
+              <SkeletonText width="50%" className={styles.skeletonFlush} />
+              <SkeletonText width="80%" className={styles.skeletonFlush} />
+            </div>
+          ))}
+        </div>
+      </section>
+    );
+  }
+
+  if (!isLoadingPayerPreview && !payerPreviewResult) {
+    return;
+  }
+
+  return (
+    <section id="payer-preview" className={styles.card}>
+      <div className={styles.cardHeader}>
+        <h5 className={styles.cardTitle}>Payer preview</h5>
+        <Button kind="tertiary" size="sm" renderIcon={AccessibilityColor} onClick={handlePayerPreview}>
+          View
+        </Button>
+      </div>
+      <dl className={styles.detailsGrid}>
+        <div className={styles.detailRow}>
+          <dt>Workflow state</dt>
+          <dd>{payerPreviewResult.workflowState}</dd>
+        </div>
+        <div className={styles.detailRow}>
+          <dt>Workflow display name</dt>
+          <dd>{payerPreviewResult.workflowDisplayName}</dd>
+        </div>
+      </dl>
+      {showPreview && (
+        <PayerPreviewModal
+          open={showPreview}
+          onClose={() => setShowPreview(false)}
+          payerPreviewResult={payerPreviewResult}
+        />
+      )}
+    </section>
+  );
+};
 
 export default PayerPreviewTile;

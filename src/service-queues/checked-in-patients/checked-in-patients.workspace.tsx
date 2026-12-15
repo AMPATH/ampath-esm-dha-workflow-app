@@ -22,6 +22,7 @@ import { useMaximizedWorkspace } from '../../shared/utils/workspace-window';
 import { getServiceQueueDailyPatientListReport } from '../service-queues.resource';
 import { type ServiceQueueReportPatientList } from '../../shared/types';
 import styles from './checked-in-patients.workspace.scss';
+import { WorkspaceFrame } from '../../shared/ui/workspace-footer/workspace-footer.component';
 
 export const CHECKED_IN_PATIENTS_WORKSPACE = 'checked-in-patients-workspace';
 
@@ -146,175 +147,179 @@ const CheckedInPatientsWorkspace: React.FC<Workspace2DefinitionProps<CheckedInPa
 
   return (
     <Workspace2 title="Checked-in patients">
-      <div className={styles.layout}>
-        <div className={styles.summaryRow}>
-          {firstLoad ? (
-            <SkeletonText className={styles.summarySkeleton} />
-          ) : (
-            <p className={styles.summary}>{summary}</p>
-          )}
-          <div className={styles.status}>
-            <LiveStatus
-              lastUpdated={lastUpdated}
-              failed={!!error}
-              refreshing={isLoading || isValidating}
-              onRefresh={() => void mutate()}
-              refreshLabel="Refresh checked-in patients"
-              autoRefresh={autoRefresh}
-            />
-          </div>
-        </div>
-
-        {/* ---------- Status tabs ---------- */}
-        <Tabs selectedIndex={statusIndex} onChange={({ selectedIndex }) => setStatusIndex(selectedIndex)}>
-          <TabList contained aria-label="Filter by status" className={styles.tabs}>
-            {tabs.map((t) => (
-              <Tab key={t.label}>
-                {t.label}{' '}
-                {firstLoad ? (
-                  <span className={`${styles.tabCount} ${styles.tabCountLoading}`} aria-hidden />
-                ) : (
-                  <span className={styles.tabCount}>{t.count}</span>
-                )}
-              </Tab>
-            ))}
-          </TabList>
-        </Tabs>
-
-        <div className={styles.panel}>
-          {/* ---------- Toolbar: count left, room + search right ---------- */}
-          <div className={styles.toolbar}>
-            <p className={styles.resultCount} aria-live="polite">
-              {firstLoad
-                ? 'Loading patients…'
-                : filtered.length === patients.length
-                  ? `${patients.length} ${patients.length === 1 ? 'patient' : 'patients'}`
-                  : `${filtered.length} of ${patients.length} patients`}
-            </p>
-            <div className={styles.filterFields}>
-              {rooms.length > 1 && (
-                <Dropdown
-                  id="checked-in-room-filter"
-                  size="md"
-                  titleText="Room"
-                  hideLabel
-                  label="All rooms"
-                  items={[ALL_ROOMS, ...rooms]}
-                  itemToString={(r) => (r ? r : 'All rooms')}
-                  selectedItem={room}
-                  onChange={({ selectedItem }) => setRoom(selectedItem ?? ALL_ROOMS)}
-                  className={styles.roomFilter}
-                />
-              )}
-              <Search
-                size="md"
-                labelText="Search patients"
-                placeholder="Search name, phone or ID"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                className={styles.search}
+      <WorkspaceFrame onClose={() => void closeWorkspace({ closeWindow: true })}>
+        <div className={styles.layout}>
+          <div className={styles.summaryRow}>
+            {firstLoad ? (
+              <SkeletonText className={styles.summarySkeleton} />
+            ) : (
+              <p className={styles.summary}>{summary}</p>
+            )}
+            <div className={styles.status}>
+              <LiveStatus
+                lastUpdated={lastUpdated}
+                failed={!!error}
+                refreshing={isLoading || isValidating}
+                onRefresh={() => void mutate()}
+                refreshLabel="Refresh checked-in patients"
+                autoRefresh={autoRefresh}
               />
             </div>
           </div>
 
-          {/* ---------- Table ---------- */}
-          <div className={styles.tableWrap}>
-            <Table size="md" useZebraStyles={false} className={styles.table} aria-busy={firstLoad || undefined}>
-              <TableHead>
-                <TableRow>
-                  <TableHeader className={styles.indexCol}>No.</TableHeader>
-                  <TableHeader>Name</TableHeader>
-                  <TableHeader className={styles.nowrap}>Age · Sex</TableHeader>
-                  <TableHeader>Phone Number</TableHeader>
-                  <TableHeader>Identifiers</TableHeader>
-                  <TableHeader>Checked in to</TableHeader>
-                  <TableHeader>Now in</TableHeader>
-                  <TableHeader>Status</TableHeader>
-                </TableRow>
-              </TableHead>
-              <TableBody>
-                {firstLoad &&
-                  [0, 1, 2, 3, 4, 5].map((row) => (
-                    <TableRow key={`skeleton-${row}`} aria-hidden>
-                      {[0, 1, 2, 3, 4, 5, 6, 7].map((cell) => (
-                        <TableCell key={cell}>
-                          <SkeletonText className={styles.cellSkeleton} />
-                        </TableCell>
-                      ))}
-                    </TableRow>
-                  ))}
-                {!firstLoad && pageRows.length === 0 && (
-                  <TableRow>
-                    <TableCell colSpan={8} className={styles.emptyCell}>
-                      {patients.length === 0 ? 'No patients checked in yet today.' : 'No patients match these filters.'}
-                    </TableCell>
-                  </TableRow>
+          {/* ---------- Status tabs ---------- */}
+          <Tabs selectedIndex={statusIndex} onChange={({ selectedIndex }) => setStatusIndex(selectedIndex)}>
+            <TabList contained aria-label="Filter by status" className={styles.tabs}>
+              {tabs.map((t) => (
+                <Tab key={t.label}>
+                  {t.label}{' '}
+                  {firstLoad ? (
+                    <span className={`${styles.tabCount} ${styles.tabCountLoading}`} aria-hidden />
+                  ) : (
+                    <span className={styles.tabCount}>{t.count}</span>
+                  )}
+                </Tab>
+              ))}
+            </TabList>
+          </Tabs>
+
+          <div className={styles.panel}>
+            {/* ---------- Toolbar: count left, room + search right ---------- */}
+            <div className={styles.toolbar}>
+              <p className={styles.resultCount} aria-live="polite">
+                {firstLoad
+                  ? 'Loading patients…'
+                  : filtered.length === patients.length
+                    ? `${patients.length} ${patients.length === 1 ? 'patient' : 'patients'}`
+                    : `${filtered.length} of ${patients.length} patients`}
+              </p>
+              <div className={styles.filterFields}>
+                {rooms.length > 1 && (
+                  <Dropdown
+                    id="checked-in-room-filter"
+                    size="md"
+                    titleText="Room"
+                    hideLabel
+                    label="All rooms"
+                    items={[ALL_ROOMS, ...rooms]}
+                    itemToString={(r) => (r ? r : 'All rooms')}
+                    selectedItem={room}
+                    onChange={({ selectedItem }) => setRoom(selectedItem ?? ALL_ROOMS)}
+                    className={styles.roomFilter}
+                  />
                 )}
-                {pageRows.map((p, i) => {
-                  const ids = splitIds(p.identifiers);
-                  const age = clean(p.age);
-                  const currentRoom = clean(p.current_queue_room);
-                  return (
-                    <TableRow key={`${p.queue_entry_id}-${p.patient_uuid}`}>
-                      <TableCell className={styles.indexCol}>{offset + i + 1}</TableCell>
-                      <TableCell className={styles.nameCell}>{clean(p.person_name) || '—'}</TableCell>
-                      <TableCell className={styles.nowrap}>
-                        {age === '' ? '—' : Number(age) < 1 ? '< 1' : age}
-                        <span className={styles.sex} title={formatGender(p.gender)}>
-                          {' · '}
-                          {formatSex(p.gender)}
-                        </span>
-                      </TableCell>
-                      <TableCell className={styles.muted}>{clean(p.phone_number) || '—'}</TableCell>
-                      <TableCell>
-                        {ids.length ? (
-                          <div className={styles.identifiers}>
-                            {ids.map((id) => (
-                              <span key={id} className={styles.identifier}>
-                                {id}
-                              </span>
-                            ))}
-                          </div>
-                        ) : (
-                          <span className={styles.muted}>—</span>
-                        )}
-                      </TableCell>
-                      <TableCell className={styles.roomCell}>{clean(p.queue_room_name) || '—'}</TableCell>
-                      <TableCell className={currentRoom ? styles.roomCell : styles.muted}>
-                        {currentRoom || '—'}
-                      </TableCell>
-                      <TableCell>
-                        <Tag size="sm" type={isServed(p) ? 'green' : 'gray'}>
-                          {isServed(p) ? 'Served' : sentenceCase(clean(p.served_status)) || 'Not served'}
-                        </Tag>
+                <Search
+                  size="md"
+                  labelText="Search patients"
+                  placeholder="Search name, phone or ID"
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  className={styles.search}
+                />
+              </div>
+            </div>
+
+            {/* ---------- Table ---------- */}
+            <div className={styles.tableWrap}>
+              <Table size="md" useZebraStyles={false} className={styles.table} aria-busy={firstLoad || undefined}>
+                <TableHead>
+                  <TableRow>
+                    <TableHeader className={styles.indexCol}>No.</TableHeader>
+                    <TableHeader>Name</TableHeader>
+                    <TableHeader className={styles.nowrap}>Age · Sex</TableHeader>
+                    <TableHeader>Phone Number</TableHeader>
+                    <TableHeader>Identifiers</TableHeader>
+                    <TableHeader>Checked in to</TableHeader>
+                    <TableHeader>Now in</TableHeader>
+                    <TableHeader>Status</TableHeader>
+                  </TableRow>
+                </TableHead>
+                <TableBody>
+                  {firstLoad &&
+                    [0, 1, 2, 3, 4, 5].map((row) => (
+                      <TableRow key={`skeleton-${row}`} aria-hidden>
+                        {[0, 1, 2, 3, 4, 5, 6, 7].map((cell) => (
+                          <TableCell key={cell}>
+                            <SkeletonText className={styles.cellSkeleton} />
+                          </TableCell>
+                        ))}
+                      </TableRow>
+                    ))}
+                  {!firstLoad && pageRows.length === 0 && (
+                    <TableRow>
+                      <TableCell colSpan={8} className={styles.emptyCell}>
+                        {patients.length === 0
+                          ? 'No patients checked in yet today.'
+                          : 'No patients match these filters.'}
                       </TableCell>
                     </TableRow>
-                  );
-                })}
-              </TableBody>
-            </Table>
-            {filtered.length > 0 && (
-              <Pagination
-                className={styles.pagination}
-                size="md"
-                page={currentPage}
-                pageSize={pageSize}
-                pageSizes={PAGE_SIZES}
-                totalItems={filtered.length}
-                itemsPerPageText="Patients per page:"
-                onChange={({ page: nextPage, pageSize: nextSize }) => {
-                  if (nextSize !== pageSize) {
-                    setPageSize(nextSize);
-                    setPage(1);
-                  } else {
-                    setPage(nextPage);
-                  }
-                }}
-              />
-            )}
+                  )}
+                  {pageRows.map((p, i) => {
+                    const ids = splitIds(p.identifiers);
+                    const age = clean(p.age);
+                    const currentRoom = clean(p.current_queue_room);
+                    return (
+                      <TableRow key={`${p.queue_entry_id}-${p.patient_uuid}`}>
+                        <TableCell className={styles.indexCol}>{offset + i + 1}</TableCell>
+                        <TableCell className={styles.nameCell}>{clean(p.person_name) || '—'}</TableCell>
+                        <TableCell className={styles.nowrap}>
+                          {age === '' ? '—' : Number(age) < 1 ? '< 1' : age}
+                          <span className={styles.sex} title={formatGender(p.gender)}>
+                            {' · '}
+                            {formatSex(p.gender)}
+                          </span>
+                        </TableCell>
+                        <TableCell className={styles.muted}>{clean(p.phone_number) || '—'}</TableCell>
+                        <TableCell>
+                          {ids.length ? (
+                            <div className={styles.identifiers}>
+                              {ids.map((id) => (
+                                <span key={id} className={styles.identifier}>
+                                  {id}
+                                </span>
+                              ))}
+                            </div>
+                          ) : (
+                            <span className={styles.muted}>—</span>
+                          )}
+                        </TableCell>
+                        <TableCell className={styles.roomCell}>{clean(p.queue_room_name) || '—'}</TableCell>
+                        <TableCell className={currentRoom ? styles.roomCell : styles.muted}>
+                          {currentRoom || '—'}
+                        </TableCell>
+                        <TableCell>
+                          <Tag size="sm" type={isServed(p) ? 'green' : 'gray'}>
+                            {isServed(p) ? 'Served' : sentenceCase(clean(p.served_status)) || 'Not served'}
+                          </Tag>
+                        </TableCell>
+                      </TableRow>
+                    );
+                  })}
+                </TableBody>
+              </Table>
+              {filtered.length > 0 && (
+                <Pagination
+                  className={styles.pagination}
+                  size="md"
+                  page={currentPage}
+                  pageSize={pageSize}
+                  pageSizes={PAGE_SIZES}
+                  totalItems={filtered.length}
+                  itemsPerPageText="Patients per page:"
+                  onChange={({ page: nextPage, pageSize: nextSize }) => {
+                    if (nextSize !== pageSize) {
+                      setPageSize(nextSize);
+                      setPage(1);
+                    } else {
+                      setPage(nextPage);
+                    }
+                  }}
+                />
+              )}
+            </div>
           </div>
         </div>
-      </div>
+      </WorkspaceFrame>
     </Workspace2>
   );
 };

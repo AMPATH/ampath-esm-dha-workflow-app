@@ -1,6 +1,17 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import dayjs from 'dayjs';
-import { Button, ButtonSet, ComboBox, InlineNotification, Select, SelectItem, Tag, TextInput } from '@carbon/react';
+import {
+  Button,
+  ButtonSet,
+  ComboBox,
+  InlineNotification,
+  Select,
+  SelectItem,
+  SkeletonText,
+  Tag,
+  TextInput,
+  TextInputSkeleton,
+} from '@carbon/react';
 import styles from './send-to-triage.modal.scss';
 import {
   useSession,
@@ -76,6 +87,8 @@ export const SEND_TO_QUEUE_WORKSPACE = 'send-to-queue-workspace';
  */
 export interface SendToQueueWorkspaceProps {
   workspaceTitle?: string;
+  /** Open the drawer maximised (Pending clearance); otherwise it opens at its normal width. */
+  openMaximized?: boolean;
   patientUuid: string;
   visitUuid: string;
   visitTypeUuid: string;
@@ -115,9 +128,10 @@ const SendToQueueModal: React.FC<SendToQueueModalProps> = ({
   closeWorkspace,
   initialUnitPriceUuid,
 }) => {
-  const { patient } = usePatient(patientUuid);
+  const { patient, isLoading: isLoadingPatient } = usePatient(patientUuid);
   const [selectedPatientType, setSelectedPatientType] = useState<string>();
   const [cashPoints, setCashPoints] = useState<CashPoint[]>([]);
+  const [cashPointsLoaded, setCashPointsLoaded] = useState(false);
   const [selectedCashPoint, setSelectedCashPoint] = useState<CashPoint>(null);
   const [servicePrices, setServicePrices] = useState<ServicePrice[]>([]);
   const [loadingBillableServices, setLoadingBillableServices] = useState(true);
@@ -243,6 +257,15 @@ const SendToQueueModal: React.FC<SendToQueueModalProps> = ({
     isCash || isMobileMoneyPayment || (!!cashPaymentModeUuid && selectedPaymentMode === cashPaymentModeUuid);
   const paymentMethodLabel = isMobileMoneyPayment ? 'Mobile-Money' : 'Cash';
   const isLoadingBillableServices = loadingBillableServices || isLoadingRegistrationBillableServices;
+
+  // Skeleton until the patient, cash points and billable services have first loaded, so the
+  // form appears whole instead of field by field. One-way: later reloads keep the form.
+  const [formReady, setFormReady] = useState(false);
+  useEffect(() => {
+    if (!formReady && !isLoadingPatient && cashPointsLoaded && !isLoadingBillableServices) {
+      setFormReady(true);
+    }
+  }, [formReady, isLoadingPatient, cashPointsLoaded, isLoadingBillableServices]);
   const showBillableServices = useMemo(() => {
     if (isDirectPayment) {
       return true;
@@ -421,6 +444,10 @@ const SendToQueueModal: React.FC<SendToQueueModalProps> = ({
       void fn();
     }
   }, [triggerCreateVisit, claimResult]);
+
+  if (!formReady) {
+    return <SendToQueueSkeleton />;
+  }
 
   if (!patient) {
     return <>No Client data</>;
@@ -724,8 +751,12 @@ const SendToQueueModal: React.FC<SendToQueueModalProps> = ({
   }
 
   async function getCashPoints() {
-    const cp = await fetchCashPoints();
-    setCashPoints(cp);
+    try {
+      const cp = await fetchCashPoints();
+      setCashPoints(cp);
+    } finally {
+      setCashPointsLoaded(true);
+    }
   }
 
   function getfacilityCashpoints() {
@@ -1166,5 +1197,28 @@ const SendToQueueModal: React.FC<SendToQueueModalProps> = ({
     </div>
   );
 };
+
+/** The form's shape while it loads: patient banner, then the billing and claim sections. */
+function SendToQueueSkeleton() {
+  return (
+    <div className={styles.workspace} aria-busy="true" aria-label="Loading">
+      <div className={styles.patientBanner}>
+        <SkeletonText width="14rem" className={styles.skeletonLine} />
+      </div>
+      <div className={styles.drawerBody}>
+        {[2, 2].map((fields, section) => (
+          <section key={section} className={styles.drawerSection}>
+            <SkeletonText heading width="9rem" className={styles.skeletonLine} />
+            <div className={styles.skeletonFields}>
+              {Array.from({ length: fields }, (_, i) => (
+                <TextInputSkeleton key={i} />
+              ))}
+            </div>
+          </section>
+        ))}
+      </div>
+    </div>
+  );
+}
 
 export default SendToQueueModal;

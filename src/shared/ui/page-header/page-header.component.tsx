@@ -30,6 +30,8 @@ export interface PageHeaderProps {
   title?: string;
   /** Pictogram shown left of the title (e.g. <TriagePictogram />). Defaults to the service queues pictogram. */
   illustration?: React.ReactElement;
+  /** Extra class on the header band (e.g. the patient chart, which has no page gutter). */
+  className?: string;
 }
 
 /**
@@ -41,7 +43,7 @@ export interface PageHeaderProps {
  *   ───────────────────────────────────────────────────────────────────────────────────────
  *   [HIE health-event alerts — the row only exists while there is an alert]
  */
-const PageHeader: React.FC<PageHeaderProps> = ({ title, illustration }) => {
+const PageHeader: React.FC<PageHeaderProps> = ({ title, illustration, className }) => {
   // Framework pictograms have no viewBox, so a smaller `size` only crops them (the drawing keeps its
   // 80×80 coordinates and you see its top-left corner). Giving the svg a viewBox scales the whole
   // drawing into PICTOGRAM_SIZE, centred, trimmed to the area every pictogram actually uses.
@@ -76,7 +78,7 @@ const PageHeader: React.FC<PageHeaderProps> = ({ title, illustration }) => {
   );
 
   return (
-    <header className={styles.pageHeader}>
+    <header className={className ? `${styles.pageHeader} ${className}` : styles.pageHeader}>
       {title ? (
         <O3PageHeader className={styles.o3Header}>
           <PageHeaderContent title={title} illustration={pictogram} />

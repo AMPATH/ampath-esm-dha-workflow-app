@@ -6,6 +6,7 @@ import { fetchProviderClaimPreview, useProviderClaimPreview } from '../../../../
 import styles from './patient-claim-details.component.scss';
 import ClaimVisitDetails from '../../claim-visits/claim-visit-details/claim-visit-details.component';
 import { InlineLoading } from '@carbon/react';
+import ClaimVisitDetailsSkeleton from '../../claim-visits/claim-visit-details/claim-visit-details-skeleton.component';
 
 interface patientClaimDetailsProps {
   consentToken: string;
@@ -41,7 +42,7 @@ const PatientClaimDetails: React.FC<patientClaimDetailsProps> = ({
   }, [consentToken, locationUuid, patientBillDetails]);
 
   if (isLoading && !claimVisit) {
-    return <InlineLoading description="Loading data...please wait" />;
+    return <ClaimVisitDetailsSkeleton embedded />;
   }
 
   function getPatientBill() {
@@ -63,6 +64,7 @@ const PatientClaimDetails: React.FC<patientClaimDetailsProps> = ({
             claimRefreshing={isValidating}
             billingDate={billingDate}
             patientUuid={patientUuid}
+            embedded
           />
         )}
       </div>

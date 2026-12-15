@@ -325,11 +325,11 @@ export const useElectivePreauthPreview = (consentToken: string) => {
           interventions: Array<{
             subBenefitCode: string;
             code: string;
-          }>
-        },
+          }>;
+        };
         interventionCode: string;
-      }>
-    }
+      }>;
+    };
   }>(url, openmrsFetch, {
     errorRetryCount: 2,
   });
@@ -348,23 +348,25 @@ export const useElectivePreauthPreview = (consentToken: string) => {
 export const useExistingElectiveIntervention = (patientUuid: string, order: Order) => {
   const { hieBaseUrl } = useHie();
   // b594be9a-9673-44f3-9741-b05823d4423c
-  const url = patientUuid
-    ? `${hieBaseUrl}/pre-auth/request?patientUuid=${patientUuid}&electivePreauth=true`
-    : null;
+  const url = patientUuid ? `${hieBaseUrl}/pre-auth/request?patientUuid=${patientUuid}&electivePreauth=true` : null;
 
-  const { data, error, isLoading: isLoadingElPreauth } = useSWR<{
+  const {
+    data,
+    error,
+    isLoading: isLoadingElPreauth,
+  } = useSWR<{
     data: Array<{
       orderNo: string;
       interventionCode: string;
       consentToken: string;
       status: string;
-    }>
+    }>;
   }>(url, openmrsFetch);
 
   let results = data?.data;
 
   if (order && results && results.length) {
-    results = results.filter(result => result.orderNo === order?.orderNumber);
+    results = results.filter((result) => result.orderNo === order?.orderNumber);
   }
 
   let electiveIntervention = results?.[0];
@@ -374,7 +376,8 @@ export const useExistingElectiveIntervention = (patientUuid: string, order: Orde
   let subBenefitCode = null;
 
   if (!isLoading && preauthRequests && preauthRequests.length) {
-    subBenefitCode = preauthRequests?.find(p => p.interventionCode === electiveIntervention.interventionCode)?.authorizationDetails?.interventions?.[0]?.subBenefitCode;
+    subBenefitCode = preauthRequests?.find((p) => p.interventionCode === electiveIntervention.interventionCode)
+      ?.authorizationDetails?.interventions?.[0]?.subBenefitCode;
   }
 
   return {
@@ -385,10 +388,7 @@ export const useExistingElectiveIntervention = (patientUuid: string, order: Orde
   };
 };
 
-export async function updateBillOrderConsentToken(
-  id: number,
-  consentToken: string,
-) {
+export async function updateBillOrderConsentToken(id: number, consentToken: string) {
   const { hieBaseUrl } = await getHieBaseUrl();
   const url = `${hieBaseUrl}/bill-order/${id}/consent-token`;
 
@@ -711,9 +711,7 @@ export function extractHieErrorMessage(error: unknown, fallback = 'Request faile
           if (nested) return nested;
         }
       }
-      const prefixed = trimmed.match(
-        /^could not create the (?:preauthorization|authorization):\s*(.+)$/i,
-      );
+      const prefixed = trimmed.match(/^could not create the (?:preauthorization|authorization):\s*(.+)$/i);
       if (prefixed?.[1]) {
         const nested = unwrap(prefixed[1], depth + 1);
         if (nested) return nested;
@@ -752,13 +750,7 @@ export function extractHieErrorMessage(error: unknown, fallback = 'Request faile
     return unwrap(error) || fallback;
   }
   const e = error as { message?: unknown; responseBody?: unknown; data?: unknown } | null;
-  return (
-    unwrap(e?.responseBody) ||
-    unwrap(e?.data) ||
-    unwrap(e) ||
-    unwrap(e?.message) ||
-    fallback
-  );
+  return unwrap(e?.responseBody) || unwrap(e?.data) || unwrap(e) || unwrap(e?.message) || fallback;
 }
 
 export async function createPreauth(
@@ -984,25 +976,25 @@ export function normalizePreauthPreviewItem(item: Record<string, unknown>, conse
   const status = String(item.status ?? item.preauth_status ?? '').toUpperCase();
   const preauthType = String(
     item.preauthType ??
-    item.preauth_type ??
-    (item.isOncology || item.is_oncology
-      ? 'ONCOLOGY'
-      : item.isSurgical || item.is_surgical
-        ? 'SURGICAL'
-        : item.isRenal || item.is_renal
-          ? 'RENAL'
-          : item.isRadiology || item.is_radiology
-            ? 'RADIOLOGY'
-            : item.isOptical || item.is_optical
-              ? 'OPTICAL'
-              : 'NORMAL'),
+      item.preauth_type ??
+      (item.isOncology || item.is_oncology
+        ? 'ONCOLOGY'
+        : item.isSurgical || item.is_surgical
+          ? 'SURGICAL'
+          : item.isRenal || item.is_renal
+            ? 'RENAL'
+            : item.isRadiology || item.is_radiology
+              ? 'RADIOLOGY'
+              : item.isOptical || item.is_optical
+                ? 'OPTICAL'
+                : 'NORMAL'),
   ).toUpperCase();
   const id = String(item.guid ?? item.id ?? `${consentToken}-${interventionCode}-${status}`);
   const practitionerRegistrationNumber = String(
     profile?.practitionerRegistrationNumber ??
-    profile?.practitioner_registration_number ??
-    profile?.nationalIdentifier ??
-    '',
+      profile?.practitioner_registration_number ??
+      profile?.nationalIdentifier ??
+      '',
   ).trim();
 
   return {
@@ -1060,11 +1052,7 @@ export async function resendPreauthDoctorConsent(params: {
  * Cancel an existing HIE preauth (POST /api/v1/preauths/cancel via hie-saf).
  * @see https://hie-docs.dha.go.ke/docs/claims/process/preauths/cancelPreauth
  */
-export async function cancelPreauth(params: {
-  consentToken: string;
-  interventionCode: string;
-  locationUuid: string;
-}) {
+export async function cancelPreauth(params: { consentToken: string; interventionCode: string; locationUuid: string }) {
   const consentToken = String(params.consentToken ?? '').trim();
   const interventionCode = String(params.interventionCode ?? '').trim();
   const locationUuid = String(params.locationUuid ?? '').trim();
@@ -1094,33 +1082,54 @@ export async function cancelPreauth(params: {
  * Load all preauth preview rows for a set of claim-visit consent tokens.
  * Tokens without a preauth (404 / empty) are skipped.
  */
+export interface PreauthPreviewProgress {
+  /** Rows found so far, in the order of the tokens asked for. */
+  rows: PreauthPreviewRow[];
+  done: number;
+  total: number;
+}
+
 export async function fetchPreauthPreviewRowsForTokens(
   consentTokens: string[],
   locationUuid: string,
-  { force = false }: { force?: boolean } = {},
+  {
+    force = false,
+    onProgress,
+    isCancelled,
+  }: {
+    force?: boolean;
+    /** Called as each claim's answer arrives, so a list can fill in instead of waiting for all. */
+    onProgress?: (progress: PreauthPreviewProgress) => void;
+    /** Stop sending further requests once the caller no longer wants the answer. */
+    isCancelled?: () => boolean;
+  } = {},
 ): Promise<PreauthPreviewRow[]> {
   const unique = [...new Set(consentTokens.map((t) => t.trim()).filter(Boolean))];
-  const rows: PreauthPreviewRow[] = [];
+  const results: PreauthPreviewRow[][] = new Array(unique.length);
+  let done = 0;
+  const collect = () => results.flatMap((r) => r ?? []);
 
-  const CONCURRENCY = 4;
-  for (let i = 0; i < unique.length; i += CONCURRENCY) {
-    const chunk = unique.slice(i, i + CONCURRENCY);
-    const settled = await Promise.all(
-      chunk.map(async (token) => {
-        try {
-          const preview = await getPreauthPreview(token, locationUuid, { force });
-          return unwrapPreauthPreviewItems(preview).map((item) => normalizePreauthPreviewItem(item, token));
-        } catch {
-          return [] as PreauthPreviewRow[];
-        }
-      }),
-    );
-    for (const batch of settled) {
-      rows.push(...batch);
+  // A pool rather than fixed batches: at most CONCURRENCY requests in flight, and the next
+  // one starts the moment any finishes, instead of every batch waiting on its slowest call.
+  const CONCURRENCY = 6; // browsers allow 6 connections per host; more would only queue
+  let next = 0;
+  const worker = async () => {
+    while (next < unique.length && !isCancelled?.()) {
+      const index = next++;
+      const token = unique[index];
+      try {
+        const preview = await getPreauthPreview(token, locationUuid, { force });
+        results[index] = unwrapPreauthPreviewItems(preview).map((item) => normalizePreauthPreviewItem(item, token));
+      } catch {
+        results[index] = [];
+      }
+      done += 1;
+      if (!isCancelled?.()) onProgress?.({ rows: collect(), done, total: unique.length });
     }
-  }
+  };
+  await Promise.all(Array.from({ length: Math.min(CONCURRENCY, unique.length) }, worker));
 
-  return rows;
+  return collect();
 }
 
 const PREAUTH_TERMINAL_FAILURE = new Set([
@@ -1283,11 +1292,7 @@ export function extractBeneficiaryCrFromPreviewItem(item: Record<string, unknown
   return '';
 }
 
-function previewBeneficiaryMatchesCr(
-  preview: unknown,
-  interventionCode: string,
-  beneficiaryCr: string,
-): boolean {
+function previewBeneficiaryMatchesCr(preview: unknown, interventionCode: string, beneficiaryCr: string): boolean {
   const expected = normalizeBeneficiaryCr(beneficiaryCr);
   if (!expected) return true; // no CR to enforce
   const item = findPreauthPreviewForIntervention(preview, interventionCode);
@@ -1426,7 +1431,9 @@ export async function findExistingPreauthForCrAndShaCode(opts: {
           if (match?.blocking) return match;
         } catch {
           // No preview — only block from local hold when we have a patientUuid-scoped row.
-          const status = String(hold.status ?? '').trim().toUpperCase();
+          const status = String(hold.status ?? '')
+            .trim()
+            .toUpperCase();
           if (status && !isPreauthResubmittable(status)) {
             return {
               status,
@@ -1439,13 +1446,10 @@ export async function findExistingPreauthForCrAndShaCode(opts: {
       }
       // Hold without token but already marked raised/active locally
       const raisedHold = holds.find((h) => {
-        const status = String(h.status ?? '').trim().toUpperCase();
-        return (
-          status &&
-          !isPreauthResubmittable(status) &&
-          status !== 'DRAFT' &&
-          !String(h.consentToken ?? '').trim()
-        );
+        const status = String(h.status ?? '')
+          .trim()
+          .toUpperCase();
+        return status && !isPreauthResubmittable(status) && status !== 'DRAFT' && !String(h.consentToken ?? '').trim();
       });
       if (raisedHold) {
         return {
@@ -1835,8 +1839,7 @@ function normalizePreAuthRequestRecord(raw: unknown): import('./index').PreAuthR
     normalPreauth: bool(r.normalPreauth, r.normal_preauth),
     electivePreauth: bool(r.electivePreauth, r.elective_preauth),
     applicableDocumentTypes: str(r.applicableDocumentTypes, r.applicable_document_types) || undefined,
-    requiredPreauthDocumentTypes:
-      str(r.requiredPreauthDocumentTypes, r.required_preauth_document_types) || undefined,
+    requiredPreauthDocumentTypes: str(r.requiredPreauthDocumentTypes, r.required_preauth_document_types) || undefined,
     status: str(r.status) || undefined,
     dateCreated: str(r.dateCreated, r.date_created) || undefined,
   };

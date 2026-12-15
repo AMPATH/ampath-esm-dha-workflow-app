@@ -12,7 +12,7 @@ const ClaimDoctors: React.FC<claimDoctorsProps> = ({claimDoctors})=>{
    }
    return <>
    <div className={styles.claimDoctorsLayout}>
-   <Table>
+   <Table size="sm">
           <TableHead>
             <TableRow>
               <TableHeader>No</TableHeader>

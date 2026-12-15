@@ -9,6 +9,7 @@ import DailiyBookingsPatientList from './patient-list/daily-bookings-patient-lis
 import { getDailyBookings } from './daily-bookings.resource';
 import OverviewCard from '../../shared/ui/overview-card/overview-card.component';
 import LiveStatus from '../../shared/ui/live-status/live-status.component';
+import SummaryPanel, { type SummaryItem } from '../../shared/ui/summary-panel/summary-panel.component';
 import { type BookingsCache, createBookingsCache, dailyKey } from '../bookings-cache';
 
 const LISTS: { type: DailyBookingType; label: string; noun: string }[] = [
@@ -140,6 +141,29 @@ const DailyBookings: React.FC<DailyBookingsProps> = ({ start, department, onDepa
     if (filters) void load(filters, LISTS[selected].type, true);
   };
 
+  // Tiles under the filters, as on the other pages: one count per list. A list that hasn't been
+  // loaded yet shows a dash; selecting its number opens (and loads) that list.
+  const summary: SummaryItem[] = LISTS.map((list, index) => {
+    const rows = results[list.type];
+    const pending = loading && index === selected && rows === undefined;
+    return {
+      label: list.label,
+      value: pending ? '…' : rows ? rows.length : '—',
+      note: !filters
+        ? 'Generate to see'
+        : rows
+          ? index === selected
+            ? 'Showing below'
+            : 'Select to view'
+          : pending
+            ? 'Loading…'
+            : 'Select to load',
+      attention: list.type === DailyBookingType.HasNotReturned && Boolean(rows?.length),
+      onClick: filters && index !== selected ? () => handleTabChange(index) : undefined,
+      actionLabel: `Show ${list.noun}`,
+    };
+  });
+
   const message = (icon: React.ReactNode, title: string, text: string, error = false) => (
     <div className={`${styles.message} ${error ? styles.messageError : ''}`} role="status">
       <span className={styles.messageIcon} aria-hidden>
@@ -211,6 +235,7 @@ const DailyBookings: React.FC<DailyBookingsProps> = ({ start, department, onDepa
           initialDepartment={filters?.department ?? department ?? undefined}
           onDepartmentChange={onDepartmentChange}
         />
+        <SummaryPanel items={summary} columns={3} inline ariaLabel="Daily bookings summary" />
       </OverviewCard>
 
       {/* ---------- Lists: edge-to-edge tab band, like the Triage room tabs ---------- */}

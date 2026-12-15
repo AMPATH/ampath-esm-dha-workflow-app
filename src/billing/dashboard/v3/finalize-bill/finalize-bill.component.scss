@@ -1,19 +1,41 @@
 @use '@carbon/layout';
 @use '@carbon/type';
 
-.billHeader {
-  background: #ffffff;
-  border: 1px solid #e0e0e0;
-  display: grid;
+.content {
+  display: flex;
+  flex-direction: column;
+  gap: layout.$spacing-06;
+}
+
+/* Header card: invoice, status and actions on top, totals underneath */
+.summaryCard {
+  background: var(--cds-layer-01, #ffffff);
+  border: 1px solid var(--cds-border-subtle-01, #e0e0e0);
+  display: flex;
+  flex-direction: column;
   gap: layout.$spacing-05;
-  grid-template-columns: 2fr 1fr;
-  margin-bottom: layout.$spacing-05;
   padding: layout.$spacing-05;
 }
 
-.billIdentity,
-.billSummary {
-  display: grid;
+.summaryHead {
+  align-items: flex-start;
+  display: flex;
+  flex-wrap: wrap;
+  gap: layout.$spacing-05;
+  justify-content: space-between;
+}
+
+.billIdentity {
+  display: flex;
+  flex-direction: column;
+  gap: layout.$spacing-02;
+  min-width: 0;
+}
+
+.titleRow {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
   gap: layout.$spacing-03;
 }
 
@@ -22,59 +44,76 @@
   margin: 0;
 }
 
-.billMeta,
-.summaryRow {
-  align-items: center;
-  display: flex;
-  justify-content: space-between;
-  gap: layout.$spacing-05;
-}
-
 .billMeta {
-  @include type.type-style('body-compact-01');
-  color: #525252;
-}
-
-.summaryRow {
-  @include type.type-style('body-compact-01');
-}
-
-.summaryValue {
-  font-weight: 600;
-}
-
-.discountValue {
-  color: #8a3ffc;
-  font-weight: 600;
+  @include type.type-style('helper-text-01');
+  color: var(--cds-text-secondary, #525252);
+  margin: 0;
 }
 
 .receiptActions {
   display: flex;
-  flex-wrap: nowrap;
+  flex-wrap: wrap;
   gap: layout.$spacing-03;
-  grid-column: 1 / -1;
-  min-width: 0;
-  overflow-x: auto;
+}
 
-  &::before {
-    content: '';
-    margin-inline-start: auto;
+/* Totals strip: one cell each, balance emphasised */
+.totals {
+  border-top: 1px solid var(--cds-border-subtle-01, #e0e0e0);
+  display: grid;
+  gap: layout.$spacing-03;
+  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+  margin: 0;
+  padding-top: layout.$spacing-05;
+}
+
+.total {
+  background: var(--cds-layer-02, #f4f4f4);
+  display: flex;
+  flex-direction: column;
+  gap: layout.$spacing-02;
+  padding: layout.$spacing-03 layout.$spacing-04;
+
+  dt {
+    @include type.type-style('label-01');
+    color: var(--cds-text-secondary, #525252);
   }
 
-  > button {
-    flex: 0 0 auto;
-    white-space: nowrap;
+  dd {
+    @include type.type-style('heading-compact-01');
+    font-variant-numeric: tabular-nums;
+    margin: 0;
   }
+}
+
+.discountValue {
+  color: #8a3ffc;
+}
+
+.balanceDue {
+  box-shadow: inset 3px 0 0 var(--cds-support-error, #da1e28);
+
+  dd {
+    color: var(--cds-support-error, #da1e28);
+  }
+}
+
+.balanceClear {
+  box-shadow: inset 3px 0 0 var(--cds-support-success, #24a148);
+}
+
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: layout.$spacing-03;
+}
+
+.sectionTitle {
+  @include type.type-style('heading-compact-01');
+  margin: 0;
 }
 
 .discountTypeOptions {
   display: flex;
   gap: layout.$spacing-05;
   margin-bottom: layout.$spacing-05;
-}
-
-@media (max-width: 672px) {
-  .billHeader {
-    grid-template-columns: 1fr;
-  }
 }
