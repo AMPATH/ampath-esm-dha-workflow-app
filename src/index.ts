@@ -313,3 +313,11 @@ export const accountingDashboardLink = getAsyncLifecycle(
 );
 
 export const eventAlerts = getAsyncLifecycle(() => import('./event-alerts/event-alerts.component'), options);
+
+export const admissionInstructions = getAsyncLifecycle(
+  () => import('./admissions/consultation-comments/consultation-comments.component'),
+  {
+    featureName: 'admission-instructions',
+    moduleName,
+  },
+);

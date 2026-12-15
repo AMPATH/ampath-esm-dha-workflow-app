@@ -474,6 +474,15 @@
       "name": "event-alert",
       "slot": "hie-health-event-slot",
       "privileges": []
+    },
+    {
+      "name": "admission-instructions",
+      "component": "admissionInstructions",
+      "online": true,
+      "offline": true,
+      "meta": {
+        "fullWidth": true
+      }
     }
   ],
   "workspaces2": [

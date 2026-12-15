@@ -277,6 +277,14 @@ export const configSchema = {
       _default: '9ff78ba9-1338-446c-917a-c49368a102e8',
     },
   },
+  inpatientConsultationComments: {
+    admissionInstructionsConceptUuid: {
+      _type: Type.UUID,
+      _description:
+        'Admission instructions concept',
+      _default: '492965a6-7351-44a4-acb1-62d597f8089c',
+    },
+  },
   observationValueCodableConcepts: {
     deceasedUuid: {
       _type: Type.UUID,
@@ -418,6 +426,9 @@ export interface ConfigObject {
     clinicalEncounterTypeUuid: Type.UUID;
     inpatientDischargeEncounterTypeUuid: Type.UUID;
     deathReportingEncounterTypeUuid: Type.UUID;
+  };
+  inpatientConsultationComments: {
+    admissionInstructionsConceptUuid: string;
   };
   observationValueCodableConcepts: {
     deceasedUuid: Type.UUID;
