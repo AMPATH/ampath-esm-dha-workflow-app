@@ -1,5 +1,5 @@
 import React from 'react';
-import { ApplicableDocumentType, type PatientFacilityBillDetails, type VisitIntervention } from '../../types';
+import { type ApplicableDocumentType, type PatientFacilityBillDetails, type VisitIntervention } from '../../types';
 import {
   MenuButton,
   MenuItem,
@@ -32,6 +32,7 @@ interface claimInterventionDetailsProps {
   onSwitchSuccess?: () => void;
   billingDate: string;
   hasDeathReportingFormEncounter?: boolean;
+  lineItems?: PatientFacilityBillDetails[];
 }
 
 const isActiveIntervention = (iv: VisitIntervention) => (iv.workflow_state ?? '').toUpperCase() === 'ACTIVE';
@@ -45,7 +46,8 @@ const ClaimInterventionDetails: React.FC<claimInterventionDetailsProps> = ({
   canSwitchIntervention = false,
   onSwitchSuccess,
   billingDate,
-  hasDeathReportingFormEncounter
+  hasDeathReportingFormEncounter,
+  lineItems,
 }) => {
   const session = useSession();
   const locationUuid = session?.sessionLocation?.uuid;
@@ -59,7 +61,7 @@ const ClaimInterventionDetails: React.FC<claimInterventionDetailsProps> = ({
     launchWorkspace2('upload-intervention-attachments-workspace', {
       consentToken: consentToken,
       claimInterventions: ci,
-      bill: patientBillDetails,
+      bill: lineItems,
     });
   };
 
@@ -67,7 +69,7 @@ const ClaimInterventionDetails: React.FC<claimInterventionDetailsProps> = ({
     launchWorkspace2('generate-intervention-attachments-workspace', {
       consentToken: consentToken,
       claimInterventions: ci,
-      bill: patientBillDetails,
+      bill: lineItems,
       patientUuid: patientBillDetails?.patient_uuid,
       billingDate: billingDate,
     });
@@ -190,17 +192,19 @@ const ClaimInterventionDetails: React.FC<claimInterventionDetailsProps> = ({
       },
     });
   };
-  function formatDocuments(documentTypes: ApplicableDocumentType[]){
-    if(!documentTypes || documentTypes.length === 0){
-       return;
+  function formatDocuments(documentTypes: ApplicableDocumentType[]) {
+    if (!documentTypes || documentTypes.length === 0) {
+      return;
     }
-       return <>
-         <ul>
-            { documentTypes?.map((d)=>{
-          return <li>{d}</li>
-       })}
-         </ul>
-       </>  
+    return (
+      <>
+        <ul>
+          {documentTypes?.map((d) => {
+            return <li>{d}</li>;
+          })}
+        </ul>
+      </>
+    );
   }
 
   return (
@@ -224,7 +228,7 @@ const ClaimInterventionDetails: React.FC<claimInterventionDetailsProps> = ({
         </TableHead>
         <TableBody>
           {claimInterventions &&
-            claimInterventions.map((ci,index) => {
+            claimInterventions.map((ci, index) => {
               const canSwitch = canSwitchFor(ci);
               const canRaise = canRaisePreauthFor(ci);
               const hasAttachments = (ci.applicable_document_types ?? []).length > 0 || hasDeathReportingFormEncounter;
@@ -252,8 +256,12 @@ const ClaimInterventionDetails: React.FC<claimInterventionDetailsProps> = ({
                   </TableCell>
                   <TableCell>
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '0.15rem', padding: '0.15rem' }}>
-                      <Tag type='outline' disabled={!canRaise} onClick={() => void handleRaisePreauth(ci)}>{raisePreauthLabel(ci)}</Tag>
-                      <Tag type='outline' disabled={!canSwitch} onClick={() => handleSwitchIntervention(ci)}>Switch intervention</Tag>
+                      <Tag type="outline" disabled={!canRaise} onClick={() => void handleRaisePreauth(ci)}>
+                        {raisePreauthLabel(ci)}
+                      </Tag>
+                      <Tag type="outline" disabled={!canSwitch} onClick={() => handleSwitchIntervention(ci)}>
+                        Switch intervention
+                      </Tag>
                     </div>
                   </TableCell>
                 </TableRow>
