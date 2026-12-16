@@ -331,6 +331,11 @@ export const DISCHARGE_LAUNCHER_DEFAULTS = {
  */
 export const DISCHARGE_SUMMARY_DEFAULTS = {
   title: 'Comprehensive Patient Discharge Summary',
+  /**
+   * Other discharge forms whose encounters count as a discharge summary, besides the ward form's
+   * own type. MATERNITYDISCHARGE is saved by the "POC Maternity Discharge Form v1.0".
+   */
+  otherEncounterTypeUuids: ['e3c2a17f-4d58-4725-b702-a5d75a2231d0'],
   footerText: 'Patient discharge summary | Confidential clinical record',
   /** First match wins: national ID, then birth certificate / notification, refugee, alien ID. */
   idIdentifierTypeUuids: [

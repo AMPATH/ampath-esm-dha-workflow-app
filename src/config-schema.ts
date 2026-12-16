@@ -672,6 +672,13 @@ export const configSchema = {
         _description: 'Footer on every page of the printed summary',
         _default: DISCHARGE_SUMMARY_DEFAULTS.footerText,
       },
+      otherEncounterTypeUuids: {
+        _type: Type.Array,
+        _elements: { _type: Type.UUID },
+        _description:
+          'Other discharge encounter types shown as the discharge summary, besides the ward form (default: MATERNITYDISCHARGE, from the POC Maternity Discharge Form)',
+        _default: DISCHARGE_SUMMARY_DEFAULTS.otherEncounterTypeUuids,
+      },
       idIdentifierTypeUuids: {
         _type: Type.Array,
         _elements: { _type: Type.String },

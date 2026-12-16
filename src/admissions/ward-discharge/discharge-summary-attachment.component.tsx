@@ -30,8 +30,8 @@ const DischargeSummaryAttachment = forwardRef<HTMLDivElement, DischargeSummaryAt
       unavailable = `Could not load the discharge summary: ${error.message}`;
     } else if (!data) {
       unavailable = visitDate
-        ? `No discharge summary has been saved for the admission covering ${dayjs(visitDate).format('DD MMM YYYY')}. Complete the ward discharge form for that admission first.`
-        : 'No discharge summary has been saved for this patient. Complete the ward discharge form first.';
+        ? `No discharge summary has been saved for the admission covering ${dayjs(visitDate).format('DD MMM YYYY')}. Complete the ward or maternity discharge form for that admission first.`
+        : 'No discharge summary has been saved for this patient. Complete the ward or maternity discharge form first.';
     }
 
     return (

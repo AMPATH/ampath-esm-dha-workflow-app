@@ -19,10 +19,11 @@ export interface ReadinessContext {
   /** The maternity discharge summary is used when the intervention covers a birth. */
   isBirthDischarge?: boolean;
   /**
-   * The ward discharge summary (admissions) the discharge summary documents are built from:
-   * its encounter type, and the claim's visit date, which picks the admission.
+   * The discharge summary (admissions) the discharge summary documents are built from: the
+   * discharge encounter types it is read from (ward and maternity discharge forms), and the
+   * claim's visit date, which picks the admission.
    */
-  wardDischarge?: { encounterTypeUuid: string; visitDate?: string };
+  wardDischarge?: { encounterTypeUuids: Array<string>; visitDate?: string };
 }
 
 const READY: DocumentReadiness = { ready: true };
@@ -95,11 +96,11 @@ export async function checkDocumentReadiness(
   }
 
   if (WARD_DISCHARGE_SOURCED.has(type)) {
-    if (!context.patientUuid || !context.wardDischarge?.encounterTypeUuid) {
+    if (!context.patientUuid || !context.wardDischarge?.encounterTypeUuids?.length) {
       return notReady('The patient is not known, so the discharge summary could not be checked.');
     }
-    const { encounterTypeUuid, visitDate } = context.wardDischarge;
-    const summary = await fetchDischargeSummaryEncounter(context.patientUuid, encounterTypeUuid, { visitDate }).catch(
+    const { encounterTypeUuids, visitDate } = context.wardDischarge;
+    const summary = await fetchDischargeSummaryEncounter(context.patientUuid, encounterTypeUuids, { visitDate }).catch(
       () => undefined,
     );
     if (summary === undefined) {
@@ -108,7 +109,7 @@ export async function checkDocumentReadiness(
     return summary
       ? READY
       : notReady(
-          'No discharge summary has been saved for this admission. Fill in the ward discharge form, then try again.',
+          'No discharge summary has been saved for this admission. Fill in the ward or maternity discharge form, then try again.',
         );
   }
 

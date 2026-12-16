@@ -37,6 +37,9 @@ export function collectConfiguredUuids(config: Pick<ConfigObject, 'adt' | 'wardD
 
   add('form', wardDischarge.form.formUuid, 'wardDischarge.form.formUuid');
   add('encountertype', wardDischarge.form.encounterTypeUuid, 'wardDischarge.form.encounterTypeUuid');
+  wardDischarge.summary?.otherEncounterTypeUuids?.forEach((uuid, i) =>
+    add('encountertype', uuid, `wardDischarge.summary.otherEncounterTypeUuids[${i}]`),
+  );
   add('encounterrole', wardDischarge.form.encounterRoleUuid, 'wardDischarge.form.encounterRoleUuid');
 
   Object.entries(wardDischarge.fields).forEach(([key, field]) => {

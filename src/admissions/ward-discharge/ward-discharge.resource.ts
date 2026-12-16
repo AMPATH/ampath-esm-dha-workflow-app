@@ -263,13 +263,21 @@ const SUMMARY_PATIENT_REP =
   'birthdateEstimated,preferredName:(display),preferredAddress:(display,address1,address2,address4,address5,' +
   'address6,cityVillage,countyDistrict,stateProvince),attributes:(value,voided,attributeType:(uuid))))';
 
+/** Encounter types that count as a discharge summary: the ward form's own, then the other discharge forms. */
+export function dischargeSummaryEncounterTypes(wardDischarge: ConfigObject['wardDischarge']): Array<string> {
+  return [...new Set([wardDischarge.form.encounterTypeUuid, ...wardDischarge.summary.otherEncounterTypeUuids])].filter(
+    Boolean,
+  );
+}
+
 /**
- * The patient's discharge summary encounter: `encounterUuid` when given, otherwise the one
+ * The patient's discharge summary encounter, from any of `encounterTypeUuids` (e.g. the ward and
+ * maternity discharge forms): `encounterUuid` when given, otherwise the one
  * {@link selectSummaryEncounter} picks for `visitDate` / `before`.
  */
 export async function fetchDischargeSummaryEncounter(
   patientUuid: string,
-  encounterTypeUuid: string,
+  encounterTypeUuids: Array<string>,
   options: { encounterUuid?: string; before?: string; visitDate?: string } = {},
 ): Promise<SummaryEncounter | null> {
   if (options.encounterUuid) {
@@ -278,13 +286,15 @@ export async function fetchDischargeSummaryEncounter(
     );
     return data ?? null;
   }
-  const params = new URLSearchParams({
-    patient: patientUuid,
-    encounterType: encounterTypeUuid,
-    v: DISCHARGE_SUMMARY_REP,
-  });
-  const { data } = await openmrsFetch<{ results: Array<SummaryEncounter> }>(`${restBaseUrl}/encounter?${params}`);
-  return selectSummaryEncounter(data?.results ?? [], options);
+  // The encounter resource filters by one type at a time.
+  const lists = await Promise.all(
+    encounterTypeUuids.map(async (encounterType) => {
+      const params = new URLSearchParams({ patient: patientUuid, encounterType, v: DISCHARGE_SUMMARY_REP });
+      const { data } = await openmrsFetch<{ results: Array<SummaryEncounter> }>(`${restBaseUrl}/encounter?${params}`);
+      return data?.results ?? [];
+    }),
+  );
+  return selectSummaryEncounter(lists.flat(), options);
 }
 
 /**
@@ -298,7 +308,7 @@ export async function loadDischargeSummarySources(
 ): Promise<SummarySources | null> {
   const encounter = await fetchDischargeSummaryEncounter(
     patientUuid,
-    config.wardDischarge.form.encounterTypeUuid,
+    dischargeSummaryEncounterTypes(config.wardDischarge),
     target,
   );
   if (!encounter) return null;

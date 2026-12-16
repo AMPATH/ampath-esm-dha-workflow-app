@@ -32,6 +32,7 @@ import GeneralDischargeSummary, {
   PAGED_PDF_LAYOUT,
 } from '../../../../../admissions/ward-discharge/discharge-summary-attachment.component';
 import { renderElementToPdf } from '../../../../../shared/utils/download-element-as-pdf';
+import { dischargeSummaryEncounterTypes } from '../../../../../admissions/ward-discharge/ward-discharge.resource';
 import { type ConfigObject } from '../../../../../config-schema';
 import LabOrdersComponent from '../../../v3/patient-bill-details/attachments/lab-results/lab-orders.component';
 import ProformaInvoiceComponent from '../../../v3/patient-bill-details/attachments/proforma-invoice/proforma-invoice.component';
@@ -367,7 +368,7 @@ const GenerateAttachments: React.FC<Workspace2DefinitionProps<GenerateAttachment
           patientUuid,
           bill,
           isBirthDischarge: shouldUseBirthNotificationDischargeSummary,
-          wardDischarge: { encounterTypeUuid: wardDischarge.form.encounterTypeUuid, visitDate: billingDate },
+          wardDischarge: { encounterTypeUuids: dischargeSummaryEncounterTypes(wardDischarge), visitDate: billingDate },
         },
         async () => freshSummary,
       );
