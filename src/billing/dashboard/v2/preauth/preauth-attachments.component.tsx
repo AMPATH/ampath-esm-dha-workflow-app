@@ -6,8 +6,7 @@ import html2canvas from 'html2canvas';
 import jsPDF from 'jspdf';
 import InvoiceComponent from '../patient-bill-details/attachments/invoice.component';
 import FinalBillComponent from '../patient-bill-details/attachments/final-bill.component';
-import DischargeSummaryComponent from '../patient-bill-details/attachments/discharge-summary/discharge-summary';
-// The ward / maternity discharge summary (admissions); the component above stays for birth claims.
+// The ward / maternity discharge summary (admissions), for every intervention including births.
 import WardDischargeSummary, {
   PAGED_PDF_LAYOUT,
 } from '../../../../admissions/ward-discharge/discharge-summary-attachment.component';
@@ -86,7 +85,6 @@ const PreauthAttachments: React.FC<Props> = ({
   const fileInputRefs = useRef<Record<string, HTMLInputElement | null>>({});
 
   const invoiceRef = useRef<HTMLDivElement>(null);
-  const dischargeRef = useRef<HTMLDivElement>(null);
   const wardDischargeRef = useRef<HTMLDivElement>(null);
   const finalBillRef = useRef<HTMLDivElement>(null);
 
@@ -109,9 +107,6 @@ const PreauthAttachments: React.FC<Props> = ({
     [intervention],
   );
 
-  const isBirthClaim = (claimIntervention.applicable_document_types ?? []).includes(
-    'BIRTH_NOTIFICATION' as VisitIntervention['applicable_document_types'][number],
-  );
   // The discharge summary is the one from the admission covering the bill date (today if unknown).
   const patientUuid = typeof billItem.patient_uuid === 'string' ? billItem.patient_uuid : '';
   const visitDate = billingDateToVisitDate(typeof billItem.bill_date === 'string' ? billItem.bill_date : undefined);
@@ -178,8 +173,7 @@ const PreauthAttachments: React.FC<Props> = ({
         element = finalBillRef.current;
         break;
       case 'DISCHARGE_SUMMARY':
-        // Birth claims keep the maternity (ETL) document; otherwise the saved discharge summary.
-        element = isBirthClaim ? dischargeRef.current : wardDischargeRef.current;
+        element = wardDischargeRef.current;
         break;
       case 'GENERAL_DISCHARGE_SUMMARY':
         element = wardDischargeRef.current;
@@ -406,7 +400,6 @@ const PreauthAttachments: React.FC<Props> = ({
       <div className={styles.offscreenTemplates} aria-hidden>
         <InvoiceComponent ref={invoiceRef} bill={billItem} />
         <FinalBillComponent ref={finalBillRef} bill={billItem} />
-        <DischargeSummaryComponent ref={dischargeRef} bill={billItem} claimIntervention={claimIntervention} />
         {patientUuid ? (
           <WardDischargeSummary ref={wardDischargeRef} patientUuid={patientUuid} visitDate={visitDate} />
         ) : null}

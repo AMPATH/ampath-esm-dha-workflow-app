@@ -14,7 +14,6 @@ import { useTranslation } from 'react-i18next';
 import { type GeneratedDocument } from './type';
 import { DocumentPdf, TrashCan, View } from '@carbon/react/icons';
 import InvoiceComponent from './invoice.component';
-import DischargeSummaryComponent from './discharge-summary/discharge-summary';
 import jsPDF from 'jspdf';
 import html2canvas from 'html2canvas';
 import { sendClaimAttachment } from '../../../../../registry/hie.resource';
@@ -82,7 +81,6 @@ const GenerateAttachments: React.FC<GenerateAttachmentsProps> = ({
   const locationUuid = session?.sessionLocation?.uuid;
 
   const invoiceRef = useRef<HTMLDivElement>(null);
-  const dischargeRef = useRef<HTMLDivElement>(null);
   const finalBillRef = useRef<HTMLDivElement>(null);
   const dialysisRef = useRef<HTMLDivElement>(null);
   const caseSummaryRef = useRef<HTMLDivElement>(null);
@@ -150,10 +148,6 @@ const GenerateAttachments: React.FC<GenerateAttachmentsProps> = ({
     return pdf.output('blob');
   };
 
-  const docTypes = claimInterventions.applicable_document_types;
-  const shouldUseBirthNotificationDischargeSummary = (docTypes ?? []).includes(
-    ApplicableDocumentType.BIRTH_NOTIFICATION,
-  );
 
   const handleSubmit = async (document: GeneratedDocument) => {
     if (!document.file) {
@@ -232,7 +226,8 @@ const GenerateAttachments: React.FC<GenerateAttachmentsProps> = ({
         break;
 
       case 'DISCHARGE_SUMMARY':
-        element = shouldUseBirthNotificationDischargeSummary ? dischargeRef.current : generalDischargeSummary.current;
+        // Birth claims too: the summary covers the ward and maternity discharge forms.
+        element = generalDischargeSummary.current;
         break;
 
       case 'MEDICAL_REPORT':
@@ -442,8 +437,6 @@ const GenerateAttachments: React.FC<GenerateAttachmentsProps> = ({
         }}
       >
         <InvoiceComponent ref={invoiceRef} bill={bill} patientUuid={patientUuid} />
-
-        <DischargeSummaryComponent ref={dischargeRef} claimIntervention={claimInterventions} bill={bill} />
 
         <FinalBillComponent ref={finalBillRef} bill={bill} />
         <CaseSummary ref={caseSummaryRef} patientUuid={patientUuid} billingDate={billingDate} />

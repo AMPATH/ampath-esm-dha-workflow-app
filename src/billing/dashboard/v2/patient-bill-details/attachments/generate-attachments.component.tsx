@@ -20,7 +20,6 @@ import {
 } from '@carbon/react/icons';
 import DetailsModal from '../../../v3/shared/details-modal.component';
 import InvoiceComponent from './invoice.component';
-import DischargeSummaryComponent from './discharge-summary/discharge-summary';
 import jsPDF from 'jspdf';
 import html2canvas from 'html2canvas';
 import { sendClaimAttachment } from '../../../../../registry/hie.resource';
@@ -139,7 +138,6 @@ const GenerateAttachments: React.FC<Workspace2DefinitionProps<GenerateAttachment
   }, [locationUuid, patientUuid, sourceKey]);
 
   const invoiceRef = useRef<HTMLDivElement>(null);
-  const dischargeRef = useRef<HTMLDivElement>(null);
   const finalBillRef = useRef<HTMLDivElement>(null);
   const dialysisRef = useRef<HTMLDivElement>(null);
   const caseSummaryRef = useRef<HTMLDivElement>(null);
@@ -232,10 +230,6 @@ const GenerateAttachments: React.FC<Workspace2DefinitionProps<GenerateAttachment
     return pdf.output('blob');
   };
 
-  const docTypes = claimInterventions.applicable_document_types;
-  const shouldUseBirthNotificationDischargeSummary = (docTypes ?? []).includes(
-    ApplicableDocumentType.BIRTH_NOTIFICATION,
-  );
 
   const handleSubmit = async (document: GeneratedDocument) => {
     if (!document.file) {
@@ -308,7 +302,8 @@ const GenerateAttachments: React.FC<Workspace2DefinitionProps<GenerateAttachment
       case 'FINAL_BILL':
         return finalBillRef.current;
       case 'DISCHARGE_SUMMARY':
-        return shouldUseBirthNotificationDischargeSummary ? dischargeRef.current : generalDischargeSummary.current;
+        // Birth claims too: the summary covers the ward and maternity discharge forms.
+        return generalDischargeSummary.current;
       case 'MEDICAL_REPORT':
       case 'CASE_SUMMARY':
         return caseSummaryRef.current;
@@ -367,7 +362,6 @@ const GenerateAttachments: React.FC<Workspace2DefinitionProps<GenerateAttachment
           locationUuid,
           patientUuid,
           bill,
-          isBirthDischarge: shouldUseBirthNotificationDischargeSummary,
           wardDischarge: { encounterTypeUuids: dischargeSummaryEncounterTypes(wardDischarge), visitDate: billingDate },
         },
         async () => freshSummary,
@@ -642,7 +636,6 @@ const GenerateAttachments: React.FC<Workspace2DefinitionProps<GenerateAttachment
         >
           <InvoiceComponent ref={invoiceRef} bill={bill} patientUuid={patientUuid} />
 
-          <DischargeSummaryComponent ref={dischargeRef} claimIntervention={claimInterventions} bill={bill} />
 
           <FinalBillComponent ref={finalBillRef} bill={bill} />
           <CaseSummary ref={caseSummaryRef} patientUuid={patientUuid} billingDate={billingDate} />

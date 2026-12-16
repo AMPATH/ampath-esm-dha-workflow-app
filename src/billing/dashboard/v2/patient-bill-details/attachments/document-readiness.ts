@@ -1,4 +1,3 @@
-import { getDischargeSummary } from '../../../../maternity-discharge.resource';
 import { type VisitSummaryResponse } from '../../../v3/patient-bill-details/attachments/type';
 import { fetchDischargeSummaryEncounter } from '../../../../../admissions/ward-discharge/ward-discharge.resource';
 
@@ -16,8 +15,6 @@ export interface ReadinessContext {
   locationUuid?: string;
   patientUuid?: string;
   bill?: any;
-  /** The maternity discharge summary is used when the intervention covers a birth. */
-  isBirthDischarge?: boolean;
   /**
    * The discharge summary (admissions) the discharge summary documents are built from: the
    * discharge encounter types it is read from (ward and maternity discharge forms), and the
@@ -86,13 +83,6 @@ export async function checkDocumentReadiness(
     return hasBillItems(context.bill)
       ? READY
       : notReady('The bill has no items yet. Add the bill items, then try again.');
-  }
-
-  if (type === 'DISCHARGE_SUMMARY' && context.isBirthDischarge) {
-    const crNo = context.bill?.cr_no ?? context.bill?.[0]?.cr_no;
-    const amrsId = context.bill?.amrs_universal_id ?? context.bill?.[0]?.amrs_universal_id;
-    const summary = crNo || amrsId ? await getDischargeSummary(crNo, amrsId) : null;
-    return summary ? READY : notReady('The maternity discharge form has not been filled. Fill it in, then try again.');
   }
 
   if (WARD_DISCHARGE_SOURCED.has(type)) {

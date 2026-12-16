@@ -4,18 +4,12 @@ import { CheckmarkFilled, CloudUpload, DocumentBlank, DocumentPdf, Renew, TrashC
 import { showSnackbar } from '@openmrs/esm-framework';
 import jsPDF from 'jspdf';
 import html2canvas from 'html2canvas';
-import {
-  ApplicableDocumentType,
-  type ClaimAttachment,
-  type PatientFacilityBillDetails,
-  type VisitIntervention,
-} from '../../types';
+import { type ClaimAttachment, type PatientFacilityBillDetails, type VisitIntervention } from '../../types';
 import { useInvalidateProviderClaimPreview } from '../../../../billing-claims.resource';
 import { sendClaimAttachment } from '../../../../../registry/hie.resource';
 import InvoiceComponent from '../../patient-bill-details/attachments/invoice.component';
 import FinalBillComponent from '../../patient-bill-details/attachments/final-bill.component';
-import DischargeSummaryComponent from '../../patient-bill-details/attachments/discharge-summary/discharge-summary';
-// The ward / maternity discharge summary (admissions); the component above stays for birth claims.
+// The ward / maternity discharge summary (admissions), for every claim including births.
 import WardDischargeSummary, {
   PAGED_PDF_LAYOUT,
 } from '../../../../../admissions/ward-discharge/discharge-summary-attachment.component';
@@ -78,7 +72,6 @@ const InterventionAttachments: React.FC<InterventionAttachmentsProps> = ({
   const [preview, setPreview] = useState<{ url: string; name: string } | null>(null);
   const invoiceRef = useRef<HTMLDivElement>(null);
   const finalBillRef = useRef<HTMLDivElement>(null);
-  const dischargeRef = useRef<HTMLDivElement>(null);
   const wardDischargeRef = useRef<HTMLDivElement>(null);
   const fileInputs = useRef<Record<string, HTMLInputElement | null>>({});
   const createdUrls = useRef<string[]>([]);
@@ -115,15 +108,10 @@ const InterventionAttachments: React.FC<InterventionAttachmentsProps> = ({
   };
 
   const generateAndStage = async (docType: string) => {
-    // Birth claims keep the maternity (ETL) discharge document; every other discharge summary
-    // is the saved ward or maternity discharge form.
-    const isBirthClaim = (intervention.applicable_document_types ?? []).includes(
-      ApplicableDocumentType.BIRTH_NOTIFICATION,
-    );
     const refByType: Record<string, React.RefObject<HTMLDivElement>> = {
       INVOICE: invoiceRef,
       FINAL_BILL: finalBillRef,
-      DISCHARGE_SUMMARY: isBirthClaim ? dischargeRef : wardDischargeRef,
+      DISCHARGE_SUMMARY: wardDischargeRef,
       GENERAL_DISCHARGE_SUMMARY: wardDischargeRef,
     };
     const element = refByType[docType]?.current;
@@ -342,7 +330,6 @@ const InterventionAttachments: React.FC<InterventionAttachmentsProps> = ({
         <div className={styles.hiddenPdf} aria-hidden="true">
           <InvoiceComponent ref={invoiceRef} bill={bill} />
           <FinalBillComponent ref={finalBillRef} bill={bill} />
-          <DischargeSummaryComponent ref={dischargeRef} bill={bill} claimIntervention={intervention} />
           {bill.patient_uuid ? (
             <WardDischargeSummary
               ref={wardDischargeRef}
