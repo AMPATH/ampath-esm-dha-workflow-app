@@ -3,7 +3,7 @@ import styles from './admissions-dashboard.component.scss';
 import StatCard from '../shared/ui/stat-card/stat-card.component';
 import AgregateStatCard from '../shared/ui/aggregate-stat-card/aggregate-stat-card';
 import { DataTableSkeleton, SkeletonText, Tab, TabList, TabPanel, TabPanels, Tabs } from '@carbon/react';
-import { type Patient, useConfig, useSession, InPatientPictogram } from '@openmrs/esm-framework';
+import { type Patient, useConfig, useSession, InPatientPictogram, type Location  } from '@openmrs/esm-framework';
 import { fetchFacilityEncounterBills, getAdmissionLoactionData, getAdmittedPatientsData, getDichargedEncounters, fetchFacilityAdmissionRequests, fetchPatientsAwaitingDischarge, acrossLocations, useAdmissionLocationScope } from './admissions.resource';
 import { type AdmissionLocationData, type BedLayout, type FhirEncounter, type FhirEncounterBundle, type FacilityEncounterBill, type FacilityAdmissionRequest, type AwaitingDischargePatientList } from './types';
 import AdmittedPatientsList from './admitted-list/admitted-patients-list';
@@ -19,7 +19,11 @@ import ConfiguredUuidWarning from './config/configured-uuid-warning.component';
 /** Index of the Admitted tab, opened from the Beds tile's "View admitted" link. */
 const TAB_ADMITTED = 1;
 
-const AdmissionsDashboard: React.FC = () => {
+interface admissionsDashboardProps {
+  ward: Location;
+}
+
+const AdmissionsDashboard: React.FC<admissionsDashboardProps> = ({ward}) => {
   const [dashboardData, setDashboardData] = useState<AdmissionLocationData>(null);
   const [admissionRequests, setAdmissionRequests] = useState<FacilityAdmissionRequest[]>([]);
   const [admittedPatientsData, setAdmittedPatientsData] = useState<BedLayout[]>([]);
@@ -31,12 +35,13 @@ const AdmissionsDashboard: React.FC = () => {
   const [refreshFailed, setRefreshFailed] = useState(false);
   const [selectedTab, setSelectedTab] = useState(0);
   const session = useSession();
-  const locationUuid = session.sessionLocation.uuid;
+  const locationUuid = ward.uuid;
   const { maternityDischargeEncounterTypeUuid, adt } = useConfig<ConfigObject>();
   // The login location is the hospital; patients are admitted to its wards (child locations). Every count covers both.
   const { locationUuids } = useAdmissionLocationScope(locationUuid, adt.includeChildLocations, adt.childLocationDepth);
   const scopeKey = locationUuids.join(',');
   const sortedDischargeEncounters = useMemo(() => generateDischargeEncounters(), [dischargeEncounterBundle]);
+
 
   const getPatient = (patients: Patient[]) => {
     if (patients) {
@@ -75,7 +80,7 @@ const AdmissionsDashboard: React.FC = () => {
     setLoading(false);
   };
   const getDashboardData = async () => {
-    const res = await getAdmissionLoactionData(locationUuid);
+    const res = await getAdmissionLoactionData(ward.uuid);
     setDashboardData(res);
     setLoading(false);
   };
@@ -87,7 +92,7 @@ const AdmissionsDashboard: React.FC = () => {
     return parseFloat(((dashboardData.occupiedBeds / dashboardData.totalBeds) * 100).toFixed(2));
   };
   const getAdmittedPatients = async () => {
-    const res = await getAdmittedPatientsData(locationUuid);
+    const res = await getAdmittedPatientsData(ward.uuid);
     setAdmittedPatientsData(res);
     setLoading(false);
   };
@@ -156,6 +161,7 @@ const AdmissionsDashboard: React.FC = () => {
           admissionRequests={admissionRequests ?? []}
           bedLayouts={admittedPatientsData}
           refresh={handleRefresh}
+          ward={ward}
         />
       ),
     },
@@ -191,7 +197,7 @@ const AdmissionsDashboard: React.FC = () => {
       <div className={styles.overview}>
         {/* ---------- Overview bar (same as Triage's "Queue overview") ---------- */}
         <div className={styles.toolbar}>
-          <h5 className={styles.sectionTitle}>Admissions overview</h5>
+          <h5 className={styles.sectionTitle}>{ward.display ?? ''} Admissions overview</h5>
           <LiveStatus
             lastUpdated={lastUpdated}
             failed={refreshFailed}

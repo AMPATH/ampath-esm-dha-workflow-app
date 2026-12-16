@@ -39,7 +39,7 @@ const Root: React.FC = () => {
           <Route path="bookings/daily" element={<DailyBookings />} />
           <Route path="mortuary" element={<Mortuary />} />
           <Route path="service-queue-admin" element={<ServiceQueueAdminDashboard />} />
-          <Route path="admissions-dashboard" element={<AdmissionsDashboard />} />
+         
           <Route path="emt" element={<EmtQueue />} />
            <Route path="claims-admin" element={<ClaimsAdminDashboard />} />
         </Routes>

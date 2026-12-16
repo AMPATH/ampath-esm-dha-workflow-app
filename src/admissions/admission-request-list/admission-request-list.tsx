@@ -17,7 +17,7 @@ import {
   type LocationAttribute,
 } from '../types';
 import AdmitPatientModal from '../modal/admit-patient/admit-patient.modal';
-import { formatDate, launchWorkspace2, showSnackbar, useSession, type Visit } from '@openmrs/esm-framework';
+import { formatDate, launchWorkspace2, Location, showSnackbar, useSession, type Visit } from '@openmrs/esm-framework';
 import CancelAdmissionRequestModal from '../modal/cancel-admission-request/cancel-admission-request';
 import { fetchLocationDetails } from '../admissions.resource';
 import { createVisit } from '../../resources/visit.resource';
@@ -34,9 +34,10 @@ interface AdmissionListProps {
   admissionRequests: FacilityAdmissionRequest[];
   bedLayouts: BedLayout[];
   refresh: () => void;
+  ward: Location;
 }
 
-const AdmissionsRequestList: React.FC<AdmissionListProps> = ({ admissionRequests, bedLayouts, refresh }) => {
+const AdmissionsRequestList: React.FC<AdmissionListProps> = ({ admissionRequests, bedLayouts, refresh, ward }) => {
   const [selectedAdmissionRequest, setSelectedAdmissionRequest] = useState<FacilityAdmissionRequest>();
   const [showAdmitModal, setShowAdmitModal] = useState<boolean>(false);
   const [showCancelAdmissionModal, setShowCancelAdmissionModal] = useState<boolean>(false);
@@ -44,8 +45,7 @@ const AdmissionsRequestList: React.FC<AdmissionListProps> = ({ admissionRequests
   const [, setAdmissionInpatientVisit] = useState<Visit>();
   // const [selectedPaymentMode, setSelectedPaymentMode] = useState<PaymentMode>();
   const [paymentModes, setPaymentModes] = useState<PaymentMode[]>([]);
-  const session = useSession();
-  const locationUuid = session.sessionLocation?.uuid ?? '';
+  const locationUuid = ward.uuid ?? '';
   const selectedPaymentMode = useMemo(() => {
     return paymentModes.find((p) => {
       return p.name === 'SHA';

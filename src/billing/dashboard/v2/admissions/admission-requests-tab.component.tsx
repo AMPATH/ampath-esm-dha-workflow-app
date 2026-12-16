@@ -66,7 +66,7 @@ const AdmissionRequestsTab: React.FC<AdmissionRequestsTabProps> = ({ locationUui
     <div className={styles.panel}>
       {/* `refresh` is how the list reloads after admitting or cancelling one, so it is
           wired to the same fetch rather than to a no-op. */}
-      <AdmissionsRequestList admissionRequests={admissionRequests} bedLayouts={bedLayouts} refresh={load} />
+      
     </div>
   );
 };
