@@ -263,6 +263,14 @@ export type SubmitClaimDto = {
   locationUuid: string;
 };
 
+export type EmergencyClaimSubmitDto = {
+  consentToken: string;
+  invoiceNumber: string;
+  locationUuid: string;
+  dischargeReason: DischargeReasonType;
+  notes?: string;
+};
+
 export enum ClaimCloseReasonType {
   WrongPatient = 'WRONG_PATIENT',
   NoServiceGiven = 'NO_SERVICE_GIVEN',
