@@ -1,10 +1,9 @@
 import React, { useEffect, useState } from 'react';
 import { type EligibilityFilterDto, type HieClientEligibility } from '../../types';
 import { getTagType } from '../../../shared/utils/get-tag-type';
-import { Button, InlineLoading, Tag } from '@carbon/react';
+import { InlineLoading, Tag } from '@carbon/react';
 import { getClientEligibityStatus } from '../../../shared/services/eligibility.resource';
 import styles from './eligibility-tags.scss';
-import ClientEligibilityDetailsModal from '../modal/eligibility-details.modal';
 import { showSnackbar } from '@openmrs/esm-framework';
 interface EligibilityTags {
   crId: string;
@@ -13,7 +12,6 @@ interface EligibilityTags {
 const EligibilityTags: React.FC<EligibilityTags> = ({ crId, locationUuid }) => {
   const [clientEligibility, setClientEligibility] = useState<HieClientEligibility>();
   const [isLoading, setIsLoading] = useState<boolean>(false);
-  const [displayEligibilityDetailsModal, setDisplayEligibilityDetailsModal] = useState<boolean>(false);
   useEffect(() => {
     getPatientEligibilityStatus();
   }, [crId]);
@@ -70,12 +68,6 @@ const EligibilityTags: React.FC<EligibilityTags> = ({ crId, locationUuid }) => {
     }
 
     return true;
-  }
-  function handleModalClose() {
-    setDisplayEligibilityDetailsModal(false);
-  }
-  function showEligibilityDetailsModal() {
-    setDisplayEligibilityDetailsModal(true);
   }
   return (
     <>

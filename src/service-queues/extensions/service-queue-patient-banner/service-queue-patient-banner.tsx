@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import styles from './service-queue-patient-banner.scss';
 import { Button, Tag } from '@carbon/react';
 import { getTagClassByPriority } from '../../../shared/utils/get-tag-type';

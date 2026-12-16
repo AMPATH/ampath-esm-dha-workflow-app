@@ -6,16 +6,7 @@ import {
   type PatientPayment,
   type PatientPaymentsDto,
 } from '../types';
-import {
-  fetchMaternityDiagnosis,
-  fetchPatientBillDetails,
-  fetchPatientBillPayments,
-  fetchPatientDiagnosis,
-  fetchPatientEncounterDiagnosis,
-  fetchPatientVisits,
-  useInvalidatePatientBillDetails,
-  usePatientBillDetails,
-} from '../../../billing-claims.resource';
+import { fetchMaternityDiagnosis, fetchPatientBillPayments, fetchPatientDiagnosis, fetchPatientEncounterDiagnosis, fetchPatientVisits, useInvalidatePatientBillDetails, usePatientBillDetails } from '../../../billing-claims.resource';
 import { ContentSwitcher, Switch, Tab, TabList, TabPanel, TabPanels, Tabs } from '@carbon/react';
 import { showSnackbar } from '@openmrs/esm-framework';
 import VisitPicker from './visit-picker/visit-picker.component';
@@ -48,7 +39,6 @@ const PatientVisitDetailsComponent: React.FC<PatientVisitDetailsComponentProps> 
   const { t } = useTranslation();
   const [patientVisits, setPatientVisits] = useState<PatientBillVisit[]>([]);
   const [selectedVisitUuid, setSelectedVisitUuid] = useState<string>('');
-  const [claimDetails, setClaimDetails] = useState([]);
   const [claimsVisit, setClaimsVisit] = useState<ClaimsVisit>();
   const [patientBillPayments, setPatientBillPayments] = useState<PatientPayment[]>([]);
   const [visitDiagnosis, setVisitDiagnosis] = useState<AmrsVisitDiagnosis[]>([]);
@@ -58,10 +48,9 @@ const PatientVisitDetailsComponent: React.FC<PatientVisitDetailsComponentProps> 
     () => [...visitDiagnosis, ...maternityDiagnosis, ...encounterDiagnosis],
     [visitDiagnosis, maternityDiagnosis, encounterDiagnosis],
   );
-  const [visitDiagnosisLoading, setVisitDiagnosisLoading] = useState<boolean>(true);
-  const [maternityDiagnosisLoading, setMaternityDiagnosisLoading] = useState<boolean>(true);
-  const [encounterDiagnosisLoading, setEncounterDiagnosisLoading] = useState<boolean>(true);
-  const diagnosisLoading = visitDiagnosisLoading || maternityDiagnosisLoading || encounterDiagnosisLoading;
+  const [, setVisitDiagnosisLoading] = useState<boolean>(true);
+  const [, setMaternityDiagnosisLoading] = useState<boolean>(true);
+  const [, setEncounterDiagnosisLoading] = useState<boolean>(true);
   const [consentToken, setConsentToken] = useState<string>('');
   const [selectedTab, setSelectedTab] = useState(0);
   const [selectedBillIndex, setSelectedBillIndex] = useState(0);

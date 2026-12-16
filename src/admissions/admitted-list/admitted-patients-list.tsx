@@ -11,7 +11,6 @@ import {
   TableRow,
 } from '@carbon/react';
 import { type BedLayout } from '../types';
-import BedSwapModal from '../modal/bed-swap/bed-swap.modal';
 import { launchWorkspace2, openmrsFetch, restBaseUrl, useConfig, useSession } from '@openmrs/esm-framework';
 import { type ConfigObject } from '../../config-schema';
 import { getPatientByUuid } from '../admissions.resource';
@@ -26,9 +25,9 @@ interface AdmittedPatientsListProps {
 }
 
 const AdmittedPatientsList: React.FC<AdmittedPatientsListProps> = ({ admittedPatientsData, refresh }) => {
-  const [showBedSwapModal, setShowBedSwapModal] = useState<boolean>(false);
-  const [selectedLayout, setSelectedLayout] = useState<any>();
-  const { maternityDischargeFormUuid, wardDischarge } = useConfig<ConfigObject>();
+  const [, setShowBedSwapModal] = useState<boolean>(false);
+  const [, setSelectedLayout] = useState<any>();
+  const { wardDischarge } = useConfig<ConfigObject>();
   const session = useSession();
 
   if (!admittedPatientsData) {
@@ -40,38 +39,6 @@ const AdmittedPatientsList: React.FC<AdmittedPatientsListProps> = ({ admittedPat
   const handleBedSwapRequest = (layout: BedLayout) => {
     setSelectedLayout(layout);
     setShowBedSwapModal(true);
-  };
-  const handleDischargeRequest = async (layout: any) => {
-    setSelectedLayout(layout);
-
-    if (!layout) {
-      console.error('Layout is null');
-      return;
-    }
-
-    const patientUuid = layout.patientUuid || layout.uuid;
-    if (!patientUuid) {
-      console.error('No patientUuid', layout);
-      return;
-    }
-
-    try {
-      const patientData = await getPatientByUuid(patientUuid);
-      await launchWorkspace2(
-        'admissions-form-entry',
-        {
-          workspaceTitle: 'Maternity Discharge Form',
-          formUuid: maternityDischargeFormUuid,
-          patientUuid,
-        },
-        {
-          patient: patientData,
-          patientUuid,
-        },
-      );
-    } catch (error) {
-      console.error('Failed to fetch patient data:', error);
-    }
   };
   const handleGeneralDischargeRequest = async (layout: any) => {
     setSelectedLayout(layout);
@@ -151,10 +118,6 @@ const AdmittedPatientsList: React.FC<AdmittedPatientsListProps> = ({ admittedPat
     } catch (error) {
       console.error('Failed to fetch patient data:', error);
     }
-  };
-  const handleBedSwapModalClose = () => {
-    setShowBedSwapModal(false);
-    refresh();
   };
 
   const rows =

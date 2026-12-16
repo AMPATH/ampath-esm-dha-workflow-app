@@ -4,27 +4,8 @@ import StatCard from '../shared/ui/stat-card/stat-card.component';
 import AgregateStatCard from '../shared/ui/aggregate-stat-card/aggregate-stat-card';
 import { DataTableSkeleton, SkeletonText, Tab, TabList, TabPanel, TabPanels, Tabs } from '@carbon/react';
 import { type Patient, useConfig, useSession, InPatientPictogram } from '@openmrs/esm-framework';
-import {
-  fetchFacilityEncounterBills,
-  getAdmissionLoactionData,
-  getAdmissionRequests,
-  getAdmittedPatientsData,
-  getDichargedEncounters,
-  fetchFacilityAdmissionRequests,
-  fetchPatientsAwaitingDischarge,
-  acrossLocations,
-  useAdmissionLocationScope,
-} from './admissions.resource';
-import {
-  type Disposition,
-  type AdmissionLocationData,
-  type BedLayout,
-  type FhirEncounter,
-  type FhirEncounterBundle,
-  type FacilityEncounterBill,
-  type FacilityAdmissionRequest,
-  type AwaitingDischargePatientList,
-} from './types';
+import { fetchFacilityEncounterBills, getAdmissionLoactionData, getAdmittedPatientsData, getDichargedEncounters, fetchFacilityAdmissionRequests, fetchPatientsAwaitingDischarge, acrossLocations, useAdmissionLocationScope } from './admissions.resource';
+import { type AdmissionLocationData, type BedLayout, type FhirEncounter, type FhirEncounterBundle, type FacilityEncounterBill, type FacilityAdmissionRequest, type AwaitingDischargePatientList } from './types';
 import AdmittedPatientsList from './admitted-list/admitted-patients-list';
 import AdmissionsRequestList from './admission-request-list/admission-request-list';
 import DischargedList from './discharged-list/discharged-list';
@@ -33,8 +14,6 @@ import { type ConfigObject } from '../config-schema';
 import dayjs from 'dayjs';
 import FacilityAndWorkerSlot from '../shared/ui/facility-worker-slot/facility-worker.component-slot.component';
 import LiveStatus from '../shared/ui/live-status/live-status.component';
-import AdmittedList from './bed-assigment-request/bed-assignment-request-list';
-import BedAssignmentRequestList from './bed-assigment-request/bed-assignment-request-list';
 import ConfiguredUuidWarning from './config/configured-uuid-warning.component';
 
 /** Index of the Admitted tab, opened from the Beds tile's "View admitted" link. */
@@ -43,7 +22,6 @@ const TAB_ADMITTED = 1;
 const AdmissionsDashboard: React.FC = () => {
   const [dashboardData, setDashboardData] = useState<AdmissionLocationData>(null);
   const [admissionRequests, setAdmissionRequests] = useState<FacilityAdmissionRequest[]>([]);
-  const [admissionListData, setAdmissionListData] = useState<Disposition[]>([]);
   const [admittedPatientsData, setAdmittedPatientsData] = useState<BedLayout[]>([]);
   const [facilityBills, setFacilityBills] = useState<FacilityEncounterBill[]>([]);
   const [dischargeEncounterBundle, setDischargeEncounterBundle] = useState<FhirEncounterBundle>();

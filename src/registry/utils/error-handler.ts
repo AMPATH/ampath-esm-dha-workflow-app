@@ -54,11 +54,6 @@ export function getReadableErrorMessage(error: any, fallback = 'Something went w
   return fallback;
 }
 
-export function generateErrorMessage(error: any): string[] {
-  const errors: string[] = [];
-  return errors;
-}
-
 export function getErrorMessages(error: AmrsErrorResponse) {
   const errors = [];
   if (error && error.error) {

@@ -8,7 +8,6 @@ import {
 } from "../../../shared/services/billable-service.resource";
 import { getHieBaseUrl } from "../../../shared/utils/get-base-url";
 import { postJson } from "../../../registry/registry.resource";
-import dayjs from "dayjs";
 import { DrugBatch, DrugFormulation } from "./types";
 
 /**
@@ -63,37 +62,6 @@ export const useOrderBillableItems = (locationUuid: string, drugUuid?: string) =
     }
 }
 
-export const usePatientBills = (patientUuid: string, billStatus: string = 'PENDING') => {
-    const url = `${restBaseUrl}/billing/bill?patientUuid=${patientUuid}&status=${billStatus}&v=custom:(uuid,lineItems,cashPoint,dateCreated)`;
-
-    const {
-        data,
-        error,
-        isLoading,
-        isValidating,
-        mutate: mutated,
-    } = useSWR<{ data: { results: Array<OpenmrsResource> } }>(url, openmrsFetch, {
-        errorRetryCount: 2,
-    });
-
-    const results = data?.data?.results ?? [];
-
-    const today = dayjs().startOf('day');
-
-    const currentDayBills = results.filter((bill) => {
-        const billDate = dayjs(bill?.dateCreated).startOf('day');
-        return billDate.isSame(today);
-    });
-
-    return {
-        currentDayBills,
-        error,
-        isLoading,
-        isValidating,
-        mutated,
-    };
-};
-
 export const useActiveVisitBills = (visitUuid: string | null | undefined) => {
     const representation =
         'custom:(uuid,status,patient:(uuid),lineItems)';
@@ -137,11 +105,6 @@ export const createPatientBill = (payload) => {
 
 export const createBillLineItem = (billUuid: string, payload: { quantity: Number, priceUuid: string }) => {
     const postUrl = `${restBaseUrl}/billing/bill/${billUuid}/lineItem`;
-    return openmrsFetch<{ uuid: string, lineItems: Array<{ lineItemOrder: number; uuid: string }> }>(postUrl, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: payload });
-};
-
-export const updatePatientBill = (billUuid: string, payload) => {
-    const postUrl = `${restBaseUrl}/billing/bill/${billUuid}`;
     return openmrsFetch<{ uuid: string, lineItems: Array<{ lineItemOrder: number; uuid: string }> }>(postUrl, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: payload });
 };
 

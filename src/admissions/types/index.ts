@@ -1,19 +1,4 @@
-import { Concept, Encounter, Obs, Patient, Visit, type Location } from '@openmrs/esm-framework';
-
-export type DispositionType = 'ADMIT' | 'TRANSFER';
-export type DispositionResponse = {
-  results: Disposition[];
-};
-
-export type Disposition = {
-  dispositionLocation: Location;
-  dispositionType: DispositionType;
-  disposition: Concept;
-  dispositionEncounter: Encounter;
-  patient: Patient;
-  dispositionObsGroup: Obs;
-  visit: Visit;
-};
+import { Patient, type Location } from '@openmrs/esm-framework';
 
 export interface BedTag {
   id: number;
@@ -78,10 +63,7 @@ export type AssignBedToPatientDto = {
 
 export interface CancelAdmissionDto extends EncounterDto {}
 
-export interface BedSwapDto extends EncounterDto {}
-
 export interface DischargePatientDto extends EncounterDto {}
-export interface TransferPatientDto extends EncounterDto {}
 export type UnAssignBedDto = {
   patientUuid: string;
   bedId: number;
@@ -215,10 +197,6 @@ export type FacilityAdmissionRequest = {
   visit_type: string;
 };
 
-export type FacilityAdmissionRequestsResp = {
-  results: FacilityAdmissionRequest[];
-};
-
 export const SERVICE_POINT_NAME = 'ADMISSION';
 export const CLAIM_VISIT_START_SERVICE_POINTS_UUID = '49df844d-79c0-40fc-8ca9-c27d6391f647';
 export type LocationAttribute = {
@@ -231,21 +209,6 @@ export type LocationAttribute = {
     resourceVersion: string;
   };
   resourceVersion: string;
-};
-
-export type AdmittedListData = {
-  patient_name: string;
-  national_id: string;
-  cr_id: string;
-  admision_date: string;
-  encounter_type: string;
-  location: string;
-  location_uuid: string;
-  gender: string;
-  age: number;
-  bed_number: string | null;
-  bed_status: string | null;
-  bed_id: string | null;
 };
 
 export type AwaitingDischargePatientList = {

@@ -1,9 +1,9 @@
 import React from 'react';
-import { type DischargePatientDto, type Disposition, type UnAssignBedDto } from '../../types';
+import { type DischargePatientDto, type UnAssignBedDto } from '../../types';
 import { Modal, ModalBody } from '@carbon/react';
 import styles from './discharge-patient.modal.scss';
 import { type ConfigObject } from '../../../config-schema';
-import { type Person, showSnackbar, useConfig, useSession } from '@openmrs/esm-framework';
+import { showSnackbar, useConfig } from '@openmrs/esm-framework';
 import { dischargePatientFromWard, unassignBed } from '../../admissions.resource';
 interface DischargeModalProps {
   open: boolean;
@@ -21,9 +21,7 @@ const DischargeModal: React.FC<DischargeModalProps> = ({
   onModalClose,
   onDischarge,
 }) => {
-  const session = useSession();
   const { adt } = useConfig<ConfigObject>();
-  const location = session.sessionLocation;
   const handleDischarge = async () => {
     try {
       const dischargeDto = generateDischargePatientRequestDto();

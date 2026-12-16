@@ -42,7 +42,6 @@ interface facilityBillsProps {
 }
 const FacilityBillsV3: React.FC<facilityBillsProps> = ({ billingDate, locationUuid, onDateChange }) => {
   const [facilityBills, setFacilityBills] = useState<PatientBill[]>([]);
-  const [search, setSearch] = useState<string>('');
   const [selectedStatus, setSelectedStatus] = useState<string>('');
   const [searchString, setSearchString] = useState<string>();
   const [loading, setLoading] = useState<boolean>(false);

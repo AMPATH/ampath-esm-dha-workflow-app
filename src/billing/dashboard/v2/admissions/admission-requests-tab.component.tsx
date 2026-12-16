@@ -1,5 +1,4 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { DataTableSkeleton } from '@carbon/react';
 import { type BedLayout, type FacilityAdmissionRequest } from '../../../../admissions/types';
 import { fetchFacilityAdmissionRequests, getAdmittedPatientsData } from '../../../../admissions/admissions.resource';
 import AdmissionsRequestList from '../../../../admissions/admission-request-list/admission-request-list';

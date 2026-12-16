@@ -19,14 +19,11 @@ import {
 import {
   ArrowRight,
   CheckmarkFilled,
-  CheckmarkOutline,
   CloudUpload,
   Hospital,
-  // FingerprintRecognition,
   Information,
   PendingFilled,
   Renew,
-  // ScanDisabled,
   WarningAltFilled,
 } from '@carbon/react/icons';
 import { type Patient, showSnackbar } from '@openmrs/esm-framework';
@@ -36,9 +33,8 @@ import styles from './workflow-drawer.component.scss';
 import { type HieClient, type RequestCustomOtpDto, type Scheme } from '../types';
 import { getClientEligibityStatus } from '../../shared/services/eligibility.resource';
 import { isActiveScheme } from '../insurance-payment-mode.util';
-import { maskCrNumber, maskExceptFirstAndLast } from '../utils/mask-data';
+import { maskCrNumber } from '../utils/mask-data';
 import OtpVerificationStep from './otp-verification-step.component';
-import EmrCompare from './emr-compare.component';
 import EmrCreatePreview from './emr-create-preview.component';
 import {
   // getBiometricCaptureUrl,
@@ -82,10 +78,6 @@ const OTP_EXPIRY_SECONDS = 300; // 5 minutes
 // Where the patient is sent first, and the rooms available for each category.
 const PATIENT_CATEGORIES = ['Triage', 'Walk-in', 'CCC'];
 const WALK_IN_ROOMS = [];
-
-// Payment modes that are direct payment (not insurance schemes) — excluded from
-// the insurance-scheme list.
-const NON_INSURANCE_PAYMENT_MODES = /cash|mpesa|m-pesa|waiver/i;
 
 // OpenMRS visit types (searchable).
 const VISIT_TYPE_OPTIONS = ['Outpatient', 'Inpatient', 'Emergency'];
@@ -222,13 +214,13 @@ const WorkflowDrawer: React.FC<WorkflowDrawerProps> = ({
 }) => {
   const [phase, setPhase] = useState<Phase>('otp');
   const [pendingEmrAction, setPendingEmrAction] = useState<'create' | 'sync' | null>(null);
-  const [isOtpWhitelisted, setIsOtpWhitelisted] = useState(false);
+  const [, setIsOtpWhitelisted] = useState(false);
   const [consent, setConsent] = useState(false);
   const [otpSkipped, setOtpSkipped] = useState(false);
   // const [launchingBiometric, setLaunchingBiometric] = useState(false);
   // const [biometricUrl, setBiometricUrl] = useState<string | null>(null);
   // Retained for the commented biometric/OTP whitelist workflow below.
-  const [failCount, setFailCount] = useState(0);
+  const [failCount] = useState(0);
   const [checkingWhitelist, setCheckingWhitelist] = useState(false);
   const [submittingWhitelist, setSubmittingWhitelist] = useState(false);
   const [showWhitelistForm, setShowWhitelistForm] = useState(false);
@@ -496,57 +488,6 @@ const WorkflowDrawer: React.FC<WorkflowDrawerProps> = ({
   if (!open || !client) {
     return null;
   }
-
-  const fullName = `${client.first_name} ${maskExceptFirstAndLast(client.middle_name)} ${maskExceptFirstAndLast(
-    client.last_name,
-  )}`;
-
-  // Selected person shown as a patient header: initials avatar (colour-coded by
-  // type) + name and type on one line, CR number on a subtle second line.
-  const isPrincipal = clientType === 'Principal';
-  const initials = `${client.first_name?.[0] ?? ''}${client.last_name?.[0] ?? ''}`.toUpperCase();
-  const clientStrip = (
-    <div className={styles.patientStrip}>
-      <span className={`${styles.patientAvatar} ${isPrincipal ? styles.avatarPrincipal : styles.avatarDependant}`}>
-        {initials}
-      </span>
-      <div className={styles.patientInfo}>
-        <div className={styles.patientLine1}>
-          <span className={styles.patientName}>{fullName}</span>
-          {clientType ? (
-            <Tag type={isPrincipal ? 'blue' : 'teal'} size="sm">
-              {clientType}
-            </Tag>
-          ) : null}
-        </div>
-        <span className={styles.patientCr}>CR · {maskCrNumber(client.id)}</span>
-      </div>
-    </div>
-  );
-
-  // The single action button on the EMR status card. Clicking it opens a focused
-  // confirmation dialog (emrConfirmModal) rather than expanding the card inline.
-  const emrActionArea = (kind: 'create' | 'sync') => {
-    const handler = kind === 'create' ? onCreatePatient : onSyncPatient;
-    if (!handler) {
-      return null;
-    }
-    return kind === 'create' ? (
-      <Button kind="primary" size="sm" onClick={() => setPendingEmrAction('create')}>
-        Create in EMR
-      </Button>
-    ) : (
-      <Button
-        kind="tertiary"
-        size="sm"
-        renderIcon={Renew}
-        disabled={syncingAmrs}
-        onClick={() => setPendingEmrAction('sync')}
-      >
-        {syncingAmrs ? 'Syncing…' : 'Sync'}
-      </Button>
-    );
-  };
 
   // Focused confirmation dialog for the create / sync EMR actions.
   const emrConfirmModal = (

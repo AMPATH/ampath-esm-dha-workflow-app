@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { Button, Dropdown, InlineLoading, Modal, Tag } from '@carbon/react';
 import { DocumentPdf, TrashCan, View } from '@carbon/react/icons';
 import { showSnackbar } from '@openmrs/esm-framework';
@@ -11,7 +11,6 @@ import WardDischargeSummary, {
   PAGED_PDF_LAYOUT,
 } from '../../../../admissions/ward-discharge/discharge-summary-attachment.component';
 import { renderElementToPdf } from '../../../../shared/utils/download-element-as-pdf';
-import { type VisitIntervention } from '../types';
 import { billingDateToVisitDate, GENERATABLE_DOC_TYPES, type PreauthInterventionProps } from './preauth.resource';
 import styles from './preauth.workspace.scss';
 
@@ -87,24 +86,6 @@ const PreauthAttachments: React.FC<Props> = ({
   const invoiceRef = useRef<HTMLDivElement>(null);
   const wardDischargeRef = useRef<HTMLDivElement>(null);
   const finalBillRef = useRef<HTMLDivElement>(null);
-
-  const claimIntervention = useMemo(
-    () =>
-      ({
-        id: intervention.code,
-        intervention_code: intervention.code,
-        intervention_name: intervention.name ?? intervention.code,
-        applicable_document_types: (intervention.applicableDocumentTypes ??
-          []) as VisitIntervention['applicable_document_types'],
-        requires_surgical_preauth: !!intervention.requiresSurgicalPreauth,
-        requires_renal_preauth: !!intervention.requiresRenalPreauth,
-        requires_oncology_preauth: !!intervention.requiresOncologyPreauth,
-        requires_radiology_preauth: !!intervention.requiresRadiologyPreauth,
-        requires_optical_preauth: !!intervention.requiresOpticalPreauth,
-        required_preauth_document_types: intervention.requiredPreauthDocumentTypes ?? [],
-      }) as VisitIntervention,
-    [intervention],
-  );
 
   // The discharge summary is the one from the admission covering the bill date (today if unknown).
   const patientUuid = typeof billItem.patient_uuid === 'string' ? billItem.patient_uuid : '';

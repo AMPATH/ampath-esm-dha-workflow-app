@@ -5,7 +5,6 @@ import { type QueueRoom } from '../../../../types/types';
 import styles from './queue-room-list.scss';
 import { Button, IconButton, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@carbon/react';
 import { Add, Delete, Edit } from '@carbon/react/icons';
-import EditQueueModal from '../../queue/modal/edit-queue/edit-queue.modal';
 import CreateQueueRoomModal from '../modal/create-queue-room/create-queue-room.modal';
 import EditQueueRoomModal from '../modal/edit-queue-room/edit-queue-room.modal';
 interface QueueRoomListProps {}

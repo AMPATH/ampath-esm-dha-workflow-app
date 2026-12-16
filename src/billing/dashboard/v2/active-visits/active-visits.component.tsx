@@ -73,9 +73,6 @@ const waitingTagType = (mins: number): 'green' | 'magenta' | 'red' =>
 const ActiveVisits: React.FC<{ date?: string; onDateChange?: (value: string) => void }> = ({ date, onDateChange }) => {
   const [searchString, setSearchString] = useState('');
   const { isLoading, visits: pendingVisits } = usePendingClearanceVisits(date);
-  const [patientUuid, setPatientUuid] = useState('');
-  const [visitUuid, setVisitUuid] = useState('');
-  const [visitTypeUuid, setVisitTypeUuid] = useState('');
   const { t } = useTranslation();
 
   const columns = [

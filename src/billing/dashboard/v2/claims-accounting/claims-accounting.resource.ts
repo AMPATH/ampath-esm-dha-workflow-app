@@ -261,77 +261,7 @@ let CLAIMS: ShaClaim[] = [
   },
 ];
 
-/**
- * Claim lifecycle tabs, ordered as a workflow: a claim is drafted, submitted and
- * sits Pending a payer decision, then lands in Approved (awaiting remittance),
- * Rejected (payer declined) or Needs resubmission (recalled to correct), and finally
- * Paid once a remittance settles it. Each tab maps to one or more claim statuses.
- */
-export const CLAIM_TABS: { key: string; label: string; statuses: ClaimStatus[] }[] = [
-  { key: 'draft', label: 'Drafts', statuses: ['DRAFT'] },
-  { key: 'pending', label: 'Pending', statuses: ['PREAUTH_PENDING', 'SUBMITTED'] },
-  { key: 'approved', label: 'Approved', statuses: ['APPROVED'] },
-  { key: 'rejected', label: 'Rejected', statuses: ['REJECTED'] },
-  { key: 'resubmission', label: 'Needs resubmission', statuses: ['RECALLED'] },
-  { key: 'remittances', label: 'Paid', statuses: ['PAID'] },
-];
-
 export async function getClaimsByStatuses(statuses: ClaimStatus[]): Promise<ShaClaim[]> {
   await wait(300);
   return CLAIMS.filter((c) => statuses.includes(c.status)).sort((a, b) => (a.updatedAt < b.updatedAt ? 1 : -1));
-}
-
-export async function getClaimCounts(): Promise<Record<string, number>> {
-  await wait(50);
-  const counts: Record<string, number> = {};
-  for (const tab of CLAIM_TABS) {
-    counts[tab.key] = CLAIMS.filter((c) => tab.statuses.includes(c.status)).length;
-  }
-  return counts;
-}
-
-/** Insert a claim built by the claim-creation workspace into the store. */
-export function pushClaim(claim: ShaClaim): void {
-  CLAIMS = [claim, ...CLAIMS];
-}
-
-/** GET claims paid by a given remittance. */
-export async function getClaimsPaidByRemittance(ref: string): Promise<ShaClaim[]> {
-  await wait(250);
-  return CLAIMS.filter((c) => c.remittanceRef === ref);
-}
-
-/** Recall a submitted claim so it can be corrected and resubmitted. */
-export async function recallClaim(id: string, reason: string): Promise<void> {
-  await wait(400);
-  CLAIMS = CLAIMS.map((c) =>
-    c.id === id
-      ? {
-          ...c,
-          status: 'RECALLED',
-          rejectionReason: reason || 'Recalled by accounts for correction.',
-          updatedAt: new Date().toISOString(),
-          timeline: [...c.timeline, { at: new Date().toISOString(), label: 'Recalled for correction', by: 'You' }],
-        }
-      : c,
-  );
-}
-
-/** Resubmit a recalled or rejected claim after corrections. */
-export async function resubmitClaim(id: string, note: string): Promise<void> {
-  await wait(500);
-  CLAIMS = CLAIMS.map((c) =>
-    c.id === id
-      ? {
-          ...c,
-          status: 'SUBMITTED',
-          rejectionReason: undefined,
-          updatedAt: new Date().toISOString(),
-          timeline: [
-            ...c.timeline,
-            { at: new Date().toISOString(), label: `Resubmitted to SHA${note ? ` — ${note}` : ''}`, by: 'You' },
-          ],
-        }
-      : c,
-  );
 }

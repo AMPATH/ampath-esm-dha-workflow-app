@@ -2,7 +2,7 @@ import React from 'react';
 import { DataTable, Table, TableHead, TableRow, TableHeader, TableBody, TableCell } from '@carbon/react';
 import { useTranslation } from 'react-i18next';
 import type { MappedBill } from '../../types';
-import { formatDate, useConfig } from '@openmrs/esm-framework';
+import { formatDate } from '@openmrs/esm-framework';
 import { convertToCurrency } from '../../helpers';
 
 type PaymentHistoryProps = {

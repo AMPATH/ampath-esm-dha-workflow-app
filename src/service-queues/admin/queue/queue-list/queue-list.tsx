@@ -1,8 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { type Queue } from '../../../../types/types';
 import { Button, IconButton, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@carbon/react';
-import { showNotification, showSnackbar, useSession } from '@openmrs/esm-framework';
-import { deleteQueue, getQueuesByLocationUuid, useQueues } from '../../../service-queues.resource';
+import { showSnackbar, useSession } from '@openmrs/esm-framework';
+import { deleteQueue, getQueuesByLocationUuid } from '../../../service-queues.resource';
 import styles from './queue-list.scss';
 import CreateQueueModal from '../modal/create-queue/create-queue.modal';
 import { Add, Delete, Edit } from '@carbon/react/icons';

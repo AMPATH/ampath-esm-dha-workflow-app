@@ -1,17 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import dayjs from 'dayjs';
-import {
-  Button,
-  ButtonSet,
-  ComboBox,
-  InlineNotification,
-  Select,
-  SelectItem,
-  SkeletonText,
-  Tag,
-  TextInput,
-  TextInputSkeleton,
-} from '@carbon/react';
+import { Button, ButtonSet, ComboBox, InlineNotification, Select, SelectItem, SkeletonText, Tag, TextInputSkeleton } from '@carbon/react';
 import styles from './send-to-triage.modal.scss';
 import {
   useSession,
@@ -25,42 +14,14 @@ import {
   OpenmrsResource,
   type DefaultWorkspaceProps,
 } from '@openmrs/esm-framework';
-import {
-  type HieClient,
-  type CreateVisitDto,
-  type QueueEntryDto,
-  type ServiceQueue,
-  PaymentDetail,
-  type VisitAttribute,
-  HieIdentificationType,
-  UpdateVisitDto,
-  type Scheme,
-} from '../../types';
-import { createQueueEntry, getFacilityServiceQueues } from '../../../resources/queue.resource';
-import { QUEUE_PRIORITIES_UUIDS, QUEUE_STATUS_UUIDS } from '../../../shared/constants/concepts';
+import { type HieClient, PaymentDetail, type VisitAttribute, HieIdentificationType, UpdateVisitDto, type Scheme } from '../../types';
 import { updateVisit } from '../../../resources/visit.resource';
-import {
-  createBill,
-  createOrderBillInHie,
-  fetchBillableServices,
-  fetchCashPoints,
-  fetchPaymentModes,
-  updateBillLineItem,
-} from '../../../shared/services/billing.resource';
-import {
-  type ServicePrice,
-  type BillableService,
-  type PaymentMode,
-  type CreateBillDto,
-  type CashPoint,
-  type CreateOrderEncounterDto,
-} from '../../../shared/types';
+import { createBill, createOrderBillInHie, fetchBillableServices, fetchCashPoints, updateBillLineItem } from '../../../shared/services/billing.resource';
+import { type ServicePrice, type BillableService, type CreateBillDto, type CashPoint, type CreateOrderEncounterDto } from '../../../shared/types';
 import { PatientCategories } from '../../../shared/constants/patient-category';
 import { VisitTypeUuids } from '../../../shared/constants/visit-types';
 import { type Bill } from '../../../billing/types';
 import { fetchPatientBills } from '../../../billing/invoice/bill.resource';
-import { type QueueEntry } from '../../../types/types';
-import { getActiveQueueEntryByPatientUuid } from '../../../service-queues/service-queues.resource';
 import { createOrderEncounter, getOrder } from '../../../shared/services/encounters.resource';
 import { type ConfigObject } from '../../../config-schema';
 import {
@@ -73,7 +34,6 @@ import {
 import { getPaymentMode, getServiceType } from '../../../shared/services/claims.resource';
 import { getClientEligibityStatus } from '../../../shared/services/eligibility.resource';
 import { getActiveSchemePaymentModeUuids, isShaPaymentModeUuid } from '../../insurance-payment-mode.util';
-import PaymentMethodComponent from './payment-method.component';
 import ClaimsConsentExtension from '../otp-verification-modal/extension/claims-consent.extension';
 import { type Order } from '@openmrs/esm-patient-common-lib';
 import { useRegistrationBillableServices } from '../../../shared/services/registration-billable-services.resource';
@@ -129,7 +89,7 @@ const SendToQueueModal: React.FC<SendToQueueModalProps> = ({
   initialUnitPriceUuid,
 }) => {
   const { patient, isLoading: isLoadingPatient } = usePatient(patientUuid);
-  const [selectedPatientType, setSelectedPatientType] = useState<string>();
+  const [selectedPatientType] = useState<string>();
   const [cashPoints, setCashPoints] = useState<CashPoint[]>([]);
   const [cashPointsLoaded, setCashPointsLoaded] = useState(false);
   const [selectedCashPoint, setSelectedCashPoint] = useState<CashPoint>(null);
@@ -139,7 +99,7 @@ const SendToQueueModal: React.FC<SendToQueueModalProps> = ({
   const [eligibilityLoading, setEligibilityLoading] = useState(false);
   const [filteredBillableServices, setFilteredBillableServices] = useState<ServicePrice[]>(null);
   const [selectedBillableService, setSelectedBillableService] = useState<ServicePrice | null>(null);
-  const [selectedPatientCategory, setSelectedPatientCategory] = useState<string>('');
+  const [, setSelectedPatientCategory] = useState<string>('');
   const [patientBills, setPatientBills] = useState<Bill[]>([]);
   const [billCreated, setBillCreated] = useState<boolean>(false);
   const [createdBillResponse, setCreatedBillResponse] = useState<{
@@ -171,7 +131,6 @@ const SendToQueueModal: React.FC<SendToQueueModalProps> = ({
     mobileMoneyPaymentModeUuid,
     outPatientCareSettingUuid,
     orderEncounterTypeUuid,
-    registrationServicequeues,
     shaPaymentModes,
   } = useConfig<ConfigObject>();
 
@@ -590,30 +549,6 @@ const SendToQueueModal: React.FC<SendToQueueModalProps> = ({
       setLoading(false);
     }
   };
-  const generateAddToTriageDto = (newVisit: Visit): QueueEntryDto => {
-    const payload: QueueEntryDto = {
-      visit: {
-        uuid: newVisit.uuid,
-      },
-      queueEntry: {
-        status: {
-          uuid: QUEUE_STATUS_UUIDS.WAITING_UUID,
-        },
-        priority: {
-          uuid: QUEUE_PRIORITIES_UUIDS.NORMAL_PRIORITY_UUID,
-        },
-        queue: {
-          uuid: '', //selectedServiceQueue,
-        },
-        patient: {
-          uuid: patientUuid,
-        },
-        startedAt: newVisit.startDatetime,
-        sortWeight: 0,
-      },
-    };
-    return payload;
-  };
 
   const billableServicesHandler = (selectedBillableServiceUuid: string) => {
     const sB = servicePrices.find((sp) => {
@@ -645,16 +580,6 @@ const SendToQueueModal: React.FC<SendToQueueModalProps> = ({
       });
     });
     return isValid;
-  };
-  const cashPointsHandler = (selectedCashPointUuid: string) => {
-    const selectedCashPoint = cashPoints.find((cp) => {
-      return cp.uuid === selectedCashPointUuid;
-    });
-    setSelectedCashPoint(selectedCashPoint);
-  };
-  const patientTypeHandler = (selectedPatientType: { selectedItem: { id: string; text: string } }) => {
-    const pt = selectedPatientType.selectedItem.id;
-    setSelectedPatientType(pt);
   };
   const patientCategoryHandler = (categoryUuid: string) => {
     setSelectedPatientCategory(categoryUuid);

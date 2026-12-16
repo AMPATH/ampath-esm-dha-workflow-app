@@ -19,7 +19,7 @@ import {
   DatePickerInput,
 } from '@carbon/react';
 import { Money, WarningAlt, CheckmarkFilled, Hospital, PendingFilled, Receipt, Calendar } from '@carbon/react/icons';
-import { ConfigurableLink, navigate } from '@openmrs/esm-framework';
+import { ConfigurableLink } from '@openmrs/esm-framework';
 import { spacing05 } from '@carbon/themes';
 import './billingTotalsRow.component.scss';
 import { fetchBillsByDate } from '../api/billing.api';
@@ -132,14 +132,6 @@ const headers = [
   { key: 'total', header: 'Amount' },
   { key: 'status', header: 'Status' },
   { key: 'items', header: 'Billed Items' },
-];
-
-const claimHeaders = [
-  { key: 'patient', header: 'Patient' },
-  { key: 'scheme', header: 'Scheme' },
-  { key: 'total', header: 'Amount' },
-  { key: 'date', header: 'Created' },
-  { key: 'actions', header: 'Actions' },
 ];
 
 const StatTile = ({
@@ -395,11 +387,6 @@ const BillingTotalsRow: React.FC = () => {
       paid: billsForDate.filter((b) => b.status === 'PAID').length,
       submittedClaims: billsForDate.filter((b) => b.status === 'CLAIM_SUBMITTED').length,
     }),
-    [billsForDate],
-  );
-
-  const revenueToday = useMemo(
-    () => billsForDate.filter((b) => b.status === 'PAID').reduce((sum, b) => sum + Number(b.total), 0),
     [billsForDate],
   );
 

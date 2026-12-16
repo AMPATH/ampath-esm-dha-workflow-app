@@ -1,6 +1,6 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import dayjs from 'dayjs';
-import { Button, Modal, ModalBody, Row, Select, SelectItem, TextInput } from '@carbon/react';
+import { Modal, ModalBody, Row, Select, SelectItem, TextInput } from '@carbon/react';
 import { submitClaim } from '../../../../../billing-claims.resource';
 import { showSnackbar, type Patient } from '@openmrs/esm-framework';
 import { DischargeReasonType, type ClaimsVisit, type SubmitClaimDto } from '../../../types';

@@ -1,150 +1,11 @@
 import React, { useEffect, useState } from 'react';
-import {
-  Button,
-  Tab,
-  TabList,
-  TabPanel,
-  TabPanels,
-  Tabs,
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-  Tag,
-} from '@carbon/react';
-import { CheckmarkOutline } from '@carbon/react/icons';
-import { showSnackbar, useSession } from '@openmrs/esm-framework';
+import { Tab, TabList, TabPanel, TabPanels, Tabs } from '@carbon/react';
+import { useSession } from '@openmrs/esm-framework';
 import styles from './clearance.component.scss';
 
-import {
-  clearConsultation,
-  getClearanceCounts,
-  getConsultationClearances,
-  type ClearanceStatus,
-  type ConsultationClearance,
-} from '../../../../shared/services/consultation-clearance.resource';
-import TableToolbar from '../shared/table-toolbar.component';
-import EmptyState from '../shared/empty-state.component';
+import { getClearanceCounts } from '../../../../shared/services/consultation-clearance.resource';
 import { usePendingClearanceVisits } from '../active-visits/active-visits.resource';
 import CashPatients from './cash.component';
-import TableSkeleton from '../shared/table-skeleton.component';
-
-const money = (n: number) => (n > 0 ? `KES ${n.toLocaleString('en-KE')}` : 'Waived');
-
-const ClearanceTable: React.FC<{
-  status: ClearanceStatus;
-  locationUuid: string;
-  reloadKey: number;
-  onCleared: () => void;
-  date?: string;
-}> = ({ status, locationUuid, reloadKey, onCleared, date }) => {
-  const [rows, setRows] = useState<ConsultationClearance[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [clearingId, setClearingId] = useState<string>('');
-  const [search, setSearch] = useState('');
-
-  useEffect(() => {
-    let active = true;
-    setLoading(true);
-    getConsultationClearances(status, locationUuid)
-      .then((data) => active && setRows(data))
-      .finally(() => active && setLoading(false));
-    return () => {
-      active = false;
-    };
-  }, [status, locationUuid, reloadKey]);
-
-  const clear = async (id: string) => {
-    setClearingId(id);
-    try {
-      await clearConsultation(id);
-      showSnackbar({ kind: 'success', title: 'Cleared', subtitle: 'Patient can now be seen at the queue.' });
-      onCleared();
-    } finally {
-      setClearingId('');
-    }
-  };
-
-  if (loading) {
-    return <TableSkeleton columns={6} />;
-  }
-  const dateMatched = rows
-    .filter((r) => !date || new Date(r.createdAt).toLocaleDateString('en-CA') === date)
-    // Awaiting payment is the CASH queue — SHA patients are cleared via their SHA
-    // claim under "Pending clearance", never here. Defensive net for any legacy record.
-    .filter((r) => status !== 'AWAITING_PAYMENT' || !/sha|shif/i.test(r.payer));
-  if (dateMatched.length === 0) {
-    return (
-      <EmptyState
-        message={status === 'AWAITING_PAYMENT' ? 'No patients awaiting clearance.' : 'No cleared patients yet.'}
-      />
-    );
-  }
-
-  const term = search.trim().toLowerCase();
-  const filtered = dateMatched.filter(
-    (r) => !term || `${r.patientName} ${r.queue} ${r.payer}`.toLowerCase().includes(term),
-  );
-
-  return (
-    <>
-      <TableToolbar
-        id={`clearance-${status}`}
-        search={search}
-        onSearch={setSearch}
-        searchPlaceholder="Search patient, queue or payer…"
-      />
-      {filtered.length === 0 ? (
-        <EmptyState message="No clearances match your search." />
-      ) : (
-        <div className={styles.tableCard}>
-          <Table size="sm" aria-label="clearance" useZebraStyles>
-            <TableHead>
-              <TableRow>
-                <TableHeader>Patient</TableHeader>
-                <TableHeader>Queue</TableHeader>
-                <TableHeader>Visit type</TableHeader>
-                <TableHeader>Payer</TableHeader>
-                <TableHeader className={styles.numCol}>Consultation fee</TableHeader>
-                <TableHeader>{status === 'AWAITING_PAYMENT' ? 'Action' : 'Status'}</TableHeader>
-              </TableRow>
-            </TableHead>
-            <TableBody>
-              {filtered.map((r) => (
-                <TableRow key={r.id}>
-                  <TableCell>{r.patientName}</TableCell>
-                  <TableCell>{r.queue}</TableCell>
-                  <TableCell>{r.visitType}</TableCell>
-                  <TableCell>{r.payer}</TableCell>
-                  <TableCell className={styles.numCol}>{money(r.amount)}</TableCell>
-                  <TableCell>
-                    {status === 'AWAITING_PAYMENT' ? (
-                      <Button
-                        kind="primary"
-                        size="sm"
-                        renderIcon={CheckmarkOutline}
-                        disabled={clearingId === r.id}
-                        onClick={() => clear(r.id)}
-                      >
-                        {clearingId === r.id ? 'Clearing…' : 'Mark paid & release'}
-                      </Button>
-                    ) : (
-                      <Tag size="sm" type="green">
-                        Cleared · at queue
-                      </Tag>
-                    )}
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </div>
-      )}
-    </>
-  );
-};
 
 const Clearance: React.FC<{
   onChange?: () => void;
@@ -155,9 +16,9 @@ const Clearance: React.FC<{
 }> = ({ onChange, pendingTab, initialTab, navNonce, date }) => {
   const session = useSession();
   const locationUuid = session?.sessionLocation?.uuid ?? '';
-  const [reloadKey, setReloadKey] = useState(0);
-  const [counts, setCounts] = useState<{ awaiting: number }>({ awaiting: 0 });
-  const [loadingCounts, setLoadingCounts] = useState(true);
+  const [reloadKey] = useState(0);
+  const [, setCounts] = useState<{ awaiting: number }>({ awaiting: 0 });
+  const [, setLoadingCounts] = useState(true);
   const [tabIndex, setTabIndex] = useState(0);
   const [cashPatientsCount, setCashPatientsCount] = useState(0);
   const [loadingCashPatientsCount, setLoadingCashPatientsCount] = useState(true);
@@ -166,11 +27,6 @@ const Clearance: React.FC<{
 
   // Order of the sub-tabs (the "pending" tab only exists when pendingTab is passed).
   const tabKeys = [...(pendingTab ? ['pending'] : []), 'awaiting'];
-
-  const refresh = () => {
-    setReloadKey((k) => k + 1);
-    onChange?.();
-  };
 
   useEffect(() => {
     let active = true;

@@ -39,7 +39,7 @@ const BiometricsVerificationModal: React.FC<BiometricsVerificationModalProps> = 
   const iframeRef = React.useRef<HTMLIFrameElement | null>(null);
   const [biometricIframeUrl, setBiometricIframeUrl] = useState<string>('');
   const [workstationId, setWorkstationId] = useState<string>('');
-  const [authGuid, setAuthGuid] = useState<string>();
+  const [, setAuthGuid] = useState<string>();
   const session = useSession();
   const locationUuid = session.sessionLocation?.uuid;
 

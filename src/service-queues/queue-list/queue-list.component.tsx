@@ -248,26 +248,10 @@ const QueueList: React.FC<QueueListProps> = ({
   const session = useSession();
   const locationUuid = session?.sessionLocation?.uuid ?? '';
 
-  const [clearances, setClearances] = useState<ConsultationClearance[]>([]);
+  const [, setClearances] = useState<ConsultationClearance[]>([]);
   useEffect(() => {
     getConsultationClearances(undefined, locationUuid).then(setClearances);
   }, [locationUuid, queueEntries]);
-
-  // Match a queue entry to its consultation-clearance record (by CR number in the
-  // identifiers, else by name overlap).
-  const clearanceFor = (qe: QueueEntryResult): ConsultationClearance | undefined => {
-    const nameTokens = `${qe.family_name} ${qe.middle_name} ${qe.given_name}`
-      .toLowerCase()
-      .split(/\s+/)
-      .filter((t) => t && t !== 'null');
-    return clearances.find((c) => {
-      if (qe.identifiers && c.crNumber && qe.identifiers.includes(c.crNumber)) {
-        return true;
-      }
-      const cTokens = c.patientName.toLowerCase().split(/\s+/).filter(Boolean);
-      return cTokens.filter((t) => nameTokens.includes(t)).length >= 2;
-    });
-  };
 
   const provider = session?.currentProvider ?? null;
   const providerUuid = provider?.uuid;

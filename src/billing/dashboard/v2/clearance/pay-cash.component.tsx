@@ -1,18 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import {
-  Button,
-  InlineNotification,
-  Modal,
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-  TableSelectAll,
-  TableSelectRow,
-  Tile,
-} from '@carbon/react';
+import { Button, InlineNotification, Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableSelectAll, TableSelectRow, Tile } from '@carbon/react';
 
 import { showSnackbar, Workspace2, type Workspace2DefinitionProps } from '@openmrs/esm-framework';
 import { type PendingLineItem } from '../types';
@@ -45,7 +32,6 @@ const PayCashComponent: React.FC<Workspace2DefinitionProps<PayCashComponentProps
     onPaymentSuccess,
   } = workspaceProps ?? ({} as PayCashComponentProps);
   const [selectedRows, setSelectedRows] = useState<number[]>([]);
-  const [amountTendered, setAmountTendered] = useState(0);
   const [isProcessing, setIsProcessing] = useState(false);
 
   const toggleRow = (index: number) => {
@@ -102,7 +88,7 @@ const PayCashComponent: React.FC<Workspace2DefinitionProps<PayCashComponentProps
     setIsProcessing(true);
 
     try {
-      const paymentResponses = await Promise.all(selectedLineItems.map((item) => payForBillItem(item)));
+      await Promise.all(selectedLineItems.map((item) => payForBillItem(item)));
 
       // const statusResponses = await Promise.all(
       //   selectedLineItems.map((item) => updateBillItemStatus(billUuid, item.bill_item_uuid, cashModeUuid)),

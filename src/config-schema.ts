@@ -838,11 +838,6 @@ export interface ShrResourceTypeConfig {
   categoryCode?: string;
 }
 
-export type Config = {
-  casualGreeting: boolean;
-  whoToGreet: Array<string>;
-};
-
 export interface ConfigObject {
   // priorityConfigs: Array<PriorityConfig>;
   appointmentStatuses: Array<string>;
@@ -1011,6 +1006,3 @@ export interface ShaPaymentModes {
   shif: string;
   pomsf: string;
 }
-
-const queueEntryActions = ['move', 'call', 'edit', 'transition', 'signOff', 'remove', 'delete', 'undo'] as const;
-export type QueueEntryAction = (typeof queueEntryActions)[number];

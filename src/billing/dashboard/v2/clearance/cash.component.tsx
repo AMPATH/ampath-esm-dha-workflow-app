@@ -18,7 +18,7 @@ interface CashPatientsProps {
 
 const CashPatients: React.FC<CashPatientsProps> = ({ billingDate, onCountChange, onLoadingChange }) => {
   const [cashPatients, setCashPatients] = useState<ActiveCashVisit[]>([]);
-  const [pendingBillItems, setPendingBillItems] = useState<PendingBillLineItems[]>([]);
+  const [pendingBillItems] = useState<PendingBillLineItems[]>([]);
   const [loading, setLoading] = useState(true);
 
   const session = useSession();

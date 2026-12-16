@@ -1,7 +1,6 @@
 import React from 'react';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@carbon/react';
 import { type ClaimVisit } from '../../types';
-import { formatDate } from '@openmrs/esm-framework';
 
 interface BillingAndClaimsPatientChartProps {
   claimVisits: ClaimVisit[];

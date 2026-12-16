@@ -1,5 +1,5 @@
-import React, { useEffect, useState } from 'react';
-import { ExtensionSlot, WorkspaceContainer } from '@openmrs/esm-framework';
+import React from 'react';
+import { ExtensionSlot } from '@openmrs/esm-framework';
 import FacilityAndWorkerSlot from '../shared/ui/facility-worker-slot/facility-worker.component-slot.component';
 import styles from './appointments.component.scss';
 

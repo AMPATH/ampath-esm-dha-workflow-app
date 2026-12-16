@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Modal, ModalBody, Select, SelectItem, TextInput } from '@carbon/react';
 import styles from './close-claim.modal.scss';
-import { addClaimItem, closeClaim } from '../../../../../billing-claims.resource';
+import { closeClaim } from '../../../../../billing-claims.resource';
 import { showSnackbar } from '@openmrs/esm-framework';
 import { ClaimCloseReasonType, type CloseClaimDto } from '../../../types';
 

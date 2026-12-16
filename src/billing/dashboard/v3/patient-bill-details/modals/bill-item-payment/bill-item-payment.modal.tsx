@@ -1,5 +1,5 @@
-import React, { useEffect, useMemo, useState } from 'react';
-import { InlineLoading, Modal, ModalBody, Select, SelectItem, TextInput } from '@carbon/react';
+import React, { useEffect, useState } from 'react';
+import { InlineLoading, Modal, ModalBody, TextInput } from '@carbon/react';
 import styles from './bill-item-payment.modal.scss';
 import { type PatientFacilityBillDetails } from '../../../types';
 import { type PaymentMode } from '../../../../../../shared/types';
@@ -13,9 +13,7 @@ interface billItemPaymentModalProps {
   onPay: () => void;
 }
 const BillItemPaymentModal: React.FC<billItemPaymentModalProps> = ({ open, onClose, onPay, billItem }) => {
-  const [paymentModes, setPaymentModes] = useState<PaymentMode[]>([]);
-  const billItemPaymentMode = useMemo(() => getBillItemPaymentMode(), [paymentModes, billItem]);
-  const [selectedPaymentModeUuid, setSelectedPaymentModeUuid] = useState<string>('');
+  const [, setPaymentModes] = useState<PaymentMode[]>([]);
   const { bill, isLoading } = useBill(billItem?.bill_uuid);
 
   useEffect(() => {
@@ -49,14 +47,6 @@ const BillItemPaymentModal: React.FC<billItemPaymentModalProps> = ({ open, onClo
         subtitle: 'An error occurred while making bill item payment, please try again or contact support',
       });
     }
-  }
-  function handlePaymentModeChange(paymentModeUuid: string) {
-    setSelectedPaymentModeUuid(paymentModeUuid);
-  }
-  function getBillItemPaymentMode() {
-    return paymentModes.find((pm) => {
-      return pm.name === billItem.payment_scheme;
-    });
   }
   return (
     <>
