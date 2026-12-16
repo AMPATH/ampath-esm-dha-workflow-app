@@ -505,16 +505,19 @@ const IdentifyEmergencyUnknownPatientModal: React.FC<IdentifyEmergencyUnknownPat
                 invalid={errors.provider}
               />
             </div>
-            <ClaimsConsentExtension
-              patient={confirmedPatient}
-              intervention={consentIntervention}
-              crIdentifierId={confirmedPatient.id}
-              visitType={visitType}
-              onClientConsent={onClientConsent}
-              consentToken={claimsVisit.authorization_code}
-              isDischarge={false}
-              isMinor={isMinor}
-            />
+            <section className={styles.consent}>
+              <h5 className={styles.consentTitle}>Patient consent</h5>
+              <ClaimsConsentExtension
+                patient={confirmedPatient}
+                intervention={consentIntervention}
+                crIdentifierId={confirmedPatient.id}
+                visitType={visitType}
+                onClientConsent={onClientConsent}
+                consentToken={claimsVisit.authorization_code}
+                isDischarge={false}
+                isMinor={isMinor}
+              />
+            </section>
           </>
         )}
       </ConfirmModal>
