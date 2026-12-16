@@ -15,10 +15,12 @@ import { Renew } from '@carbon/react/icons';
 import { launchWorkspace2, showSnackbar, useConfig } from '@openmrs/esm-framework';
 import dayjs from 'dayjs';
 import {
-  fetchShaInterventionByCode,
+  extractHieErrorMessage,
+  isAwaitingDoctorApproval,
   isPreauthFinalised,
   isPreauthResubmittable,
   patchPreAuthRequest,
+  resendPreauthDoctorConsent,
 } from '../../../../../claims/claims.resource';
 import type { ConfigObject } from '../../../../../config-schema';
 import EmptyState from '../../../v2/shared/empty-state.component';
@@ -37,7 +39,11 @@ interface ElectiveRequestsListProps {
   locationUuid: string;
 }
 
-type HoldActionKind = 'raise' | 'resubmit' | 'none';
+type HoldActions = {
+  raise: boolean;
+  resubmit: boolean;
+  resend: boolean;
+};
 
 function normalizeStatus(status: string | null | undefined): string {
   return String(status ?? '')
@@ -45,9 +51,16 @@ function normalizeStatus(status: string | null | undefined): string {
     .toUpperCase();
 }
 
-function statusTagType(status: string): 'green' | 'blue' | 'teal' | 'red' | 'purple' | 'gray' {
+/** Doctor approved (ACTIVE) or SHA finalised — no re-raise / resend. */
+function isPreauthApproved(status: string): boolean {
   const s = normalizeStatus(status);
-  if (s === 'ACTIVE' || isPreauthFinalised(s)) return 'green';
+  return s === 'ACTIVE' || s === 'APPROVED' || isPreauthFinalised(s);
+}
+
+function statusTagType(status: string): 'green' | 'blue' | 'teal' | 'red' | 'purple' | 'gray' | 'magenta' {
+  const s = normalizeStatus(status);
+  if (isPreauthApproved(s)) return 'green';
+  if (isAwaitingDoctorApproval(s)) return 'magenta';
   if (s === 'PENDING' || !s) return 'blue';
   if (isPreauthResubmittable(s)) return s.includes('CLARIFICATION') ? 'purple' : 'red';
   return 'teal';
@@ -62,14 +75,23 @@ function displayStatusForRow(row: ElectiveHoldRow, hieStatus?: string): string {
   return normalizeStatus(hieStatus || row.status) || 'PENDING';
 }
 
-function actionForHold(row: ElectiveHoldRow, hieStatus?: string): HoldActionKind {
+function actionsForHold(row: ElectiveHoldRow, hieStatus?: string): HoldActions {
   // Not raised yet — no consent token.
-  if (!row.consentToken?.trim()) return 'raise';
+  if (!row.consentToken?.trim()) {
+    return { raise: true, resubmit: false, resend: false };
+  }
 
   const effective = displayStatusForRow(row, hieStatus);
-  if (isPreauthResubmittable(effective)) return 'resubmit';
-  if (!effective || effective === 'PENDING') return 'raise';
-  return 'none';
+  if (isPreauthApproved(effective)) {
+    return { raise: false, resubmit: false, resend: false };
+  }
+
+  // Anything not yet approved: re-raise (pick doctor again) + optional SMS resend.
+  return {
+    raise: false,
+    resubmit: true,
+    resend: true,
+  };
 }
 
 const ElectiveRequestsList: React.FC<ElectiveRequestsListProps> = ({ locationUuid }) => {
@@ -79,6 +101,7 @@ const ElectiveRequestsList: React.FC<ElectiveRequestsListProps> = ({ locationUui
   const [loading, setLoading] = useState(false);
   const [search, setSearch] = useState('');
   const [busyId, setBusyId] = useState<number | null>(null);
+  const [resendingId, setResendingId] = useState<number | null>(null);
 
   const load = useCallback(async () => {
     if (!locationUuid) return;
@@ -128,54 +151,78 @@ const ElectiveRequestsList: React.FC<ElectiveRequestsListProps> = ({ locationUui
     );
   });
 
-  const openRaiseWorkspace = async (row: ElectiveHoldRow, mode: 'raise' | 'resubmit') => {
+  const handleResendDoctorConsent = async (row: ElectiveHoldRow) => {
+    const consentToken = String(row.consentToken ?? '').trim();
+    const interventionCode = String(row.interventionCode ?? '').trim();
+    const practitionerRegistrationNumber = String(row.providerNationalId ?? '').trim();
+    const loc = String(row.locationUuid || locationUuid || '').trim();
+
+    if (!consentToken || !interventionCode || !loc) {
+      showSnackbar({
+        kind: 'error',
+        title: 'Cannot resend',
+        subtitle: 'Missing consent token, intervention, or location on this elective hold.',
+      });
+      return;
+    }
+    if (!practitionerRegistrationNumber) {
+      showSnackbar({
+        kind: 'error',
+        title: 'Missing doctor registration',
+        subtitle: 'No provider national ID on this elective request. Re-raise with a doctor selected.',
+      });
+      return;
+    }
+
+    setResendingId(row.id);
+    try {
+      await resendPreauthDoctorConsent({
+        practitionerRegistrationNumber,
+        consentToken,
+        interventionCode,
+        locationUuid: loc,
+      });
+      showSnackbar({
+        kind: 'success',
+        title: 'Doctor consent resent',
+        subtitle: 'The doctor should receive another SMS approval request.',
+      });
+      void load();
+    } catch (e) {
+      showSnackbar({
+        kind: 'error',
+        title: 'Resend failed',
+        subtitle: extractHieErrorMessage(e, 'Could not resend doctor consent'),
+      });
+    } finally {
+      setResendingId(null);
+    }
+  };
+
+  const openRaiseWorkspace = (row: ElectiveHoldRow, mode: 'raise' | 'resubmit') => {
+    // Open immediately — do not wait on SHA coverage (workspace enriches specialty in background).
+    const requiredDocs = (row.requiredPreauthDocumentTypes || '')
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean);
+    const applicableDocs = (row.applicableDocumentTypes || '')
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean);
+    const intervention = {
+      code: row.interventionCode,
+      name: row.interventionCode,
+      requiresSurgicalPreauth: false,
+      requiresRenalPreauth: false,
+      requiresOncologyPreauth: false,
+      requiresRadiologyPreauth: false,
+      requiresOpticalPreauth: false,
+      requiredPreauthDocumentTypes: requiredDocs,
+      applicableDocumentTypes: applicableDocs,
+    };
+
     setBusyId(row.id);
     try {
-      let intervention = {
-        code: row.interventionCode,
-        name: row.interventionCode,
-        requiresSurgicalPreauth: false,
-        requiresRenalPreauth: false,
-        requiresOncologyPreauth: false,
-        requiresRadiologyPreauth: false,
-        requiresOpticalPreauth: false,
-        requiredPreauthDocumentTypes: (row.requiredPreauthDocumentTypes || '')
-          .split(',')
-          .map((s) => s.trim())
-          .filter(Boolean),
-        applicableDocumentTypes: (row.applicableDocumentTypes || '')
-          .split(',')
-          .map((s) => s.trim())
-          .filter(Boolean),
-      };
-
-      if (row.crNo) {
-        try {
-          const coverage = await fetchShaInterventionByCode(
-            row.crNo,
-            row.locationUuid || locationUuid,
-            row.interventionCode,
-          );
-          if (coverage) {
-            intervention = {
-              ...intervention,
-              code: coverage.code || row.interventionCode,
-              name: coverage.name || row.interventionCode,
-              requiresSurgicalPreauth: Boolean(coverage.requiresSurgicalPreauth),
-              requiresRenalPreauth: Boolean(coverage.requiresRenalPreauth),
-              requiresOncologyPreauth: Boolean(coverage.requiresOncologyPreauth),
-              requiresRadiologyPreauth: Boolean(coverage.requiresRadiologyPreauth),
-              requiresOpticalPreauth: Boolean(coverage.requiresOpticalPreauth),
-              requiredPreauthDocumentTypes:
-                coverage.requiredPreauthDocumentTypes ?? intervention.requiredPreauthDocumentTypes,
-              applicableDocumentTypes: coverage.applicableDocumentTypes ?? intervention.applicableDocumentTypes,
-            };
-          }
-        } catch {
-          // keep hold-derived intervention
-        }
-      }
-
       launchWorkspace2('preauth-form-workspace', {
         consentToken: row.consentToken || '',
         patientUuid: row.patientUuid,
@@ -228,7 +275,7 @@ const ElectiveRequestsList: React.FC<ElectiveRequestsListProps> = ({ locationUui
         kind: 'error',
       });
     } finally {
-      setTimeout(() => setBusyId(null), 2000);
+      setTimeout(() => setBusyId(null), 500);
     }
   };
 
@@ -276,7 +323,8 @@ const ElectiveRequestsList: React.FC<ElectiveRequestsListProps> = ({ locationUui
                 {pageRows.map((row) => {
                   const hieStatus = hieStatusById[row.id];
                   const displayStatus = displayStatusForRow(row, hieStatus);
-                  const action = actionForHold(row, hieStatus);
+                  const actions = actionsForHold(row, hieStatus);
+                  const hasActions = actions.raise || actions.resubmit || actions.resend;
 
                   return (
                     <TableRow key={row.id}>
@@ -304,25 +352,34 @@ const ElectiveRequestsList: React.FC<ElectiveRequestsListProps> = ({ locationUui
                         <Tag type={statusTagType(displayStatus)}>{displayStatus}</Tag>
                       </TableCell>
                       <TableCell>
-                        {action === 'none' ? (
+                        {!hasActions ? (
                           <span className={styles.muted}>—</span>
                         ) : (
                           <OverflowMenu
                             ariaLabel={`Actions for ${row.interventionCode}`}
                             flipped
                             size="sm"
-                            disabled={busyId === row.id}
+                            disabled={busyId === row.id || resendingId === row.id}
                           >
-                            {action === 'raise' ? (
+                            {actions.raise ? (
                               <OverflowMenuItem
                                 itemText="Raise preauth"
                                 onClick={() => void openRaiseWorkspace(row, 'raise')}
                               />
                             ) : null}
-                            {action === 'resubmit' ? (
+                            {actions.resubmit ? (
                               <OverflowMenuItem
-                                itemText="Resubmit preauth"
+                                itemText="Re-raise preauth"
                                 onClick={() => void openRaiseWorkspace(row, 'resubmit')}
+                              />
+                            ) : null}
+                            {actions.resend ? (
+                              <OverflowMenuItem
+                                itemText={
+                                  resendingId === row.id ? 'Resending…' : 'Resend doctor consent'
+                                }
+                                disabled={resendingId === row.id}
+                                onClick={() => void handleResendDoctorConsent(row)}
                               />
                             ) : null}
                           </OverflowMenu>

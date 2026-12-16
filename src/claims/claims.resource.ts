@@ -139,15 +139,30 @@ export async function fetchShaInterventionByCode(
     return score(a) - score(b);
   });
 
-  for (const sb of ranked) {
-    try {
-      const hit = await tryFetch(sb.code);
-      if (hit) return hit;
-    } catch {
-      // try next sub-benefit
-    }
-  }
-  return null;
+  // Prefer package-matching sub-benefits first (parallel), then the rest — avoids
+  // serial round-trips that made Raise workspace open feel stuck.
+  const preferred = ranked.filter((s) => {
+    const c = (s.code ?? '').toUpperCase();
+    const parent = (s.parentBenefitCode ?? '').toUpperCase();
+    return c === prefix || parent === prefix || c.startsWith(`${prefix}-`) || c.startsWith(prefix);
+  });
+  const others = ranked.filter((s) => !preferred.includes(s));
+
+  const firstHit = async (list: ClientSubBenefit[]) => {
+    if (!list.length) return null;
+    const results = await Promise.all(
+      list.map(async (sb) => {
+        try {
+          return await tryFetch(sb.code);
+        } catch {
+          return null;
+        }
+      }),
+    );
+    return results.find(Boolean) ?? null;
+  };
+
+  return (await firstHit(preferred)) ?? (await firstHit(others));
 }
 
 export const useBenefitUtilizations = (
@@ -1013,6 +1028,68 @@ export async function resendPreauthDoctorConsent(params: {
 }
 
 /**
+ * Remove a doctor from an existing HIE preauth (DELETE /preauths/doctors via hie-saf).
+ * @see https://hie-docs.dha.go.ke/docs/claims/process/preauths/removePreauthDoctor
+ */
+export async function removePreauthDoctor(params: {
+  consentToken: string;
+  interventionCode: string;
+  practitionerRegistrationNumber: string;
+  locationUuid: string;
+}) {
+  const consentToken = String(params.consentToken ?? '').trim();
+  const interventionCode = String(params.interventionCode ?? '').trim();
+  const practitionerRegistrationNumber = String(params.practitionerRegistrationNumber ?? '').trim();
+  const locationUuid = String(params.locationUuid ?? '').trim();
+  if (!consentToken || !interventionCode || !practitionerRegistrationNumber || !locationUuid) {
+    throw new Error('Missing consent token, intervention, practitioner registration, or location');
+  }
+
+  const { hieBaseUrl } = await getHieBaseUrl();
+  const url = `${hieBaseUrl}/pre-auth/doctors`;
+  try {
+    const result = await openmrsFetch(url, {
+      method: 'DELETE',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        consent_token: consentToken,
+        intervention_code: interventionCode,
+        practitioner_registration_number: practitionerRegistrationNumber,
+        locationUuid,
+      }),
+    });
+    return result?.data;
+  } catch (error: any) {
+    throw extractHieErrorMessage(error, 'Failed to remove preauth doctor');
+  }
+}
+
+/** Registration numbers (and national IDs) for every doctor on a preview item. */
+export function extractPreauthDoctorIdentifiers(item: Record<string, unknown> | null | undefined): string[] {
+  if (!item) return [];
+  const doctors = item.preauthDoctors ?? item.preauth_doctors;
+  if (!Array.isArray(doctors)) return [];
+  const ids: string[] = [];
+  for (const doc of doctors) {
+    if (!doc || typeof doc !== 'object') continue;
+    const row = doc as Record<string, unknown>;
+    const profile = (row.doctorProfile ?? row.doctor_profile ?? row) as Record<string, unknown>;
+    for (const key of [
+      'practitionerRegistrationNumber',
+      'practitioner_registration_number',
+      'nationalIdentifier',
+      'national_identifier',
+      'identificationNumber',
+      'identification_number',
+    ]) {
+      const v = String(profile?.[key] ?? '').trim();
+      if (v && !ids.includes(v)) ids.push(v);
+    }
+  }
+  return ids;
+}
+
+/**
  * Cancel an existing HIE preauth (POST /api/v1/preauths/cancel via hie-saf).
  * @see https://hie-docs.dha.go.ke/docs/claims/process/preauths/cancelPreauth
  */
@@ -1304,7 +1381,7 @@ function matchFromPreview(
 }
 
 /** TEMP — set false to restore Raise/Submit duplicate preauth blocking. */
-const DISABLE_DUPLICATE_PREAUTH_CHECK = true;
+export const DISABLE_DUPLICATE_PREAUTH_CHECK = true;
 
 /**
  * Look up an existing HIE (or local hold) preauth for the same beneficiary CR + SHA intervention code.
