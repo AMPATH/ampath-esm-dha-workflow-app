@@ -7,9 +7,9 @@ import {
   type Disposition,
 } from '../../types';
 import { Modal, ModalBody, Select, SelectItem } from '@carbon/react';
-import { type Encounter, Patient, showSnackbar, useSession, useVisit } from '@openmrs/esm-framework';
+import { type Encounter, Patient, showSnackbar, useConfig, useSession, useVisit } from '@openmrs/esm-framework';
 import styles from './admit-patient.modal.scss';
-import { AdmissionEncounterTypeUuids } from '../../constants';
+import { type ConfigObject } from '../../../config-schema';
 import { admitPatientToWard, assignBedToPatient } from '../../admissions.resource';
 interface AdmitPatientModalProps {
   open: boolean;
@@ -29,6 +29,7 @@ const AdmitPatientModal: React.FC<AdmitPatientModalProps> = ({
   const session = useSession();
   const location = session.sessionLocation;
   const { activeVisit } = useVisit(facilityAdmissionRequest.patient_uuid);
+  const { adt } = useConfig<ConfigObject>();
 
   const admitPatient = async () => {
     if (!selectedBedId) {
@@ -77,7 +78,7 @@ const AdmitPatientModal: React.FC<AdmitPatientModalProps> = ({
     return {
       patient: facilityAdmissionRequest.patient_uuid,
       encounterType: {
-        uuid: AdmissionEncounterTypeUuids.ADMIT_ENCOUNTER_TYPE_UUID,
+        uuid: adt.encounterTypes.admit,
       },
       location: location?.uuid ?? '',
       obs: [],

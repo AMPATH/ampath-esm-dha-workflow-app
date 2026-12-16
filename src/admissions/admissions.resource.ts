@@ -1,7 +1,6 @@
 import { type Encounter, fhirBaseUrl, FHIRResource, openmrsFetch, restBaseUrl } from '@openmrs/esm-framework';
 import { useMemo } from 'react';
 import useSWR from 'swr';
-import { VisitTypeUuids } from '../shared/constants/visit-types';
 import {
   type AdmitPatientDto,
   type AdmittedListData,
@@ -23,6 +22,62 @@ import { getEtlBaseUrl } from '../shared/utils/get-base-url';
 
 const customRep =
   'custom:(ward,totalBeds,occupiedBeds,bedLayouts:(rowNumber,columnNumber,bedNumber,bedId,bedUuid,status,location,patients:(person:full,identifiers,uuid)))';
+
+/**
+ * The location and its child locations (wards), `depth` levels down, retired ones excluded.
+ * The dashboard runs at the login location (e.g. the hospital) but patients are admitted to wards below it.
+ */
+export async function getLocationAndDescendantUuids(locationUuid: string, depth: number): Promise<string[]> {
+  let rep = 'uuid,retired';
+  for (let i = 0; i < depth; i++) {
+    rep = `uuid,retired,childLocations:(${rep})`;
+  }
+  const { data } = await openmrsFetch<LocationNode>(`${restBaseUrl}/location/${locationUuid}?v=custom:(${rep})`);
+  const uuids: string[] = [];
+  const walk = (node: LocationNode | undefined) => {
+    if (!node || node.retired || uuids.includes(node.uuid)) return;
+    uuids.push(node.uuid);
+    (node.childLocations ?? []).forEach(walk);
+  };
+  walk(data);
+  return uuids.length ? uuids : [locationUuid];
+}
+
+interface LocationNode {
+  uuid: string;
+  retired?: boolean;
+  childLocations?: LocationNode[];
+}
+
+/** The locations the admissions dashboard covers: the login location, plus its wards when configured. */
+export function useAdmissionLocationScope(locationUuid: string, includeChildren: boolean, depth: number) {
+  const { data, error } = useSWR<string[]>(
+    locationUuid && includeChildren ? ['admission-location-scope', locationUuid, depth] : null,
+    () => getLocationAndDescendantUuids(locationUuid, depth),
+    { revalidateOnFocus: false },
+  );
+  return useMemo(() => {
+    if (!locationUuid) return { locationUuids: [] as string[], isLoading: false };
+    if (!includeChildren || error) return { locationUuids: [locationUuid], isLoading: false };
+    return { locationUuids: data ?? [], isLoading: !data };
+  }, [locationUuid, includeChildren, data, error]);
+}
+
+/** Runs a single-location ETL query for every location and merges the rows, dropping duplicates. */
+export async function acrossLocations<T>(
+  locationUuids: string[],
+  fetchOne: (locationUuid: string) => Promise<T[]>,
+  keyOf: (row: T) => string,
+): Promise<T[]> {
+  const perLocation = await Promise.all(locationUuids.map((uuid) => fetchOne(uuid)));
+  const seen = new Set<string>();
+  return perLocation.flat().filter((row) => {
+    const key = keyOf(row);
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
 
 export async function getPatientByUuid(patientUuid: string) {
   if (!patientUuid) {
@@ -131,6 +186,7 @@ export async function admitPatientElseWhere(transferPatientDto: TransferPatientD
   const transferUrl = `${restBaseUrl}/encounter`;
   return postRequest(transferUrl, transferPatientDto);
 }
+/** `encounterTypeUuid` and `locationUuid` may be comma-separated lists: FHIR matches any of them. */
 export async function getDichargedEncounters(
   encounterTypeUuid: string,
   locationUuid: string,
@@ -147,53 +203,6 @@ export async function getDichargedEncounters(
   const resp = await openmrsFetch(encountersUrl);
   const result = await resp.json();
   return result;
-}
-
-export async function getActiveVisitEncountersUuids(locationUuid: string): Promise<string[]> {
-  const rep = 'custom:(uuid,visitType:(uuid,display),encounters:(uuid))';
-  const params = {
-    location: locationUuid,
-    includeInactive: 'false',
-    v: rep,
-  };
-  const queryString = new URLSearchParams(params).toString();
-  const visitsUrl = `${restBaseUrl}/visit?${queryString}`;
-  const resp = await openmrsFetch(visitsUrl);
-  const data = await resp.json();
-
-  const encounterUuids: string[] = [];
-  if (data.results && Array.isArray(data.results)) {
-    data.results?.forEach((visit: any) => {
-      if (visit.visitType?.uuid !== VisitTypeUuids.INPATIENT_VISIT_TYPE_UUID) {
-        return;
-      }
-      if (visit.encounters && Array.isArray(visit.encounters)) {
-        visit.encounters?.forEach((encounter: any) => {
-          if (encounter.uuid) {
-            encounterUuids.push(encounter.uuid);
-          }
-        });
-      }
-    });
-  }
-
-  return encounterUuids;
-}
-
-export function useActiveVisitEncounterUuids(locationUuid: string) {
-  const { data, error, isLoading } = useSWR<string[]>(
-    locationUuid ? `active-visit-encounters-${locationUuid}` : null,
-    () => getActiveVisitEncountersUuids(locationUuid),
-  );
-
-  return useMemo(
-    () => ({
-      activeVisitEncounterUuids: data ?? [],
-      isLoading,
-      error,
-    }),
-    [data, isLoading, error],
-  );
 }
 
 export async function fetchFacilityEncounterBills(

@@ -2,8 +2,8 @@ import React from 'react';
 import { type DischargePatientDto, type Disposition, type UnAssignBedDto } from '../../types';
 import { Modal, ModalBody } from '@carbon/react';
 import styles from './discharge-patient.modal.scss';
-import { AdmissionEncounterTypeUuids } from '../../constants';
-import { type Person, showSnackbar, useSession } from '@openmrs/esm-framework';
+import { type ConfigObject } from '../../../config-schema';
+import { type Person, showSnackbar, useConfig, useSession } from '@openmrs/esm-framework';
 import { dischargePatientFromWard, unassignBed } from '../../admissions.resource';
 interface DischargeModalProps {
   open: boolean;
@@ -22,6 +22,7 @@ const DischargeModal: React.FC<DischargeModalProps> = ({
   onDischarge,
 }) => {
   const session = useSession();
+  const { adt } = useConfig<ConfigObject>();
   const location = session.sessionLocation;
   const handleDischarge = async () => {
     try {
@@ -55,7 +56,7 @@ const DischargeModal: React.FC<DischargeModalProps> = ({
     return {
       patient: patientUuid,
       encounterType: {
-        uuid: AdmissionEncounterTypeUuids.DISCHARGE_ENCOUNTER_TYPE_UUID,
+        uuid: adt.encounterTypes.discharge,
       },
       location: locationUuid,
       obs: [],

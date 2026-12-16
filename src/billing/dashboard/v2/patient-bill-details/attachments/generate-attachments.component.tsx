@@ -22,7 +22,9 @@ import { sendClaimAttachment } from '../../../../../registry/hie.resource';
 import FinalBillComponent from './final-bill.component';
 import CaseSummary from '../../../v3/patient-bill-details/attachments/case-summary/case-summary';
 import DialysisChart from '../../../v3/patient-bill-details/attachments/dialysis/dialysis-chart';
-import GeneralDischargeSummary from '../../../v3/patient-bill-details/attachments/general-discharge-summary/general-discharge-summary';
+// The ward discharge summary (admissions) replaces the old general discharge summary attachment.
+import GeneralDischargeSummary from '../../../../../admissions/ward-discharge/discharge-summary-attachment.component';
+import { hasPdfBlocks, renderElementToPdf } from '../../../../../shared/utils/download-element-as-pdf';
 import LabOrdersComponent from '../../../v3/patient-bill-details/attachments/lab-results/lab-orders.component';
 import ProformaInvoiceComponent from '../../../v3/patient-bill-details/attachments/proforma-invoice/proforma-invoice.component';
 import UltrasoundReport from '../../../v3/patient-bill-details/attachments/ultrasound-report/utlrasound-report.component';
@@ -268,10 +270,20 @@ const GenerateAttachments: React.FC<Workspace2DefinitionProps<GenerateAttachment
 
     if (!element) {
       console.error('PDF element not found');
+      setGeneratingDocumentId(null);
       return;
     }
 
-    const pdfBlob = await generatePdf(element);
+    // A document can say it has nothing to attach (e.g. no discharge summary saved yet).
+    const unavailable = element.dataset.pdfUnavailable;
+    if (unavailable) {
+      showSnackbar({ kind: 'error', title: `Cannot generate ${document.name}`, subtitle: unavailable });
+      setGeneratingDocumentId(null);
+      return;
+    }
+
+    // Documents laid out in sections get page breaks between sections, a repeated header and page numbers.
+    const pdfBlob = hasPdfBlocks(element) ? (await renderElementToPdf(element)).output('blob') : await generatePdf(element);
 
     const url = URL.createObjectURL(pdfBlob);
 

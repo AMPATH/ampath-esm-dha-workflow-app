@@ -12,12 +12,13 @@ import {
 } from '@carbon/react';
 import { type BedLayout } from '../types';
 import BedSwapModal from '../modal/bed-swap/bed-swap.modal';
-import { launchWorkspace2, openmrsFetch, restBaseUrl, useConfig } from '@openmrs/esm-framework';
+import { launchWorkspace2, openmrsFetch, restBaseUrl, useConfig, useSession } from '@openmrs/esm-framework';
 import { type ConfigObject } from '../../config-schema';
 import { getPatientByUuid } from '../admissions.resource';
 import EmptyState from '../../shared/ui/empty-state/empty-state.component';
 import { Hospital } from '@carbon/react/icons';
 import Paginated from '../../shared/ui/paginated/paginated.component';
+import { followUpFormsForEncounter } from '../ward-discharge/discharge-form.logic';
 
 interface AdmittedPatientsListProps {
   admittedPatientsData: BedLayout[];
@@ -27,38 +28,8 @@ interface AdmittedPatientsListProps {
 const AdmittedPatientsList: React.FC<AdmittedPatientsListProps> = ({ admittedPatientsData, refresh }) => {
   const [showBedSwapModal, setShowBedSwapModal] = useState<boolean>(false);
   const [selectedLayout, setSelectedLayout] = useState<any>();
-  const { maternityDischargeFormUuid, formUuids, observationValueCodableConcepts } = useConfig<ConfigObject>();
-  const generalDischargeFormUuid = 'b4218b80-22da-3299-af36-c865fdf07696';
-
-  const hasDeceasedOutcome = (encounter: any): boolean => {
-    const pending = [...(encounter?.obs ?? [])];
-
-    while (pending.length) {
-      const observation = pending.pop();
-      if (!observation || observation.voided) {
-        continue;
-      }
-
-      const value = observation.value;
-      const codedValue = observation.valueCoded ?? (typeof value === 'object' ? value : undefined);
-      const codedUuid = typeof codedValue === 'string' ? codedValue : codedValue?.uuid;
-      const codedDisplay =
-        typeof codedValue === 'object'
-          ? (codedValue?.display ?? observation.valueCodedName?.name ?? observation.valueCodedName?.display)
-          : undefined;
-
-      if (
-        codedUuid === observationValueCodableConcepts.deceasedUuid ||
-        (typeof codedDisplay === 'string' && codedDisplay.trim().toLowerCase() === 'deceased')
-      ) {
-        return true;
-      }
-
-      pending.push(...(observation.groupMembers ?? []), ...(observation.obs ?? []));
-    }
-
-    return false;
-  };
+  const { maternityDischargeFormUuid, wardDischarge } = useConfig<ConfigObject>();
+  const session = useSession();
 
   if (!admittedPatientsData) {
     return <EmptyState icon={<Hospital size={20} />} title="No admitted patients" />;
@@ -116,6 +87,21 @@ const AdmittedPatientsList: React.FC<AdmittedPatientsListProps> = ({ admittedPat
       return;
     }
 
+    if (wardDischarge.form.useNativeForm) {
+      await launchWorkspace2(
+        'ward-discharge-form',
+        {
+          patientUuid,
+          locationUuid: session.sessionLocation?.uuid,
+          locationDisplay: session.sessionLocation?.display,
+          bedNumber: layout.bedNumber,
+          onSaved: refresh,
+        },
+        { patientUuid },
+      );
+      return;
+    }
+
     try {
       const patientData = await getPatientByUuid(patientUuid);
 
@@ -133,29 +119,27 @@ const AdmittedPatientsList: React.FC<AdmittedPatientsListProps> = ({ admittedPat
           }
         }
 
-        if (!hasDeceasedOutcome(encounterWithObs)) {
-          return;
+        for (const followUp of followUpFormsForEncounter(encounterWithObs, wardDischarge)) {
+          await launchWorkspace2(
+            'admissions-form-entry',
+            {
+              workspaceTitle: followUp.workspaceTitle,
+              formUuid: followUp.formUuid,
+              patientUuid,
+            },
+            {
+              patient: patientData,
+              patientUuid,
+            },
+          );
         }
-
-        await launchWorkspace2(
-          'admissions-form-entry',
-          {
-            workspaceTitle: 'Death Reporting Form',
-            formUuid: formUuids.deathReportingFormUuid,
-            patientUuid,
-          },
-          {
-            patient: patientData,
-            patientUuid,
-          },
-        );
       };
 
       await launchWorkspace2(
         'admissions-form-entry',
         {
           workspaceTitle: 'POC Inpatient Discharge Form v1.0',
-          formUuid: generalDischargeFormUuid,
+          formUuid: wardDischarge.form.formUuid,
           patientUuid,
           handlePostResponse: handleGeneralDischargePostResponse,
         },

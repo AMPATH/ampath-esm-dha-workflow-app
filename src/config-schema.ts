@@ -1,4 +1,63 @@
 import { Type, validator, validators } from '@openmrs/esm-framework';
+import {
+  ADT_CONCEPT_DEFAULTS,
+  ADT_ENCOUNTER_TYPE_DEFAULTS,
+  ADT_INPATIENT_VISIT_TYPE_DEFAULT,
+  ADT_CHILD_LOCATION_DEPTH_DEFAULT,
+  ADT_WARD_LOCATION_TAG_DEFAULT,
+  DISCHARGE_DIAGNOSIS_DEFAULTS,
+  DISCHARGE_DOCTOR_SOURCE_DEFAULTS,
+  DISCHARGE_FIELD_DEFAULTS,
+  DISCHARGE_FIELD_KEYS,
+  DISCHARGE_FOLLOW_UP_FORM_DEFAULTS,
+  DISCHARGE_LAUNCHER_DEFAULTS,
+  DISCHARGE_SUMMARY_DEFAULTS,
+  DISCHARGE_RULE_DEFAULTS,
+  DISCHARGE_VISIBILITY_RULE_DEFAULTS,
+  WARD_DISCHARGE_FORM_DEFAULTS,
+  type DischargeFieldConfig,
+  type DischargeFieldKey,
+  type DischargeFollowUpForm,
+  type DischargeVisibilityRule,
+} from './admissions/config/adt-config.defaults';
+
+const FIELD_MODES = ['editable', 'readonly', 'hidden'];
+
+/** Schema for one ward-discharge field, seeded from DISCHARGE_FIELD_DEFAULTS. */
+function dischargeFieldSchema(key: DischargeFieldKey) {
+  const d = DISCHARGE_FIELD_DEFAULTS[key];
+  return {
+    conceptUuid: {
+      _type: Type.String,
+      _description: `Concept the "${d.label}" answer is saved under. Empty hides the field.`,
+      _default: d.conceptUuid,
+    },
+    label: { _type: Type.String, _description: 'Label shown to the clinician.', _default: d.label },
+    mode: {
+      _type: Type.String,
+      _description:
+        'editable: the clinician fills it. readonly: prefilled by the system and shown locked. hidden: not shown and not saved.',
+      _default: d.mode,
+      _validators: [validator((v: string) => FIELD_MODES.includes(v), 'must be editable, readonly or hidden')],
+    },
+    required: { _type: Type.Boolean, _description: 'Whether the field must have a value.', _default: d.required },
+    formFieldPath: {
+      _type: Type.String,
+      _description:
+        'Written to obs.formFieldPath so the form-engine viewer can open the encounter (e.g. "dischargeDate~12").',
+      _default: d.formFieldPath,
+    },
+    answers: {
+      _type: Type.Array,
+      _description: 'Answer options for coded fields, in display order.',
+      _default: d.answers,
+      _elements: {
+        conceptUuid: { _type: Type.ConceptUuid, _description: 'Answer concept' },
+        label: { _type: Type.String, _description: 'Answer label' },
+      },
+    },
+  };
+}
 
 export const configSchema = {
   concepts: {
@@ -309,8 +368,7 @@ export const configSchema = {
   inpatientConsultationComments: {
     admissionInstructionsConceptUuid: {
       _type: Type.UUID,
-      _description:
-        'Admission instructions concept',
+      _description: 'Admission instructions concept',
       _default: '492965a6-7351-44a4-acb1-62d597f8089c',
     },
   },
@@ -326,6 +384,382 @@ export const configSchema = {
       _type: Type.UUID,
       _description: 'Death reporting form',
       _default: 'b7750932-7fcb-3d1c-9561-faf6772d4d71',
+    },
+  },
+  adt: {
+    encounterTypes: {
+      admit: {
+        _type: Type.UUID,
+        _description: 'Admission encounter type (ADMISSION)',
+        _default: ADT_ENCOUNTER_TYPE_DEFAULTS.admit,
+      },
+      bedAssignment: {
+        _type: Type.UUID,
+        _description: 'Bed assignment encounter type, used for bed swaps (BEDASSIGNMENT)',
+        _default: ADT_ENCOUNTER_TYPE_DEFAULTS.bedAssignment,
+      },
+      transferRequest: {
+        _type: Type.UUID,
+        _description: 'Transfer request encounter type (TRANSFERREQUEST)',
+        _default: ADT_ENCOUNTER_TYPE_DEFAULTS.transferRequest,
+      },
+      discharge: {
+        _type: Type.UUID,
+        _description: 'Final ward discharge encounter type, written when the bed is released (DISCHARGE)',
+        _default: ADT_ENCOUNTER_TYPE_DEFAULTS.discharge,
+      },
+      cancelAdmission: {
+        _type: Type.UUID,
+        _description: 'Cancelled admission request encounter type (CANCELADT)',
+        _default: ADT_ENCOUNTER_TYPE_DEFAULTS.cancelAdmission,
+      },
+    },
+    concepts: {
+      dispositionConstruct: {
+        _type: Type.ConceptUuid,
+        _description: 'INPATIENT DISPOSITION CONSTRUCT (obs group)',
+        _default: ADT_CONCEPT_DEFAULTS.dispositionConstruct,
+      },
+      patientDisposition: {
+        _type: Type.ConceptUuid,
+        _description: 'INPATIENT PATIENT DISPOSITION',
+        _default: ADT_CONCEPT_DEFAULTS.patientDisposition,
+      },
+      admitToHospital: {
+        _type: Type.ConceptUuid,
+        _description:
+          'Disposition value read by the ETL admission-requests list. Transfers reuse it so the receiving ward sees them.',
+        _default: ADT_CONCEPT_DEFAULTS.admitToHospital,
+      },
+      admissionLocation: {
+        _type: Type.ConceptUuid,
+        _description: 'ADMISSION LOCATION: the destination ward the ETL reads (value_text = location_id)',
+        _default: ADT_CONCEPT_DEFAULTS.admissionLocation,
+      },
+      admissionToHospitalDecision: {
+        _type: Type.ConceptUuid,
+        _description: 'ADMISSION TO HOSPITAL DECISION, written when an admission request is cancelled',
+        _default: ADT_CONCEPT_DEFAULTS.admissionToHospitalDecision,
+      },
+      admissionDenied: {
+        _type: Type.ConceptUuid,
+        _description: 'ADMISSION DENIED',
+        _default: ADT_CONCEPT_DEFAULTS.admissionDenied,
+      },
+      transferOut: {
+        _type: Type.ConceptUuid,
+        _description: 'TRANSFER OUT',
+        _default: ADT_CONCEPT_DEFAULTS.transferOut,
+      },
+      internalTransferLocation: {
+        _type: Type.ConceptUuid,
+        _description: 'INTERNAL TRANSFER LOCATION',
+        _default: ADT_CONCEPT_DEFAULTS.internalTransferLocation,
+      },
+      clinicalNotes: {
+        _type: Type.ConceptUuid,
+        _description: 'CLINICAL COMMENTS, GENERAL: reason text on cancel and transfer requests',
+        _default: ADT_CONCEPT_DEFAULTS.clinicalNotes,
+      },
+    },
+    includeChildLocations: {
+      _type: Type.Boolean,
+      _description:
+        'Count admissions, requests, awaiting discharge and discharges at child locations (wards) of the login location. Wards are not login locations.',
+      _default: true,
+    },
+    childLocationDepth: {
+      _type: Type.Number,
+      _description: 'How many levels of child locations below the login location to include.',
+      _default: ADT_CHILD_LOCATION_DEPTH_DEFAULT,
+    },
+    inpatientVisitTypeUuid: {
+      _type: Type.UUID,
+      _description:
+        'Inpatient visit type. The discharge is attached to the active visit of this type (any active visit if none).',
+      _default: ADT_INPATIENT_VISIT_TYPE_DEFAULT,
+    },
+    wardLocationTag: {
+      _type: Type.String,
+      _description: 'Location tag that marks a location as a ward (transfer destinations)',
+      _default: ADT_WARD_LOCATION_TAG_DEFAULT,
+    },
+    checkConfiguredUuids: {
+      _type: Type.Boolean,
+      _description:
+        'On the admissions dashboard, check once per session that every configured encounter type, concept and form exists, and show a warning if not.',
+      _default: true,
+    },
+  },
+  wardDischarge: {
+    form: {
+      useNativeForm: {
+        _type: Type.Boolean,
+        _description: 'Use the native ward discharge form. false keeps the form-engine form (formUuid) as before.',
+        _default: WARD_DISCHARGE_FORM_DEFAULTS.useNativeForm,
+      },
+      formUuid: {
+        _type: Type.UUID,
+        _description:
+          'POC Inpatient Discharge form. The form engine opens it when useNativeForm is off; the native form links its encounters to it.',
+        _default: WARD_DISCHARGE_FORM_DEFAULTS.formUuid,
+      },
+      encounterTypeUuid: {
+        _type: Type.UUID,
+        _description:
+          'Encounter type of the discharge form (GENERALDISCHARGE). The awaiting-discharge list depends on it.',
+        _default: WARD_DISCHARGE_FORM_DEFAULTS.encounterTypeUuid,
+      },
+      encounterRoleUuid: {
+        _type: Type.String,
+        _description: 'Encounter role recorded for the signed-in provider (default: Unknown, as on legacy encounters).',
+        _default: WARD_DISCHARGE_FORM_DEFAULTS.encounterRoleUuid,
+      },
+      formFieldNamespace: {
+        _type: Type.String,
+        _description: 'obs.formFieldNamespace written on every answer (the legacy form uses "O3").',
+        _default: WARD_DISCHARGE_FORM_DEFAULTS.formFieldNamespace,
+      },
+      workspaceTitle: {
+        _type: Type.String,
+        _description: 'Title of the discharge workspace.',
+        _default: WARD_DISCHARGE_FORM_DEFAULTS.workspaceTitle,
+      },
+    },
+    fields: Object.fromEntries(DISCHARGE_FIELD_KEYS.map((key) => [key, dischargeFieldSchema(key)])),
+    visibilityRules: {
+      _type: Type.Array,
+      _description:
+        'Show/hide rules. "in": shown only when whenField is one of values. "notIn": shown unless whenField is one of values.',
+      _default: DISCHARGE_VISIBILITY_RULE_DEFAULTS,
+      _elements: {
+        target: { _type: Type.String, _description: 'Field key, medicationsLauncher or appointmentsLauncher' },
+        whenField: { _type: Type.String, _description: 'Field key whose answer controls visibility' },
+        operator: {
+          _type: Type.String,
+          _description: 'in or notIn',
+          _validators: [validator((v: string) => v === 'in' || v === 'notIn', 'must be in or notIn')],
+        },
+        values: { _type: Type.Array, _description: 'Answer concept uuids', _elements: { _type: Type.String } },
+      },
+    },
+    followUpForms: {
+      _type: Type.Array,
+      _description:
+        'Forms opened after the discharge is saved when an answer matches (e.g. Deceased → death reporting).',
+      _default: DISCHARGE_FOLLOW_UP_FORM_DEFAULTS,
+      _elements: {
+        whenField: { _type: Type.String, _description: 'Field key to test' },
+        values: { _type: Type.Array, _description: 'Answer concept uuids', _elements: { _type: Type.String } },
+        formUuid: { _type: Type.UUID, _description: 'Form to open' },
+        workspaceTitle: { _type: Type.String, _description: 'Workspace title' },
+      },
+    },
+    wardConceptByLocation: {
+      _type: Type.Array,
+      _description:
+        'Maps a ward location to its PATIENT ADMISSION WARD answer, so the Ward field can be prefilled. Unmapped wards are picked by hand.',
+      _default: [],
+      _elements: {
+        locationUuid: { _type: Type.UUID, _description: 'Ward location' },
+        wardConceptUuid: { _type: Type.ConceptUuid, _description: 'PATIENT ADMISSION WARD answer concept' },
+      },
+    },
+    diagnoses: {
+      primaryRank: {
+        _type: Type.Number,
+        _description: 'Encounter diagnosis rank for primary diagnoses (legacy form used 2)',
+        _default: DISCHARGE_DIAGNOSIS_DEFAULTS.primaryRank,
+      },
+      secondaryRank: {
+        _type: Type.Number,
+        _description: 'Encounter diagnosis rank for secondary diagnoses (legacy form used 3)',
+        _default: DISCHARGE_DIAGNOSIS_DEFAULTS.secondaryRank,
+      },
+      certainty: {
+        _type: Type.String,
+        _description: 'CONFIRMED or PROVISIONAL',
+        _default: DISCHARGE_DIAGNOSIS_DEFAULTS.certainty,
+        _validators: [
+          validator((v: string) => v === 'CONFIRMED' || v === 'PROVISIONAL', 'must be CONFIRMED or PROVISIONAL'),
+        ],
+      },
+      conceptSourceUuid: {
+        _type: Type.String,
+        _description: 'Concept source searched for diagnoses',
+        _default: DISCHARGE_DIAGNOSIS_DEFAULTS.conceptSourceUuid,
+      },
+      minimumPrimary: {
+        _type: Type.Number,
+        _description: 'Minimum number of primary diagnoses',
+        _default: DISCHARGE_DIAGNOSIS_DEFAULTS.minimumPrimary,
+      },
+      primaryFormFieldPath: {
+        _type: Type.String,
+        _description: 'formFieldPath written on primary diagnoses',
+        _default: DISCHARGE_DIAGNOSIS_DEFAULTS.primaryFormFieldPath,
+      },
+      secondaryFormFieldPath: {
+        _type: Type.String,
+        _description: 'formFieldPath written on secondary diagnoses',
+        _default: DISCHARGE_DIAGNOSIS_DEFAULTS.secondaryFormFieldPath,
+      },
+    },
+    doctorSource: {
+      endpointPath: {
+        _type: Type.String,
+        _description: 'ETL path (appended to etlBaseUrl) listing licensed providers',
+        _default: DISCHARGE_DOCTOR_SOURCE_DEFAULTS.endpointPath,
+      },
+      valueKey: {
+        _type: Type.String,
+        _description: 'Row key saved as the CONSULTANT obs (the national ID the claims query matches)',
+        _default: DISCHARGE_DOCTOR_SOURCE_DEFAULTS.valueKey,
+      },
+      labelKey: {
+        _type: Type.String,
+        _description: 'Row key shown to the clinician',
+        _default: DISCHARGE_DOCTOR_SOURCE_DEFAULTS.labelKey,
+      },
+      providerUuidKey: {
+        _type: Type.String,
+        _description: 'Row key matched against the session provider uuid to prefill the doctor',
+        _default: DISCHARGE_DOCTOR_SOURCE_DEFAULTS.providerUuidKey,
+      },
+    },
+    rules: {
+      allowFutureDischarge: {
+        _type: Type.Boolean,
+        _description: 'Allow a discharge date in the future',
+        _default: DISCHARGE_RULE_DEFAULTS.allowFutureDischarge,
+      },
+      maxBackdateDays: {
+        _type: Type.Number,
+        _description: 'How many days back the discharge date may be set. 0 = no limit.',
+        _default: DISCHARGE_RULE_DEFAULTS.maxBackdateDays,
+      },
+      lengthOfStayCountsAdmissionDay: {
+        _type: Type.Boolean,
+        _description: 'Count the admission day in the length of stay (same-day discharge = 1)',
+        _default: DISCHARGE_RULE_DEFAULTS.lengthOfStayCountsAdmissionDay,
+      },
+      minimumLengthOfStay: {
+        _type: Type.Number,
+        _description: 'Smallest length of stay recorded, in days',
+        _default: DISCHARGE_RULE_DEFAULTS.minimumLengthOfStay,
+      },
+    },
+    launchers: {
+      medicationsWorkspaceName: {
+        _type: Type.String,
+        _description: 'Workspace opened by "Prescribe drugs". Empty hides the button.',
+        _default: DISCHARGE_LAUNCHER_DEFAULTS.medicationsWorkspaceName,
+      },
+      appointmentsWorkspaceName: {
+        _type: Type.String,
+        _description: 'Workspace opened by "Add appointments". Empty hides the button.',
+        _default: DISCHARGE_LAUNCHER_DEFAULTS.appointmentsWorkspaceName,
+      },
+    },
+    summary: {
+      title: {
+        _type: Type.String,
+        _description: 'Heading of the printed discharge summary',
+        _default: DISCHARGE_SUMMARY_DEFAULTS.title,
+      },
+      footerText: {
+        _type: Type.String,
+        _description: 'Footer on every page of the printed summary',
+        _default: DISCHARGE_SUMMARY_DEFAULTS.footerText,
+      },
+      idIdentifierTypeUuids: {
+        _type: Type.Array,
+        _elements: { _type: Type.String },
+        _description: 'Identifier types shown as "ID / birth certificate no."; the first one the patient has is used',
+        _default: DISCHARGE_SUMMARY_DEFAULTS.idIdentifierTypeUuids,
+      },
+      shaIdentifierTypeUuid: {
+        _type: Type.String,
+        _description: 'Identifier type shown as the SHA membership number',
+        _default: DISCHARGE_SUMMARY_DEFAULTS.shaIdentifierTypeUuid,
+      },
+      inpatientNumberIdentifierTypeUuid: {
+        _type: Type.String,
+        _description: 'Identifier type shown as the inpatient number',
+        _default: DISCHARGE_SUMMARY_DEFAULTS.inpatientNumberIdentifierTypeUuid,
+      },
+      phoneAttributeTypeUuid: {
+        _type: Type.String,
+        _description: 'Person attribute type holding the patient phone number',
+        _default: DISCHARGE_SUMMARY_DEFAULTS.phoneAttributeTypeUuid,
+      },
+      nextOfKinNameAttributeTypeUuid: {
+        _type: Type.String,
+        _description: 'Person attribute type holding the next of kin name',
+        _default: DISCHARGE_SUMMARY_DEFAULTS.nextOfKinNameAttributeTypeUuid,
+      },
+      nextOfKinRelationshipAttributeTypeUuid: {
+        _type: Type.String,
+        _description: 'Person attribute type holding the next of kin relationship',
+        _default: DISCHARGE_SUMMARY_DEFAULTS.nextOfKinRelationshipAttributeTypeUuid,
+      },
+      nextOfKinPhoneAttributeTypeUuid: {
+        _type: Type.String,
+        _description: 'Person attribute type holding the next of kin phone number',
+        _default: DISCHARGE_SUMMARY_DEFAULTS.nextOfKinPhoneAttributeTypeUuid,
+      },
+      diagnosisCodeSourceUuids: {
+        _type: Type.Array,
+        _elements: { _type: Type.String },
+        _description: 'Concept sources whose codes are printed against the diagnoses',
+        _default: DISCHARGE_SUMMARY_DEFAULTS.diagnosisCodeSourceUuids,
+      },
+      diagnosisCodesLabel: {
+        _type: Type.String,
+        _description: 'Label for the diagnosis codes (match it to the sources above)',
+        _default: DISCHARGE_SUMMARY_DEFAULTS.diagnosisCodesLabel,
+      },
+      dischargeMedicationWindowMinutes: {
+        _type: Type.Number,
+        _description:
+          'Drug orders placed this many minutes before the summary was saved, or later, count as discharge medications',
+        _default: DISCHARGE_SUMMARY_DEFAULTS.dischargeMedicationWindowMinutes,
+      },
+      doctorDesignationPattern: {
+        _type: Type.String,
+        _description: 'Regular expression; its first group is the designation in the licensed-provider label',
+        _default: DISCHARGE_SUMMARY_DEFAULTS.doctorDesignationPattern,
+      },
+      doctorRegistrationNumberPattern: {
+        _type: Type.String,
+        _description:
+          'Regular expression; its first group is the registration number (PUID) in the licensed-provider label',
+        _default: DISCHARGE_SUMMARY_DEFAULTS.doctorRegistrationNumberPattern,
+      },
+      letterhead: {
+        logoSrc: {
+          _type: Type.String,
+          _description: 'Left letterhead logo. Empty uses the global logo.src.',
+          _default: DISCHARGE_SUMMARY_DEFAULTS.letterhead.logoSrc,
+        },
+        rightLogoSrc: {
+          _type: Type.String,
+          _description: 'Optional right letterhead logo (e.g. county or ministry emblem)',
+          _default: DISCHARGE_SUMMARY_DEFAULTS.letterhead.rightLogoSrc,
+        },
+        headerLines: {
+          _type: Type.Array,
+          _elements: { _type: Type.String },
+          _description: 'Lines above the facility name, e.g. "County Government of Uasin Gishu"',
+          _default: DISCHARGE_SUMMARY_DEFAULTS.letterhead.headerLines,
+        },
+        contactLines: {
+          _type: Type.Array,
+          _elements: { _type: Type.String },
+          _description: 'Lines below the facility name, e.g. postal address, telephone, email',
+          _default: DISCHARGE_SUMMARY_DEFAULTS.letterhead.contactLines,
+        },
+      },
     },
   },
   logo: {
@@ -468,12 +902,81 @@ export interface ConfigObject {
   formUuids: {
     deathReportingFormUuid: Type.UUID;
   };
+  adt: AdtConfig;
+  wardDischarge: WardDischargeConfig;
   logo: {
     src: string;
     alt: string;
   };
   country: string;
   defaultCurrency: string;
+}
+
+export interface AdtConfig {
+  encounterTypes: {
+    admit: string;
+    bedAssignment: string;
+    transferRequest: string;
+    discharge: string;
+    cancelAdmission: string;
+  };
+  concepts: {
+    dispositionConstruct: string;
+    patientDisposition: string;
+    admitToHospital: string;
+    admissionLocation: string;
+    admissionToHospitalDecision: string;
+    admissionDenied: string;
+    transferOut: string;
+    internalTransferLocation: string;
+    clinicalNotes: string;
+  };
+  includeChildLocations: boolean;
+  childLocationDepth: number;
+  inpatientVisitTypeUuid: string;
+  wardLocationTag: string;
+  checkConfiguredUuids: boolean;
+}
+
+export interface WardDischargeConfig {
+  form: {
+    useNativeForm: boolean;
+    formUuid: string;
+    encounterTypeUuid: string;
+    encounterRoleUuid: string;
+    formFieldNamespace: string;
+    workspaceTitle: string;
+  };
+  fields: Record<DischargeFieldKey, DischargeFieldConfig>;
+  visibilityRules: Array<DischargeVisibilityRule>;
+  followUpForms: Array<DischargeFollowUpForm>;
+  wardConceptByLocation: Array<{ locationUuid: string; wardConceptUuid: string }>;
+  diagnoses: {
+    primaryRank: number;
+    secondaryRank: number;
+    certainty: 'CONFIRMED' | 'PROVISIONAL';
+    conceptSourceUuid: string;
+    minimumPrimary: number;
+    primaryFormFieldPath: string;
+    secondaryFormFieldPath: string;
+  };
+  doctorSource: {
+    endpointPath: string;
+    valueKey: string;
+    labelKey: string;
+    providerUuidKey: string;
+  };
+  rules: {
+    allowFutureDischarge: boolean;
+    maxBackdateDays: number;
+    lengthOfStayCountsAdmissionDay: boolean;
+    minimumLengthOfStay: number;
+  };
+  launchers: {
+    medicationsWorkspaceName: string;
+    appointmentsWorkspaceName: string;
+  };
+  summary: typeof DISCHARGE_SUMMARY_DEFAULTS;
 }
 
 export interface ShaPaymentModes {
