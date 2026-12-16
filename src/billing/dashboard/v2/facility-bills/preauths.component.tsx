@@ -1,10 +1,39 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ProgressBar, Tab, TabList, TabPanel, TabPanels, Tabs } from '@carbon/react';
+import { useConfig } from '@openmrs/esm-framework';
 import { claimVisitToken, useFacilityClaimVisits } from '../../../billing-claims.resource';
 import { fetchPreauthPreviewRowsForTokens, type PreauthPreviewRow } from '../../../../claims/claims.resource';
+import type { ConfigObject } from '../../../../config-schema';
+import {
+  enrichElectiveHolds,
+  fetchElectiveHolds,
+  type ElectiveHoldRow,
+} from '../../v3/preauth/elective/elective-preauth.resource';
 import { PREAUTH_BUCKETS, preauthBucketKeyForStatus, type StatusBucket } from './claim-status';
 import PreauthPreviewTable from './preauths-datatables/preauth-preview-table.component';
 import styles from './facility-bills.component.scss';
+
+/** When HIE preview omits doctor profiles (common for PENDING elective), use the hold provider. */
+function withElectiveDoctorFallback(rows: PreauthPreviewRow[], holds: ElectiveHoldRow[]): PreauthPreviewRow[] {
+  if (!holds.length) return rows;
+  return rows.map((row) => {
+    if (row.practitionerRegistrationNumber?.trim()) return row;
+    const token = String(row.consentToken ?? '').trim();
+    const code = String(row.interventionCode ?? '').trim().toUpperCase();
+    const hold = holds.find(
+      (h) =>
+        String(h.consentToken ?? '').trim() === token &&
+        String(h.interventionCode ?? '').trim().toUpperCase() === code,
+    );
+    const reg = String(hold?.providerNationalId ?? '').trim();
+    if (!reg && !hold?.providerDisplay) return row;
+    return {
+      ...row,
+      practitionerRegistrationNumber: reg || row.practitionerRegistrationNumber,
+      doctorName: row.doctorName || hold?.providerDisplay || '',
+    };
+  });
+}
 
 const defaultBucketKey = (buckets: StatusBucket[]): string =>
   (buckets.find((b) => b.key === 'pending') ?? buckets[0])?.key ?? '';
@@ -15,9 +44,9 @@ interface PreauthsProps {
 }
 
 /**
- * Preauthorisations tab — lists HIE preauths from GET /pre-auth/preview
- * (one call per claim-visit consent token for the selected date).
- * Pending rows that need doctor SMS approval can resend doctor consent.
+ * Preauthorisations Status — HIE preview rows for:
+ * - claim-visit consent tokens on the selected billing date
+ * - elective hold consent tokens for this facility (pre-visit; not on claim visits)
  */
 /**
  * Last answer per facility and date, kept for the session: opening Status again shows it at
@@ -26,6 +55,7 @@ interface PreauthsProps {
 const lastPreviews = new Map<string, PreauthPreviewRow[]>();
 
 const Preauths: React.FC<PreauthsProps> = ({ locationUuid, billingDate }) => {
+  const config = useConfig<ConfigObject>();
   const [statusFilter, setStatusFilter] = useState<string>(() => defaultBucketKey(PREAUTH_BUCKETS));
   const cacheKey = `${locationUuid}|${billingDate}`;
   const [rows, setRows] = useState<PreauthPreviewRow[]>(() => lastPreviews.get(cacheKey) ?? []);
@@ -49,7 +79,28 @@ const Preauths: React.FC<PreauthsProps> = ({ locationUuid, billingDate }) => {
       const cached = lastPreviews.get(cacheKey);
       setRows(cached ?? []);
 
-      const tokens = (claimVisits ?? []).map(claimVisitToken).filter(Boolean);
+      const claimTokens = (claimVisits ?? []).map(claimVisitToken).filter(Boolean);
+      let electiveTokens: string[] = [];
+      let enrichedHolds: ElectiveHoldRow[] = [];
+      try {
+        const holds = await fetchElectiveHolds({ locationUuid });
+        if (isCancelled()) return;
+        enrichedHolds = await enrichElectiveHolds(
+          holds,
+          config.electivePreauth?.clientRegistryIdentifierTypeUuid,
+        );
+        if (isCancelled()) return;
+        electiveTokens = [
+          ...new Set(
+            enrichedHolds.map((h) => String(h.consentToken ?? '').trim()).filter(Boolean),
+          ),
+        ];
+      } catch {
+        // Claim-visit Status still works if elective holds cannot be listed.
+      }
+      if (isCancelled()) return;
+
+      const tokens = [...new Set([...claimTokens, ...electiveTokens])];
       if (!tokens.length) {
         setRows([]);
         setProgress(null);
@@ -64,15 +115,16 @@ const Preauths: React.FC<PreauthsProps> = ({ locationUuid, billingDate }) => {
           setProgress({ done, total });
           // With a previous answer on screen, keep it until the new one is complete rather
           // than letting the counts drop to zero and climb back; without one, fill in as we go.
-          if (!cached) setRows(soFar);
+          if (!cached) setRows(withElectiveDoctorFallback(soFar, enrichedHolds));
         },
       });
       if (isCancelled()) return;
-      lastPreviews.set(cacheKey, previewRows);
-      setRows(previewRows);
+      const merged = withElectiveDoctorFallback(previewRows, enrichedHolds);
+      lastPreviews.set(cacheKey, merged);
+      setRows(merged);
       setProgress(null);
     },
-    [claimVisits, locationUuid, cacheKey],
+    [claimVisits, locationUuid, cacheKey, config.electivePreauth?.clientRegistryIdentifierTypeUuid],
   );
 
   // A new date (or facility): stop the old round of calls and show that date's last answer,
@@ -98,9 +150,10 @@ const Preauths: React.FC<PreauthsProps> = ({ locationUuid, billingDate }) => {
   );
 
   const handleRefresh = useCallback(() => {
+    lastPreviews.delete(cacheKey);
     reloadVisits();
     loadPreviews(true);
-  }, [reloadVisits, loadPreviews]);
+  }, [reloadVisits, loadPreviews, cacheKey]);
 
   const counts = useMemo(() => {
     const map: Record<string, number> = {};

@@ -1169,17 +1169,23 @@ export async function loadEncounterPrefill(
   }
   if (!enc?.uuid) return null;
 
-  const formValues = await fetchPreauthFormValues(patient, encUuid, {
-    // Explicit elective hold: only that encounter. Otherwise allow latest obs per concept
-    // when the resolved Preauth/Clinical encounter has no form fields (common for Clinical).
-    allowConceptFallback: source !== 'explicit',
-  });
+  // Map form fields from the encounter we already loaded — avoid a second GET /encounter?v=full.
+  const obs = flattenObs(Array.isArray(enc.obs) ? enc.obs : []);
+  const surgeryRaw = String(enc.encounterDatetime ?? '');
+  const surgeryDate = dayjs(surgeryRaw).isValid()
+    ? dayjs(surgeryRaw).format('YYYY-MM-DDTHH:mm:ssZ')
+    : '';
+  let formValues = await mapObsToPreauthFormValues(obs, 'encounter', surgeryDate);
+  if (formValues.found.size === 0 && source !== 'explicit') {
+    // Clinical / preauth without form obs: fall back to latest obs per concept.
+    formValues = await fetchPreauthFormValues(patient, encUuid, { allowConceptFallback: true });
+  }
+
   let diagnoses = mapEncounterDiagnoses(enc);
   diagnoses = await Promise.all(diagnoses.map(enrichDiagnosisIcd11));
 
   let provider = providerFromEncounter(enc);
   if (!provider.providerNationalId) {
-    const obs = flattenObs(Array.isArray(enc.obs) ? enc.obs : []);
     const fromDoctor = await resolveDoctorObsToProvider(obs);
     if (fromDoctor) {
       provider = {

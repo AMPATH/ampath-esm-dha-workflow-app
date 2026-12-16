@@ -15,11 +15,14 @@ import {
 import { Renew } from '@carbon/react/icons';
 import { showSnackbar, usePagination } from '@openmrs/esm-framework';
 import {
+  extractHieErrorMessage,
   isAwaitingDoctorApproval,
   isPreauthNeedsClarification,
+  removePreauthDoctor,
   resendPreauthDoctorConsent,
   type PreauthPreviewRow,
 } from '../../../../../claims/claims.resource';
+import { enrichElectiveHolds, fetchElectiveHolds } from '../../../v3/preauth/elective/elective-preauth.resource';
 import { statusMeta } from '../claim-status';
 import TableSkeleton from '../../shared/table-skeleton.component';
 import EmptyState from '../../shared/empty-state.component';
@@ -32,8 +35,39 @@ interface PreauthPreviewTableProps {
   onRefresh: () => void;
 }
 
+async function resolvePractitionerForResend(
+  row: PreauthPreviewRow,
+  locationUuid: string,
+): Promise<{ registration: string; name: string }> {
+  const fromRow = String(row.practitionerRegistrationNumber ?? '').trim();
+  if (fromRow) {
+    return { registration: fromRow, name: row.doctorName || '' };
+  }
+
+  try {
+    const holds = await fetchElectiveHolds({ locationUuid });
+    const enriched = await enrichElectiveHolds(holds);
+    const token = String(row.consentToken ?? '').trim();
+    const code = String(row.interventionCode ?? '').trim().toUpperCase();
+    const hold = enriched.find(
+      (h) =>
+        String(h.consentToken ?? '').trim() === token &&
+        String(h.interventionCode ?? '').trim().toUpperCase() === code,
+    );
+    const registration = String(hold?.providerNationalId ?? '').trim();
+    if (registration) {
+      return { registration, name: hold?.providerDisplay || '' };
+    }
+  } catch {
+    // fall through
+  }
+
+  return { registration: '', name: '' };
+}
+
 const PreauthPreviewTable: React.FC<PreauthPreviewTableProps> = ({ rows, locationUuid, loading, onRefresh }) => {
   const [resendingId, setResendingId] = useState<string | null>(null);
+  const [removingId, setRemovingId] = useState<string | null>(null);
   const [currentPageSize, setPageSize] = useState(10);
   const pageSizes = [10, 20, 30];
 
@@ -49,7 +83,8 @@ const PreauthPreviewTable: React.FC<PreauthPreviewTableProps> = ({ rows, locatio
         preauthType: r.preauthType || '—',
         status: r.status || '—',
         doctor: r.doctorName || '—',
-        token: r.preauthToken || r.consentToken || '—',
+        consentToken: r.consentToken || '—',
+        token: r.preauthToken || '—',
         serviceStart: r.serviceStart ? r.serviceStart.replace('T', ' ').slice(0, 19) : '—',
         notes: r.notes || '',
         raw: r,
@@ -67,6 +102,7 @@ const PreauthPreviewTable: React.FC<PreauthPreviewTableProps> = ({ rows, locatio
     { key: 'status', header: 'Status' },
     { key: 'notes', header: 'Notes' },
     { key: 'doctor', header: 'Doctor' },
+    { key: 'consentToken', header: 'Consent token' },
     { key: 'token', header: 'Preauth token' },
     { key: 'serviceStart', header: 'Service start' },
     { key: 'action', header: 'Action' },
@@ -74,26 +110,28 @@ const PreauthPreviewTable: React.FC<PreauthPreviewTableProps> = ({ rows, locatio
 
   const handleResend = useCallback(
     async (row: PreauthPreviewRow) => {
-      if (!row.practitionerRegistrationNumber) {
-        showSnackbar({
-          kind: 'error',
-          title: 'Missing doctor registration',
-          subtitle: 'No practitioner registration number on this preauth doctor profile.',
-        });
-        return;
-      }
-      if (!row.interventionCode) {
+      if (!row.interventionCode || !row.consentToken) {
         showSnackbar({
           kind: 'error',
           title: 'Missing intervention',
-          subtitle: 'Cannot resend doctor consent without an intervention code.',
+          subtitle: 'Cannot resend doctor consent without a consent token and intervention code.',
         });
         return;
       }
       setResendingId(row.id);
       try {
+        const doctor = await resolvePractitionerForResend(row, locationUuid);
+        if (!doctor.registration) {
+          showSnackbar({
+            kind: 'error',
+            title: 'Missing doctor registration',
+            subtitle:
+              'No doctor on this preauth after removal. Resend from Elective requests, or re-raise with a doctor.',
+          });
+          return;
+        }
         await resendPreauthDoctorConsent({
-          practitionerRegistrationNumber: row.practitionerRegistrationNumber,
+          practitionerRegistrationNumber: doctor.registration,
           consentToken: row.consentToken,
           interventionCode: row.interventionCode,
           locationUuid,
@@ -108,10 +146,56 @@ const PreauthPreviewTable: React.FC<PreauthPreviewTableProps> = ({ rows, locatio
         showSnackbar({
           kind: 'error',
           title: 'Resend failed',
-          subtitle: String(e ?? 'Could not resend doctor consent'),
+          subtitle: extractHieErrorMessage(e, 'Could not resend doctor consent'),
         });
       } finally {
         setResendingId(null);
+      }
+    },
+    [locationUuid, onRefresh],
+  );
+
+  const handleRemoveDoctor = useCallback(
+    async (row: PreauthPreviewRow) => {
+      const registration = String(row.practitionerRegistrationNumber ?? '').trim();
+      if (!registration) {
+        showSnackbar({
+          kind: 'error',
+          title: 'Missing doctor registration',
+          subtitle: 'No practitioner registration number on this preauth doctor profile.',
+        });
+        return;
+      }
+      if (!row.interventionCode) {
+        showSnackbar({
+          kind: 'error',
+          title: 'Missing intervention',
+          subtitle: 'Cannot remove doctor without an intervention code.',
+        });
+        return;
+      }
+      setRemovingId(row.id);
+      try {
+        await removePreauthDoctor({
+          practitionerRegistrationNumber: registration,
+          consentToken: row.consentToken,
+          interventionCode: row.interventionCode,
+          locationUuid,
+        });
+        showSnackbar({
+          kind: 'success',
+          title: 'Doctor removed',
+          subtitle: 'Use Resend doctor consent to send the SMS again to this doctor.',
+        });
+        onRefresh();
+      } catch (e) {
+        showSnackbar({
+          kind: 'error',
+          title: 'Remove doctor failed',
+          subtitle: extractHieErrorMessage(e, 'Could not remove preauth doctor'),
+        });
+      } finally {
+        setRemovingId(null);
       }
     },
     [locationUuid, onRefresh],
@@ -210,22 +294,40 @@ const PreauthPreviewTable: React.FC<PreauthPreviewTableProps> = ({ rows, locatio
                         );
                       }
                       if (cell.info.header === 'action') {
-                        const canResend = source && isAwaitingDoctorApproval(source);
+                        const awaiting = Boolean(source && isAwaitingDoctorApproval(source));
+                        const hasDoctor = Boolean(source?.practitionerRegistrationNumber?.trim());
+                        const busy = source && (resendingId === source.id || removingId === source.id);
                         return (
                           <TableCell key={cell.id} {...getCellProps({ cell })}>
-                            {canResend ? (
-                              <Button
-                                kind="tertiary"
-                                size="sm"
-                                disabled={resendingId === source.id}
-                                onClick={() => handleResend(source)}
-                              >
-                                {resendingId === source.id ? (
-                                  <InlineLoading description="Resending…" />
-                                ) : (
-                                  'Resend doctor consent'
-                                )}
-                              </Button>
+                            {awaiting ? (
+                              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.25rem' }}>
+                                <Button
+                                  kind="tertiary"
+                                  size="sm"
+                                  disabled={Boolean(busy)}
+                                  onClick={() => handleResend(source)}
+                                >
+                                  {resendingId === source.id ? (
+                                    <InlineLoading description="Resending…" />
+                                  ) : (
+                                    'Resend doctor consent'
+                                  )}
+                                </Button>
+                                {hasDoctor ? (
+                                  <Button
+                                    kind="danger--tertiary"
+                                    size="sm"
+                                    disabled={Boolean(busy)}
+                                    onClick={() => handleRemoveDoctor(source)}
+                                  >
+                                    {removingId === source.id ? (
+                                      <InlineLoading description="Removing…" />
+                                    ) : (
+                                      'Remove doctor'
+                                    )}
+                                  </Button>
+                                ) : null}
+                              </div>
                             ) : (
                               '—'
                             )}
