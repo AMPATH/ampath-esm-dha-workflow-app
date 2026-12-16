@@ -2,6 +2,7 @@
 @use '@carbon/type';
 @use '@carbon/colors';
 @use '@openmrs/esm-styleguide/src/vars' as *;
+@use '../../shared/styles/brand' as brand;
 
 /* Fills the OpenMRS workspace: content on top, the action bar pinned at the bottom. The
    workspace supplies the title bar, ✕, width and scrolling. */
@@ -17,76 +18,6 @@
   @include type.type-style('body-01');
   color: $text-02;
   margin: 0 0 layout.$spacing-05;
-}
-
-.stepper {
-  padding: layout.$spacing-05;
-  border-bottom: 1px solid $ui-03;
-  background-color: $ui-01;
-}
-
-/* The steps sit in their own contained card on the stepper band */
-.stepperCard {
-  padding: layout.$spacing-05;
-  background-color: $ui-02;
-  border: 1px solid $ui-03;
-  border-radius: 8px;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
-}
-
-/* Carbon's state text ("Complete"/"Current") is screen-reader only — keep it
-   visually hidden so the stepper shows just the clean step labels + icons. */
-.stepper :global(.cds--assistive-text) {
-  position: absolute;
-  overflow: hidden;
-  width: 1px;
-  height: 1px;
-  padding: 0;
-  margin: -1px;
-  border: 0;
-  clip: rect(0, 0, 0, 0);
-  clip-path: inset(50%);
-  white-space: nowrap;
-}
-
-/* Clear "Step X of Y: <current>" caption under the progress indicator */
-.stepCaption {
-  @include type.type-style('label-01');
-  color: $text-02;
-  margin: layout.$spacing-04 0 0;
-
-  strong {
-    color: $ui-05;
-  }
-}
-
-/* Tint the active (current) and completed steps so their state reads at a glance:
-   completed = light blue, active = dark blue with light text. */
-.stepperCard :global(.cds--progress-step) {
-  padding: layout.$spacing-02 layout.$spacing-02 layout.$spacing-03;
-  transition: background-color 120ms ease;
-}
-.stepperCard :global(.cds--progress-step--complete) {
-  /* Light tint of the primary brand colour used by the navbar; re-themes dynamically. */
-  background-color: color-mix(in srgb, var(--brand-01) 18%, #ffffff);
-}
-.stepperCard :global(.cds--progress-step--current) {
-  /* Primary brand colour (same as the navbar); re-themes dynamically. */
-  background-color: var(--brand-01);
-}
-.stepperCard :global(.cds--progress-step--current .cds--progress-label) {
-  color: #ffffff;
-}
-.stepperCard :global(.cds--progress-step--current svg) {
-  fill: #ffffff;
-}
-/* Connector line + completed check use the dominant brand colour, not Carbon blue. */
-.stepperCard :global(.cds--progress-step--complete .cds--progress-line),
-.stepperCard :global(.cds--progress-step--current .cds--progress-line) {
-  background-color: var(--brand-01);
-}
-.stepperCard :global(.cds--progress-step--complete svg) {
-  fill: var(--brand-01);
 }
 
 .body {
@@ -159,8 +90,7 @@
   align-items: baseline;
   justify-content: space-between;
   gap: layout.$spacing-05;
-  padding: layout.$spacing-04 0;
-  border-bottom: 1px solid $ui-03;
+  padding: layout.$spacing-03 0;
   min-width: 0;
 }
 
@@ -199,6 +129,54 @@
   gap: layout.$spacing-05;
 }
 
+/* Step title: icon, bold title and one line of explanation */
+.stepHeader {
+  display: flex;
+  align-items: flex-start;
+  gap: layout.$spacing-04;
+  padding-bottom: layout.$spacing-05;
+  border-bottom: 1px solid $ui-03;
+}
+
+.stepHeaderIcon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  inline-size: 2.5rem;
+  block-size: 2.5rem;
+  border-radius: 50%;
+  background-color: brand.$brand-tint-10;
+  color: brand.$brand;
+}
+
+.stepHeaderIconSuccess,
+.stepHeaderIconWarning {
+  @extend .stepHeaderIcon;
+}
+
+.stepHeaderIconSuccess {
+  background-color: colors.$green-10;
+  color: colors.$green-50;
+}
+
+.stepHeaderIconWarning {
+  background-color: colors.$yellow-10;
+  color: #b28600;
+}
+
+.stepHeaderTitle {
+  @include type.type-style('heading-02');
+  margin: 0;
+  color: $ui-05;
+}
+
+.stepHeaderText {
+  @include type.type-style('body-01');
+  margin: layout.$spacing-02 0 0;
+  color: $text-02;
+}
+
 .stepIntro {
   @include type.type-style('body-01');
   color: $text-02;
@@ -226,13 +204,19 @@
 }
 
 .otpChoiceCard :global(.cds--radio-button-wrapper:hover) {
-  border-color: colors.$blue-60;
   background-color: $ui-01;
 }
 
 .otpChoiceCard :global(.cds--radio-button-wrapper:has(input:checked)) {
-  border-color: colors.$blue-60;
-  background-color: colors.$blue-10;
+  border-color: brand.$brand;
+  background-color: brand.$brand-tint-10;
+}
+
+/* The question reads as a heading for the choices */
+.otpChoiceCard :global(.cds--radio-button-group > legend) {
+  @include type.type-style('heading-compact-01');
+  margin-bottom: layout.$spacing-03;
+  color: $ui-05;
 }
 
 /* Registered phone number rendered as a subtle monospace chip */
@@ -273,7 +257,6 @@
   gap: layout.$spacing-03;
   padding: layout.$spacing-04 layout.$spacing-05;
   border: 1px solid colors.$green-30;
-  border-left: 4px solid colors.$green-50;
   border-radius: 8px;
   background-color: colors.$green-10;
   @include type.type-style('body-01');
@@ -365,10 +348,126 @@
 
 .panelHead {
   @include type.type-style('heading-compact-01');
+  margin: 0;
   color: $ui-05;
   padding: layout.$spacing-04 layout.$spacing-05;
   background-color: $ui-01;
   border-bottom: 1px solid $ui-03;
+}
+
+/* Plain form sections (Start visit): a title and its fields, no box; a thin rule between sections */
+/* One plain form: every field the same distance apart, no section titles or rules */
+.formGroup {
+  display: flex;
+  flex-direction: column;
+}
+
+.formGroupTitle {
+  @include type.type-style('heading-compact-02');
+  margin: 0;
+  color: $ui-05;
+}
+
+.formGroupBody {
+  display: flex;
+  flex-direction: column;
+  gap: layout.$spacing-05;
+}
+
+/* Short option sets (Send the patient to, Payment method) as one segmented bar: equal parts, no
+   radio circles, the chosen part filled. Still real radio buttons, so arrow keys and screen
+   readers work as before. Scoped under the fieldset to outrank Carbon's radio rules. */
+.choiceRow :global(fieldset.cds--radio-button-group) {
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  gap: 0;
+  width: 100%;
+
+  :global(.cds--radio-button-wrapper) {
+    margin: 0;
+    min-width: 0;
+  }
+
+  :global(.cds--radio-button__label) {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    inline-size: 100%;
+    block-size: 2.5rem;
+    margin: 0;
+    padding: 0 layout.$spacing-03;
+    border: 1px solid $ui-03;
+    background-color: $ui-02;
+    @include type.type-style('body-compact-01');
+    color: $text-02;
+    cursor: pointer;
+    transition:
+      background-color 120ms ease,
+      color 120ms ease;
+  }
+
+  /* Joined edges: no double border between parts, rounded only at the ends */
+  :global(.cds--radio-button-wrapper + .cds--radio-button-wrapper .cds--radio-button__label) {
+    border-inline-start: 0;
+  }
+
+  :global(.cds--radio-button-wrapper:first-of-type .cds--radio-button__label) {
+    border-start-start-radius: 6px;
+    border-end-start-radius: 6px;
+  }
+
+  :global(.cds--radio-button-wrapper:last-of-type .cds--radio-button__label) {
+    border-start-end-radius: 6px;
+    border-end-end-radius: 6px;
+  }
+
+  /* Carbon shows the circle through a language-scoped rule that outranks ours */
+  :global(.cds--radio-button__appearance) {
+    display: none !important;
+  }
+
+  :global(.cds--radio-button__label-text) {
+    flex: 0 1 auto;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  :global(.cds--radio-button__label:hover) {
+    background-color: $ui-01;
+    color: $ui-05;
+  }
+
+  :global(.cds--radio-button:checked + .cds--radio-button__label) {
+    border-color: brand.$brand;
+    background-color: brand.$brand;
+    color: #fff;
+    font-weight: 600;
+  }
+
+  :global(.cds--radio-button:focus-visible + .cds--radio-button__label) {
+    outline: 2px solid brand.$brand;
+    outline-offset: -4px;
+  }
+
+  :global(.cds--radio-button:checked:focus-visible + .cds--radio-button__label) {
+    outline-color: #fff;
+  }
+
+  :global(.cds--radio-button:disabled + .cds--radio-button__label) {
+    background-color: $ui-01;
+    color: $text-02;
+    cursor: not-allowed;
+    opacity: 0.6;
+  }
+}
+
+/* Same label style as the other fields */
+.choiceRow :global(.cds--radio-button-group > legend) {
+  @include type.type-style('label-01');
+  margin-bottom: layout.$spacing-03;
+  color: $text-02;
 }
 
 .panelBody {
@@ -378,22 +477,16 @@
   padding: layout.$spacing-05;
 }
 
-/* Start-visit form body. The whole step (stepper + fields) scrolls together via
-   the drawer `.body`, so this doesn't scroll on its own. */
-.scrollBody {
-  display: flex;
-  flex-direction: column;
-  gap: layout.$spacing-05;
-}
-
-/* Uniform field labels across dropdowns, combobox and radio-group legends so
-   every field (and its required asterisk) lines up neatly. */
-.scrollBody :global(.cds--form-item) {
+/* Uniform field labels inside the step cards, so every field and its asterisk line up */
+.formGroupBody :global(.cds--form-item),
+.panelBody :global(.cds--form-item) {
   margin: 0;
 }
 
-.scrollBody :global(.cds--label),
-.scrollBody :global(legend.cds--label) {
+.formGroupBody :global(.cds--label),
+.formGroupBody :global(legend.cds--label),
+.panelBody :global(.cds--label),
+.panelBody :global(legend.cds--label) {
   @include type.type-style('label-01');
   display: block;
   min-height: auto;
@@ -401,24 +494,9 @@
   color: $text-02;
 }
 
-/* Keep the asterisk snug against its label text on every field. */
-.scrollBody .required {
+.formGroupBody .required,
+.panelBody .required {
   margin-left: 2px;
-}
-
-/* Grouped, orderly sections within the Start-visit form, separated by a rule. */
-.formSection {
-  display: flex;
-  flex-direction: column;
-  gap: layout.$spacing-05;
-  padding-top: layout.$spacing-05;
-  border-top: 1px solid colors.$gray-10;
-}
-
-.sectionLabel {
-  @include type.type-style('heading-compact-01');
-  color: $ui-05;
-  margin: 0;
 }
 
 .schemePill {
@@ -481,27 +559,6 @@
 
 
 /* Confirmed consent shown as a clear, visible checked info row (not a greyed checkbox) */
-.consentConfirmed {
-  display: flex;
-  align-items: center;
-  gap: layout.$spacing-03;
-  padding: layout.$spacing-04 layout.$spacing-05;
-  border: 1px solid colors.$green-30;
-  border-radius: 8px;
-  background-color: colors.$green-10;
-}
-
-.consentConfirmedIcon {
-  flex-shrink: 0;
-  color: colors.$green-50;
-}
-
-.consentConfirmedText {
-  @include type.type-style('body-01');
-  color: $ui-05;
-  font-weight: 600;
-}
-
 /* ---- Verify: layout ---- */
 .verifyContent {
   display: flex;
@@ -740,7 +797,6 @@
   gap: layout.$spacing-03;
   padding: layout.$spacing-04 layout.$spacing-05;
   border: 1px solid colors.$blue-20;
-  border-left: 4px solid colors.$blue-60;
   border-radius: 8px;
   background-color: colors.$blue-10;
   @include type.type-style('body-01');
@@ -777,7 +833,6 @@
   gap: layout.$spacing-04;
   padding: layout.$spacing-05;
   border: 1px solid colors.$yellow-30;
-  border-left: 4px solid colors.$yellow-30;
   border-radius: 8px;
   background-color: colors.$yellow-10;
 }
@@ -926,8 +981,8 @@
   gap: layout.$spacing-03;
   padding: layout.$spacing-04 layout.$spacing-05;
   background-color: colors.$blue-10;
-  border-left: 3px solid colors.$blue-60;
-  border-radius: 4px;
+  border: 1px solid colors.$blue-20;
+  border-radius: 8px;
 }
 
 .infoNoteIcon {
@@ -949,8 +1004,8 @@
   gap: layout.$spacing-03;
   padding: layout.$spacing-04 layout.$spacing-05;
   background-color: colors.$red-10;
-  border-left: 3px solid colors.$red-60;
-  border-radius: 4px;
+  border: 1px solid colors.$red-20;
+  border-radius: 8px;
 }
 
 .errorNoteIcon {
@@ -1090,6 +1145,18 @@
   }
 }
 
+/* Lookup or create still running: neutral card, spinner where the icon goes */
+.emrStatusChecking {
+  border-color: $ui-03;
+  background-color: $ui-01;
+}
+
+.emrStatusLoader:global(.cds--inline-loading) {
+  inline-size: auto;
+  min-block-size: auto;
+  flex-shrink: 0;
+}
+
 .emrStatusMissing {
   align-items: flex-start;
   border-color: colors.$yellow-30;
@@ -1103,9 +1170,7 @@
 
 /* SHA schemes shown when the patient is eligible. */
 .schemes {
-  margin-top: layout.$spacing-04;
-  padding-top: layout.$spacing-03;
-  border-top: 1px solid $ui-03;
+  margin-top: layout.$spacing-03;
 }
 
 .schemesHead {
@@ -1125,9 +1190,8 @@
 }
 
 .schemeItem {
-  padding: layout.$spacing-02 layout.$spacing-03;
-  border: 1px solid $ui-03;
-  border-left: 3px solid colors.$green-50;
+  padding: layout.$spacing-03 layout.$spacing-04;
+  border-radius: 6px;
   background-color: $ui-01;
 }
 
@@ -1181,6 +1245,11 @@
   gap: layout.$spacing-04;
 }
 
+/* Holds the current step's buttons, right of Cancel; empty when the step has none */
+.footerSlot {
+  display: contents;
+}
+
 .footerHint {
   display: flex;
   align-items: center;
@@ -1188,6 +1257,11 @@
   @include type.type-style('label-01');
   color: #8a6d00;
   min-width: 0;
+}
+
+.footerHintMuted {
+  @include type.type-style('label-01');
+  color: $text-02;
 }
 
 .footerHintIcon {

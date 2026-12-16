@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Button, Checkbox, InlineLoading, Modal } from '@carbon/react';
+import { Button, Checkbox, InlineLoading } from '@carbon/react';
 import { CheckmarkFilled, ChevronDown, ChevronUp, Renew, WarningAltFilled } from '@carbon/react/icons';
 import { showSnackbar } from '@openmrs/esm-framework';
 import { type HieClient } from '../types';
@@ -11,6 +11,7 @@ import {
   updateEmrPersonFields,
 } from './emr-compare.resource';
 import styles from './emr-compare.component.scss';
+import ConfirmModal from './confirm-modal.component';
 
 interface EmrCompareProps {
   client: HieClient;
@@ -267,16 +268,16 @@ const EmrCompare: React.FC<EmrCompareProps> = ({ client, patientUuid, onUpdated 
         </div>
       ) : null}
 
-      <Modal
+      <ConfirmModal
         open={confirmOpen}
-        size="sm"
-        modalHeading="Update EMR record?"
-        primaryButtonText={submitting ? 'Updating…' : 'Yes, update'}
-        secondaryButtonText="Cancel"
-        primaryButtonDisabled={submitting || selected.size === 0}
-        onRequestClose={() => (submitting ? undefined : setConfirmOpen(false))}
-        onSecondarySubmit={() => setConfirmOpen(false)}
-        onRequestSubmit={handleUpdate}
+        label="Client Registry → EMR"
+        title="Update EMR record?"
+        confirmText="Yes, update"
+        busyText="Updating…"
+        busy={submitting}
+        confirmDisabled={selected.size === 0}
+        onConfirm={handleUpdate}
+        onCancel={() => setConfirmOpen(false)}
       >
         <p className={styles.confirmText}>
           {selected.size} field{selected.size === 1 ? '' : 's'} will be overwritten in the EMR with the Client Registry
@@ -294,7 +295,7 @@ const EmrCompare: React.FC<EmrCompareProps> = ({ client, patientUuid, onUpdated 
               </li>
             ))}
         </ul>
-      </Modal>
+      </ConfirmModal>
     </div>
   );
 };
