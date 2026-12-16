@@ -158,6 +158,9 @@ const ClaimVisitDetails: React.FC<claimVisitDetailsProps> = ({
         if (visitTypeUuid === VisitTypeUuids.INPATIENT_VISIT_TYPE_UUID) {
           return 'INPATIENT';
         }
+        if (visitTypeUuid === VisitTypeUuids.EMERGENCY_VISIT_TYPE_UUID) {
+          return 'EMERGENCY';
+        }
       }
     }
     return 'OUTPATIENT';

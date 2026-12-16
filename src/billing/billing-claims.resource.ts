@@ -1,12 +1,46 @@
 import { openmrsFetch, restBaseUrl, useConfig } from '@openmrs/esm-framework';
 import { getEtlBaseUrl } from '../shared/utils/get-base-url';
-import { type FacilityBillsDto, type PatientFacilityBillsDto, type PatientFacilityBillDetailsResponse, type PatientFacilityBillDetails, type ClaimVisitsDto, type ClaimVisitReponse, type ProviderClaimPreviewDto, type ClaimsVisit, type PatientPaymentsDto, type PatientPaymentReponse, type PatientPayment, type BillPaymentDto, type BillPaymentResponse, type AddClaimLineDto, type CloseClaimDto, type SubmitClaimDto, type AddClaimDiagnosisDto, type RemoveClaimLineDto, type SwitchInterventionDto, type PatientBill } from './dashboard/v2/types';
+import {
+  type FacilityBillsDto,
+  type PatientFacilityBillsDto,
+  type PatientFacilityBillDetailsResponse,
+  type PatientFacilityBillDetails,
+  type ClaimVisitsDto,
+  type ClaimVisitReponse,
+  type ProviderClaimPreviewDto,
+  type ClaimsVisit,
+  type PatientPaymentsDto,
+  type PatientPaymentReponse,
+  type PatientPayment,
+  type BillPaymentDto,
+  type BillPaymentResponse,
+  type AddClaimLineDto,
+  type CloseClaimDto,
+  type SubmitClaimDto,
+  type AddClaimDiagnosisDto,
+  type RemoveClaimLineDto,
+  type SwitchInterventionDto,
+  type PatientBill,
+} from './dashboard/v2/types';
 import { getHieBaseUrl } from '../claims/utils';
-import { type AmrsMaternityDiagnosis, type AmrsMaternityDiagnosisDto, type AmrsMaternityDiagnosisResponse, type AmrsVisitDiagnosis, type AmrsVisitDiagnosisDto, type AmrsVisitDiagnosisResponse, type PayerPreviewResponse, type ClaimVisit, type FetchClaimVisitDto, type ClaimsReportSummaryDto, type ClaimSummary, type ClaimsReportSummaryListDto } from './types';
+import {
+  type AmrsMaternityDiagnosis,
+  type AmrsMaternityDiagnosisDto,
+  type AmrsMaternityDiagnosisResponse,
+  type AmrsVisitDiagnosis,
+  type AmrsVisitDiagnosisDto,
+  type AmrsVisitDiagnosisResponse,
+  type PayerPreviewResponse,
+  type ClaimVisit,
+  type FetchClaimVisitDto,
+  type ClaimsReportSummaryDto,
+  type ClaimSummary,
+  type ClaimsReportSummaryListDto,
+} from './types';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import useSWR, { mutate } from 'swr';
 import { type VisitSummaryResponse } from './dashboard/v3/patient-bill-details/attachments/type';
-import { DischargeReasonType, type PatientBillVisit } from './dashboard/v3/types';
+import { DischargeReasonType, type EmergencyClaimSubmitDto, type PatientBillVisit } from './dashboard/v3/types';
 
 export async function fetchFacilityBills(facilityBillsDto: FacilityBillsDto): Promise<PatientBill[]> {
   const etlBaseUrl = await getEtlBaseUrl();
@@ -324,12 +358,41 @@ export async function closeClaim(closeClaimDto: CloseClaimDto) {
   return data ?? null;
 }
 
-export async function submitClaim(submitClaimDto: SubmitClaimDto, visitType: string = 'INPATIENT') {
+type ClaimSubmissionPayload = Omit<SubmitClaimDto, 'dischargeReason'> & {
+  dischargeReason?: string;
+  otp?: string;
+  dischargeAuthGuid?: string;
+  notes?: string;
+  deathNotificationSerialNumber?: string;
+  dateOfDeath?: string;
+  dischargeDate?: string;
+};
+
+export async function submitClaim(submitClaimDto: ClaimSubmissionPayload, visitType: string = 'INPATIENT') {
   const { hieBaseUrl } = await getHieBaseUrl();
   let claimUrl = `${hieBaseUrl}/claim-submission`;
-  const submitClaimPayload = submitClaimDto as SubmitClaimDto & Record<string, string | undefined>;
-  if (visitType === 'INPATIENT' || visitType === 'EMERGENCY' || submitClaimDto["dischargeReason"] == DischargeReasonType.DECEASED) {
-    submitClaimPayload['dischargeDate'] = new Date().toISOString();
+  let submitClaimPayload: ClaimSubmissionPayload | EmergencyClaimSubmitDto = submitClaimDto;
+
+  if (visitType === 'EMERGENCY') {
+    const dischargeReason = Object.values(DischargeReasonType).find(
+      (reason) => reason === submitClaimDto.dischargeReason,
+    );
+    if (!dischargeReason) {
+      throw new Error('A discharge reason is required to submit an emergency claim');
+    }
+
+    submitClaimPayload = {
+      consentToken: submitClaimDto.consentToken,
+      invoiceNumber: submitClaimDto.invoiceNumber,
+      locationUuid: submitClaimDto.locationUuid,
+      dischargeReason,
+      ...(submitClaimDto.notes ? { notes: submitClaimDto.notes } : {}),
+    };
+  } else if (visitType === 'INPATIENT' || submitClaimDto.dischargeReason === DischargeReasonType.DECEASED) {
+    submitClaimPayload = {
+      ...submitClaimDto,
+      dischargeDate: new Date().toISOString(),
+    };
     claimUrl = `${hieBaseUrl}/claim-submission/inpatient`;
   }
   const response = await openmrsFetch(claimUrl, {
@@ -480,31 +543,31 @@ export async function fetchPatientDiagnosesForBilling(
   const maternityRows: AmrsVisitDiagnosis[] =
     maternityResult.status === 'fulfilled'
       ? (maternityResult.value ?? [])
-        .filter((r) => r?.uuid != null)
-        .map((v): AmrsVisitDiagnosis => ({
-          patient_id: Number(v.patient_id) || 0,
-          encounter_id: v.encounter_id,
-          encounter_datetime: v.encounter_datetime,
-          facility: v.facility ?? '',
-          encounter_type: v.encounter_type,
-          concept_id: v.concept_id != null ? Number(v.concept_id) : null,
-          value_coded: v.value_coded != null ? Number(v.value_coded) : null,
-          dx_rank: (v as { dx_rank?: number | null }).dx_rank ?? null,
-          concept_name: v?.concept_name ?? '',
-          diagnosis_type: v?.diagnosis_type ?? '',
-          provider_name: v?.provider_name ?? '',
-          concept_source_name: v.concept_source_name,
-          hl7_code: v.hl7_code,
-          icd11_code: v.icd11_code,
-          provider_id: '',
-          national_id: v.practioner_nat_id ?? '',
-          speciality: v.practitioner_speciality ?? null,
-          uuid: v.uuid,
-          practioner_nat_id: v.practioner_nat_id,
-          practitioner_speciality: v.practitioner_speciality,
-          practitioner_identifier_type: 'National ID',
-          practitioner_body: v.practitioner_body,
-        }))
+          .filter((r) => r?.uuid != null)
+          .map((v): AmrsVisitDiagnosis => ({
+            patient_id: Number(v.patient_id) || 0,
+            encounter_id: v.encounter_id,
+            encounter_datetime: v.encounter_datetime,
+            facility: v.facility ?? '',
+            encounter_type: v.encounter_type,
+            concept_id: v.concept_id != null ? Number(v.concept_id) : null,
+            value_coded: v.value_coded != null ? Number(v.value_coded) : null,
+            dx_rank: (v as { dx_rank?: number | null }).dx_rank ?? null,
+            concept_name: v?.concept_name ?? '',
+            diagnosis_type: v?.diagnosis_type ?? '',
+            provider_name: v?.provider_name ?? '',
+            concept_source_name: v.concept_source_name,
+            hl7_code: v.hl7_code,
+            icd11_code: v.icd11_code,
+            provider_id: '',
+            national_id: v.practioner_nat_id ?? '',
+            speciality: v.practitioner_speciality ?? null,
+            uuid: v.uuid,
+            practioner_nat_id: v.practioner_nat_id,
+            practitioner_speciality: v.practitioner_speciality,
+            practitioner_identifier_type: 'National ID',
+            practitioner_body: v.practitioner_body,
+          }))
       : [];
 
   const encounterRows: AmrsVisitDiagnosis[] =
@@ -683,11 +746,13 @@ export async function fethClaimSummaryReport(claimsReportSummaryDto: ClaimsRepor
     body: JSON.stringify(claimsReportSummaryDto),
   });
 
-  const data = await response.json() as ClaimSummary[];
+  const data = (await response.json()) as ClaimSummary[];
 
   return data ?? [];
 }
-export async function fethClaimSummaryReportList(claimsReportSummaryListDto: ClaimsReportSummaryListDto): Promise<ClaimVisit[]>{
+export async function fethClaimSummaryReportList(
+  claimsReportSummaryListDto: ClaimsReportSummaryListDto,
+): Promise<ClaimVisit[]> {
   const { hieBaseUrl } = await getHieBaseUrl();
   const url = `${hieBaseUrl}/claims-report/claims-list`;
   const response = await openmrsFetch(url, {

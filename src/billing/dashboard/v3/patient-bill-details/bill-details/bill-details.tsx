@@ -91,30 +91,33 @@ const BillDetails: React.FC<billDetailsProps> = ({
     async (principalCrId: string, policyNumber: string) => {
       try {
         const response = await fetchPomsfBalance(principalCrId, locationUuid);
-        if (response) {
-          const payload: PomsfCoveragePayload = {
-            principalCrId,
-            consentToken,
-            policyNumber,
-            locationUuid,
-          };
-          const result = await setEffectiveCoverage(payload);
-          if (result.success) {
-            showSnackbar({
-              kind: 'success',
-              title: 'Effective coverage set successfully',
-            });
-          } else {
-            showSnackbar({
-              kind: 'error',
-              title: 'Error setting effective coverage',
-              subtitle: result.message || 'An error occurred while setting effective coverage.',
-            });
-          }
-        } else {
+        if (!response?.memberPolicies?.length) {
+          showSnackbar({
+            kind: 'error',
+            title: 'Unable to set effective coverage',
+            subtitle: 'Kindly contact HIE to have memberPolicies configured correctly.',
+          });
+          return;
+        }
+
+        const payload: PomsfCoveragePayload = {
+          principalCrId,
+          consentToken,
+          policyNumber,
+          locationUuid,
+        };
+        const result = await setEffectiveCoverage(payload);
+        if (result.success) {
           showSnackbar({
             kind: 'success',
             title: 'Effective coverage set successfully',
+          });
+        } else {
+          showSnackbar({
+            kind: 'error',
+            title: 'Error setting effective coverage',
+            subtitle:
+              ('message' in result && result.message) || 'An error occurred while setting effective coverage.',
           });
         }
       } catch (error: any) {

@@ -87,7 +87,11 @@ export type PomsfCoveragePayload = {
   locationUuid: string;
 };
 
-export async function setEffectiveCoverage(payload: PomsfCoveragePayload): Promise<any> {
+export type SetEffectiveCoverageResult =
+  | { success: true; data: { principal_cr_id: string; policy_number: string } }
+  | { success: false; status: number; message: string };
+
+export async function setEffectiveCoverage(payload: PomsfCoveragePayload): Promise<SetEffectiveCoverageResult> {
   const { hieBaseUrl } = await getHieBaseUrl();
 
   const url = `${hieBaseUrl}/pomsf/set-effective-coverage`;
@@ -103,7 +107,7 @@ export async function setEffectiveCoverage(payload: PomsfCoveragePayload): Promi
   const data = await response.json();
 
   if (!response.ok) {
-    const errorText = data.message || 'Failed to set effective coverage';
+    const errorText = data?.message || 'Failed to set effective coverage';
 
     return {
       success: false,
@@ -112,5 +116,8 @@ export async function setEffectiveCoverage(payload: PomsfCoveragePayload): Promi
     };
   }
 
-  return data;
+  return {
+    success: true,
+    data,
+  };
 }
