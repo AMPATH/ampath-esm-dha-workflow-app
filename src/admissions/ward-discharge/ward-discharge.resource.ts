@@ -11,6 +11,7 @@ import {
   type ExistingDischargeEncounter,
 } from './discharge-form.logic';
 import {
+  selectSummaryEncounter,
   type SummaryAllergy,
   type SummaryEncounter,
   type SummaryPatient,
@@ -247,7 +248,7 @@ const DIAGNOSIS_REP =
   'mappings:(conceptReferenceTerm:(code,conceptSource:(uuid,display))))))';
 
 const DISCHARGE_SUMMARY_REP =
-  'custom:(uuid,encounterDatetime,voided,auditInfo,visit:(uuid),location:(display),' +
+  'custom:(uuid,encounterDatetime,voided,auditInfo,visit:(uuid,startDatetime,stopDatetime),location:(display),' +
   `encounterProviders:(provider:(display)),${DIAGNOSIS_REP},` +
   'obs:(uuid,voided,display,concept:(uuid,display),value,groupMembers:(uuid,voided,concept:(uuid,display),value)))';
 
@@ -263,13 +264,13 @@ const SUMMARY_PATIENT_REP =
   'address6,cityVillage,countyDistrict,stateProvince),attributes:(value,voided,attributeType:(uuid))))';
 
 /**
- * The patient's discharge summary encounter: `encounterUuid` when given, otherwise the latest one,
- * or the latest at or before `before` (the final discharge time, to pick the summary of that stay).
+ * The patient's discharge summary encounter: `encounterUuid` when given, otherwise the one
+ * {@link selectSummaryEncounter} picks for `visitDate` / `before`.
  */
 export async function fetchDischargeSummaryEncounter(
   patientUuid: string,
   encounterTypeUuid: string,
-  options: { encounterUuid?: string; before?: string } = {},
+  options: { encounterUuid?: string; before?: string; visitDate?: string } = {},
 ): Promise<SummaryEncounter | null> {
   if (options.encounterUuid) {
     const { data } = await openmrsFetch<SummaryEncounter>(
@@ -282,16 +283,8 @@ export async function fetchDischargeSummaryEncounter(
     encounterType: encounterTypeUuid,
     v: DISCHARGE_SUMMARY_REP,
   });
-  const { data } = await openmrsFetch<{ results: Array<SummaryEncounter & { voided?: boolean }> }>(
-    `${restBaseUrl}/encounter?${params}`,
-  );
-  // A minute of slack: the summary and the final discharge can share a timestamp.
-  const cutoff = options.before ? dayjs(options.before).add(1, 'minute') : null;
-  return (
-    (data?.results ?? [])
-      .filter((e) => !e.voided && (!cutoff || !dayjs(e.encounterDatetime).isAfter(cutoff)))
-      .sort((a, b) => b.encounterDatetime.localeCompare(a.encounterDatetime))[0] ?? null
-  );
+  const { data } = await openmrsFetch<{ results: Array<SummaryEncounter> }>(`${restBaseUrl}/encounter?${params}`);
+  return selectSummaryEncounter(data?.results ?? [], options);
 }
 
 /**
@@ -301,7 +294,7 @@ export async function fetchDischargeSummaryEncounter(
 export async function loadDischargeSummarySources(
   patientUuid: string,
   config: ConfigObject,
-  target: { encounterUuid?: string; before?: string },
+  target: { encounterUuid?: string; before?: string; visitDate?: string },
 ): Promise<SummarySources | null> {
   const encounter = await fetchDischargeSummaryEncounter(
     patientUuid,

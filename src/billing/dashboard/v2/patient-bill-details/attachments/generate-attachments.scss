@@ -1,0 +1,230 @@
+@use '@carbon/layout';
+@use '@carbon/type';
+
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: layout.$spacing-05;
+  padding: layout.$spacing-05;
+}
+
+.eyebrow {
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: #6f6f6f;
+}
+
+/* ---- Intervention ---- */
+.intervention {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: layout.$spacing-04;
+  padding-bottom: layout.$spacing-04;
+  border-bottom: 1px solid #e0e0e0;
+}
+
+.interventionText {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.interventionName {
+  @include type.type-style('heading-compact-02');
+  color: #161616;
+  overflow-wrap: anywhere;
+}
+
+.codeTag {
+  flex-shrink: 0;
+  margin: 0;
+}
+
+/* ---- Documents ---- */
+.listHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+
+  :global(.cds--tag) {
+    margin: 0;
+  }
+}
+
+.docs {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.docRow {
+  display: flex;
+  align-items: center;
+  gap: layout.$spacing-04;
+  min-block-size: 4rem;
+  padding: layout.$spacing-04 layout.$spacing-04;
+  border-bottom: 1px solid #e0e0e0;
+  transition: background-color 0.12s ease;
+
+  &:last-child {
+    border-bottom: none;
+  }
+
+  &:hover {
+    background: #f4f4f4;
+  }
+}
+
+/* A generated document waiting to be uploaded: a soft blue wash, so the next step is easy
+   to spot. */
+.row-ready,
+.row-ready:hover {
+  background: #edf5ff;
+}
+
+/* Round badge whose colour follows the document's state. */
+.docIcon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  inline-size: 2.25rem;
+  block-size: 2.25rem;
+  border-radius: 50%;
+}
+
+.icon-neutral {
+  background: #f4f4f4;
+  color: #525252;
+}
+
+.icon-ready {
+  background: #d0e2ff;
+  color: #0043ce;
+}
+
+.icon-done {
+  background: #defbe6;
+  color: #198038;
+}
+
+.icon-error {
+  background: #fff1f1;
+  color: #da1e28;
+}
+
+.docText {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  flex: 1;
+  min-width: 0;
+}
+
+.docTitle {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: layout.$spacing-03;
+}
+
+.docName {
+  @include type.type-style('heading-compact-01');
+  color: #161616;
+}
+
+.docTag {
+  margin: 0;
+}
+
+.docHint {
+  font-size: 0.75rem;
+  line-height: 1.4;
+  color: #525252;
+}
+
+.hintError {
+  color: #da1e28;
+}
+
+.docActions {
+  display: inline-flex;
+  align-items: center;
+  gap: layout.$spacing-02;
+  flex-shrink: 0;
+
+  /* Carbon keeps room on the right of a button for an icon these don't have: drop it so
+     each button hugs its label, centred. */
+  :global(.cds--btn) {
+    min-inline-size: 0;
+    padding-inline: layout.$spacing-03 layout.$spacing-03;
+    justify-content: center;
+    gap: layout.$spacing-02;
+    border-radius: 4px;
+    font-weight: 600;
+  }
+
+  /* The icon sits right after the label instead of pinned to the far edge. */
+  :global(.cds--btn) :global(.cds--btn__icon) {
+    position: static;
+    margin: 0;
+    margin-inline-start: layout.$spacing-02;
+  }
+}
+
+/* Preview and Remove: small text-and-icon links, so they take little room beside Upload. */
+.docActions .btnCompact {
+  padding-inline: layout.$spacing-02;
+  font-size: 0.75rem;
+  gap: layout.$spacing-01;
+
+  :global(.cds--btn__icon) {
+    inline-size: 0.875rem;
+    block-size: 0.875rem;
+    margin-inline-start: 0.125rem;
+  }
+}
+
+.btnPreview {
+  color: #0043ce;
+
+  &:hover {
+    background: #edf5ff;
+    color: #0043ce;
+  }
+
+  :global(.cds--btn__icon) {
+    fill: currentColor;
+  }
+}
+
+/* Upload: the one solid button, with a faint lift so it stands out as the next step. */
+.btnUpload {
+  box-shadow: 0 1px 2px rgba(22, 22, 22, 0.2);
+}
+
+.empty {
+  @include type.type-style('body-compact-01');
+  padding: layout.$spacing-05;
+  text-align: center;
+  color: #6f6f6f;
+}
+
+/* Document preview popup: the viewer fills the space between the header and the Close bar. */
+.previewBody {
+  overflow: hidden;
+}
+
+.previewFrame {
+  flex: 1;
+  width: 100%;
+  min-height: 20rem;
+  border: 1px solid var(--cds-border-subtle-01, #e0e0e0);
+  background: #ffffff;
+}

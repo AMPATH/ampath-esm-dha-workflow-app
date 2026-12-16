@@ -113,11 +113,6 @@ export async function renderElementToPdf(
   return pdf;
 }
 
-/** True when the element is laid out for {@link renderElementToPdf} (it has `data-pdf-block` sections). */
-export function hasPdfBlocks(element: HTMLElement) {
-  return !!element.querySelector(BLOCK_SELECTOR);
-}
-
 /** Renders as {@link renderElementToPdf} and saves the file. */
 export async function downloadElementAsPdf(element: HTMLElement, fileName: string, options?: PdfLayoutOptions) {
   const pdf = await renderElementToPdf(element, options);

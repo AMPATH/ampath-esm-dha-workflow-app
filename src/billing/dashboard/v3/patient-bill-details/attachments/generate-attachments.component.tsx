@@ -22,8 +22,10 @@ import FinalBillComponent from './final-bill.component';
 import CaseSummary from './case-summary/case-summary';
 import DialysisChart from './dialysis/dialysis-chart';
 // The ward discharge summary (admissions) replaces the old general discharge summary attachment.
-import GeneralDischargeSummary from '../../../../../admissions/ward-discharge/discharge-summary-attachment.component';
-import { hasPdfBlocks, renderElementToPdf } from '../../../../../shared/utils/download-element-as-pdf';
+import GeneralDischargeSummary, {
+  PAGED_PDF_LAYOUT,
+} from '../../../../../admissions/ward-discharge/discharge-summary-attachment.component';
+import { renderElementToPdf } from '../../../../../shared/utils/download-element-as-pdf';
 import LabOrdersComponent from './lab-results/lab-orders.component';
 import ProformaInvoiceComponent from './proforma-invoice/proforma-invoice.component';
 import UltrasoundReport from './ultrasound-report/utlrasound-report.component';
@@ -284,8 +286,11 @@ const GenerateAttachments: React.FC<GenerateAttachmentsProps> = ({
       return;
     }
 
-    // Documents laid out in sections get page breaks between sections, a repeated header and page numbers.
-    const pdfBlob = hasPdfBlocks(element) ? (await renderElementToPdf(element)).output('blob') : await generatePdf(element);
+    // Documents marked for it get page breaks between sections, a repeated patient strip and page numbers.
+    const pdfBlob =
+      element.dataset.pdfLayout === PAGED_PDF_LAYOUT
+        ? (await renderElementToPdf(element)).output('blob')
+        : await generatePdf(element);
 
     const url = URL.createObjectURL(pdfBlob);
 
@@ -443,7 +448,7 @@ const GenerateAttachments: React.FC<GenerateAttachmentsProps> = ({
         <FinalBillComponent ref={finalBillRef} bill={bill} />
         <CaseSummary ref={caseSummaryRef} patientUuid={patientUuid} billingDate={billingDate} />
         <DialysisChart ref={dialysisRef} patientUuid={patientUuid} />
-        <GeneralDischargeSummary ref={generalDischargeSummary} patientUuid={patientUuid} />
+        <GeneralDischargeSummary ref={generalDischargeSummary} patientUuid={patientUuid} visitDate={billingDate} />
         <LabOrdersComponent ref={labResultsRef} patientUuid={patientUuid} billingDate={billingDate} />
         <ProformaInvoiceComponent ref={proformaInvoiceRef} patientUuid={patientUuid} />
         <UltrasoundReport ref={ultrasoundReportRef} patientUuid={patientUuid} />

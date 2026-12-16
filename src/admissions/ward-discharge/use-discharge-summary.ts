@@ -11,7 +11,7 @@ import { loadDischargeSummarySources } from './ward-discharge.resource';
  * The patient's discharge summary, ready to render. `data` is undefined while loading and null
  * when no summary has been saved.
  */
-export function useDischargeSummary({ patientUuid, encounterUuid, before }: DischargeSummaryTarget) {
+export function useDischargeSummary({ patientUuid, encounterUuid, before, visitDate }: DischargeSummaryTarget) {
   const config = useConfig<ConfigObject>();
   const { facility, sessionLocationName } = useFacilityStatus();
 
@@ -20,8 +20,8 @@ export function useDischargeSummary({ patientUuid, encounterUuid, before }: Disc
     error,
     isLoading,
   } = useSWR(
-    patientUuid ? ['ward-discharge-summary', patientUuid, encounterUuid ?? '', before ?? ''] : null,
-    () => loadDischargeSummarySources(patientUuid, config, { encounterUuid, before }),
+    patientUuid ? ['ward-discharge-summary', patientUuid, encounterUuid ?? '', before ?? '', visitDate ?? ''] : null,
+    () => loadDischargeSummarySources(patientUuid, config, { encounterUuid, before, visitDate }),
     { revalidateOnFocus: false },
   );
 

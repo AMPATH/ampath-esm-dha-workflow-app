@@ -19,9 +19,9 @@ const ClaimVisitDetailsSkeleton: React.FC<{ embedded?: boolean }> = ({ embedded 
       </div>
     </div>
 
-    <section className={styles.card}>
+    <section className={styles.section}>
       <SkeletonText width="8rem" className={styles.skeletonFlush} />
-      <div className={styles.detailsGrid}>
+      <div className={`${styles.detailsGrid} ${styles.detailsBox}`}>
         {Array.from({ length: 12 }, (_, i) => (
           <div key={i} className={styles.detailRow}>
             <SkeletonText width="50%" className={styles.skeletonFlush} />

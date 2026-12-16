@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { ChartColumn } from '@carbon/react/icons';
-import { launchWorkspace2, showSnackbar } from '@openmrs/esm-framework';
+import { showSnackbar } from '@openmrs/esm-framework';
 import { type ClaimSummary, type ClaimsReportSummaryListDto } from '../../../../billing/types';
 import { fethClaimSummaryReportList } from '../../../../billing/billing-claims.resource';
 import { ClaimPayerStatus, ClaimProviderStatus } from '../../../dashboard/v3/types';
@@ -12,6 +12,7 @@ import AgregateStatCard from '../../../../shared/ui/aggregate-stat-card/aggregat
 import SummaryPanel, { type SummaryItem } from '../../../../shared/ui/summary-panel/summary-panel.component';
 import OverviewCard from '../../../../shared/ui/overview-card/overview-card.component';
 import statsStyles from '../../../dashboard/v3/claims-stats-dashboard/claims-stats-dashboard.component.scss';
+import { launchMaximizedWorkspace } from '../../../../shared/utils/workspace-window';
 
 const KES = new Intl.NumberFormat('en-KE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
@@ -116,7 +117,7 @@ const ReportStatistics: React.FC<ReportStatisticsProps> = ({
     setOpening(title);
     try {
       const claims = await fethClaimSummaryReportList({ startDate, endDate, locationUuid, ...query });
-      void launchWorkspace2<ClaimsListWorkspaceProps, object, object>(CLAIMS_LIST_WORKSPACE, {
+      void launchMaximizedWorkspace<ClaimsListWorkspaceProps>(CLAIMS_LIST_WORKSPACE, {
         title,
         subtitle: period,
         claimVisits: claims ?? [],

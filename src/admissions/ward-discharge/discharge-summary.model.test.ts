@@ -10,6 +10,7 @@ import { DECEASED_CONCEPT, DISCHARGE_SUMMARY_DEFAULTS as S } from '../config/adt
 import {
   buildDischargeSummaryModel,
   parseDoctorLabel,
+  selectSummaryEncounter,
   type SummaryConfig,
   type SummaryEncounter,
   type SummarySources,
@@ -294,5 +295,50 @@ describe('parseDoctorLabel', () => {
       designation: '',
       registrationNumber: 'PUID-1',
     });
+  });
+});
+
+describe('selectSummaryEncounter', () => {
+  const summary = (uuid: string, savedAt: string, start: string, stop: string | null, voided = false) =>
+    ({
+      uuid,
+      encounterDatetime: savedAt,
+      voided,
+      visit: { uuid: `v-${uuid}`, startDatetime: start, stopDatetime: stop },
+    }) as SummaryEncounter;
+  const march = summary(
+    'march',
+    '2026-03-12T10:00:00.000+0300',
+    '2026-03-05T08:00:00.000+0300',
+    '2026-03-12T16:00:00.000+0300',
+  );
+  const april = summary(
+    'april',
+    '2026-04-20T10:00:00.000+0300',
+    '2026-04-15T08:00:00.000+0300',
+    '2026-04-20T16:00:00.000+0300',
+  );
+  const current = summary('current', '2026-12-16T10:00:00.000+0300', '2026-12-10T08:00:00.000+0300', null);
+  const all = [march, april, current];
+  const now = '2026-12-16T12:00:00.000+0300';
+
+  it('picks the stay covering the claim date, not the latest summary', () => {
+    expect(selectSummaryEncounter(all, { visitDate: '2026-03-05' }, now)?.uuid).toBe('march');
+    expect(selectSummaryEncounter(all, { visitDate: '2026-03-12' }, now)?.uuid).toBe('march');
+    expect(selectSummaryEncounter(all, { visitDate: '2026-04-17' }, now)?.uuid).toBe('april');
+  });
+
+  it('treats an open visit as running until now', () => {
+    expect(selectSummaryEncounter(all, { visitDate: '2026-12-14' }, now)?.uuid).toBe('current');
+  });
+
+  it('returns nothing rather than another stay when no stay covers the date', () => {
+    expect(selectSummaryEncounter(all, { visitDate: '2026-03-20' }, now)).toBeNull();
+    expect(selectSummaryEncounter([{ ...march, voided: true }], { visitDate: '2026-03-06' }, now)).toBeNull();
+  });
+
+  it('without a date: latest, or latest at or before a discharge time', () => {
+    expect(selectSummaryEncounter(all, {}, now)?.uuid).toBe('current');
+    expect(selectSummaryEncounter(all, { before: '2026-04-20T10:00:30.000+0300' }, now)?.uuid).toBe('april');
   });
 });

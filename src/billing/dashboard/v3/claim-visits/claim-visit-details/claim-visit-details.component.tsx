@@ -27,10 +27,11 @@ import ClaimDoctors from '../claim-doctors/claim-doctors';
 import AddClaimDoctorModal from '../modal/claim-doctors/add-claim-doctor/add-claim-doctor.modal';
 import { VisitTypeUuids } from '../../../../../shared/constants/visit-types';
 import { type VisitType } from '../../../../../claims';
-import { canEditClaimContent } from '../../../v2/claim-statuses';
+import { canEditClaimContent, canEditClaimDocuments } from '../../../v2/claim-statuses';
+import { missingDocumentsByIntervention } from '../claim-intervention-details/required-documents';
 import { interventionHasBlockingPreauth, usePreauthPreview } from '../../../../../claims/claims.resource';
 import PayerPreviewTile from '../payer-preview/payer-preview-tile.component';
-import { Renew } from '@carbon/react/icons';
+import { ArrowDown, Renew, WarningAltFilled } from '@carbon/react/icons';
 import { syncVisitToShr } from '../../../../../shr/shr-visit-sync';
 import SubmitEmergencyClaimModal from '../modal/submit-emergency-claim/submit-emergency-claim.component';
 import IdentifyEmergencyUnknownPatientModal from '../modal/identify-emergency-unknown-patient/identify-emergency-unknown-patient.component';
@@ -64,6 +65,7 @@ const ClaimVisitDetails: React.FC<claimVisitDetailsProps> = ({
 }) => {
   const [showCloseClaimModal, setShowCloseClaimModal] = useState<boolean>();
   const [showSubmitClaimModal, setSubmitCloseClaimModal] = useState<boolean>(false);
+  const [highlightMissingDocs, setHighlightMissingDocs] = useState(false);
   const [showAddDoctorModal, setShowAddDoctorModal] = useState<boolean>(false);
   const [triggerEndVisit, setTriggerEndVisit] = useState<boolean>(false);
   const { t } = useTranslation();
@@ -180,7 +182,33 @@ const ClaimVisitDetails: React.FC<claimVisitDetailsProps> = ({
   function handleCloseClaimModal() {
     setShowCloseClaimModal(false);
   }
-  async function displayCloseSubmitClaimModal() {
+  function displayCloseSubmitClaimModal() {
+    // Required documents are checked before the submit modal opens: SHA rejects a claim
+    // whose interventions are missing them, so stop here and point at what is missing.
+    if (isLoading) {
+      showSnackbar({
+        kind: 'info',
+        title: 'Still checking the claim',
+        subtitle: 'The required documents are still loading. Try again in a moment.',
+      });
+      return;
+    }
+    if (missingDocumentCount > 0) {
+      const names = missingDocuments.flatMap(({ missing }) => missing.map((doc) => doc.label));
+      showSnackbar({
+        kind: 'error',
+        isLowContrast: false,
+        title: 'Claim cannot be submitted yet',
+        subtitle: `Attach the ${missingDocumentCount} missing required ${
+          missingDocumentCount === 1 ? 'document' : 'documents'
+        } first: ${names.join(', ')}.`,
+      });
+      const banner = document.getElementById('claim-missing-documents');
+      banner?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      setHighlightMissingDocs(true);
+      window.setTimeout(() => setHighlightMissingDocs(false), 2000);
+      return;
+    }
     setSubmitCloseClaimModal(true);
   }
   function handleCloseSubmitClaimModal() {
@@ -232,6 +260,18 @@ const ClaimVisitDetails: React.FC<claimVisitDetailsProps> = ({
   );
 
   const canEditClaim = canEditClaimContent(claimsVisit.workflow_state) && !claimRefreshing;
+  const canEditDocuments = canEditClaimDocuments(claimsVisit.workflow_state) && !claimRefreshing;
+
+  const missingDocuments = missingDocumentsByIntervention(
+    claimsVisit.interventions,
+    claimsVisit.claim_attachments,
+    hasDeathReportingFormEncounter,
+  );
+  const missingDocumentCount = missingDocuments.reduce((total, entry) => total + entry.missing.length, 0);
+
+  const scrollToInterventions = () => {
+    document.getElementById('claim-interventions')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
 
   const handleSwitchIntervention = () => {
     if (!canSwitchIntervention || !hasSwitchableIntervention) {
@@ -317,7 +357,17 @@ const ClaimVisitDetails: React.FC<claimVisitDetailsProps> = ({
             <Button size="sm" kind="primary" onClick={displayCloseClaimModal} disabled={!canEditClaim}>
               Close Claim
             </Button>
-            <Button size="sm" kind="tertiary" onClick={displayCloseSubmitClaimModal} disabled={!canEditClaim}>
+            <Button
+              size="sm"
+              kind="tertiary"
+              onClick={displayCloseSubmitClaimModal}
+              disabled={!canEditClaim}
+              title={
+                missingDocumentCount > 0
+                  ? `${missingDocumentCount} required ${missingDocumentCount === 1 ? 'document is' : 'documents are'} not attached`
+                  : undefined
+              }
+            >
               Submit claim
             </Button>
             <Button
@@ -344,14 +394,55 @@ const ClaimVisitDetails: React.FC<claimVisitDetailsProps> = ({
           <></>
         )}
 
-        <section id="provider-preview" className={styles.card}>
-          <div className={styles.tileHeader}>
-            <h5 className={styles.cardTitle}>Provider preview</h5>
-            <Button size="sm" kind="ghost" renderIcon={Renew} onClick={handleRefresh} disabled={claimRefreshing}>
-              Refresh
+        {canEditDocuments && !isLoading && missingDocumentCount > 0 ? (
+          <div
+            id="claim-missing-documents"
+            className={`${styles.missingDocs} ${highlightMissingDocs ? styles.missingDocsHighlight : ''}`}
+            role="status"
+          >
+            <WarningAltFilled size={20} className={styles.missingDocsIcon} aria-hidden />
+            <div className={styles.missingDocsBody}>
+              <p className={styles.missingDocsTitle}>
+                {missingDocumentCount} required {missingDocumentCount === 1 ? 'document is' : 'documents are'} not
+                attached
+              </p>
+              <p className={styles.missingDocsText}>
+                Attach them to the interventions below before submitting the claim.
+              </p>
+              <ul className={styles.missingDocsList}>
+                {missingDocuments.map(({ intervention, missing }) => (
+                  <li key={intervention.id} className={styles.missingDocsItem}>
+                    <span className={styles.missingDocsIntervention}>
+                      {intervention.intervention_code} · {intervention.intervention_name}
+                    </span>
+                    <span className={styles.missingDocsDash}> — </span>
+                    <span className={styles.missingDocsNames}>{missing.map((doc) => doc.label).join(', ')}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+            <Button
+              className={styles.missingDocsAction}
+              kind="primary"
+              size="sm"
+              renderIcon={ArrowDown}
+              onClick={scrollToInterventions}
+            >
+              Go to attachments
             </Button>
           </div>
-          <dl className={styles.detailsGrid}>
+        ) : null}
+
+        <section id="provider-preview" className={styles.section}>
+          <SectionHeading
+            title="Provider preview"
+            actions={
+              <Button size="sm" kind="ghost" renderIcon={Renew} onClick={handleRefresh} disabled={claimRefreshing}>
+                Refresh
+              </Button>
+            }
+          />
+          <dl className={`${styles.detailsGrid} ${styles.detailsBox}`}>
             <div className={styles.detailRow}>
               <dt>State</dt>
               <dd>{claimsVisit.workflow_state}</dd>
@@ -432,7 +523,7 @@ const ClaimVisitDetails: React.FC<claimVisitDetailsProps> = ({
               )}
             </div>
           </section>
-          <section className={styles.section}>
+          <section id="claim-interventions" className={styles.section}>
             <SectionHeading title="Interventions" count={claimsVisit.interventions?.length ?? 0} />
             <div className={styles.tableScroll}>
               {billingDate && claimsVisit.interventions && (
@@ -450,9 +541,15 @@ const ClaimVisitDetails: React.FC<claimVisitDetailsProps> = ({
                   }}
                   billingDate={billingDate}
                   hasDeathReportingFormEncounter={hasDeathReportingFormEncounter}
+                  claimAttachments={claimsVisit.claim_attachments ?? []}
+                  canEditDocuments={canEditDocuments}
                 />
               )}
             </div>
+          </section>
+          <section className={styles.section}>
+            <SectionHeading title="Attachments" count={claimsVisit.claim_attachments?.length ?? 0} />
+            <ClaimDocuments claimAttachments={claimsVisit.claim_attachments ?? []} />
           </section>
           <section className={styles.section}>
             <SectionHeading title="Diagnosis" count={claimsVisit.claim_diagnoses?.length ?? 0} />
@@ -464,12 +561,6 @@ const ClaimVisitDetails: React.FC<claimVisitDetailsProps> = ({
             <SectionHeading title="Doctors" count={claimsVisit.claim_doctors?.length ?? 0} />
             <div className={styles.tableScroll}>
               <ClaimDoctors claimDoctors={claimsVisit.claim_doctors ?? []} />
-            </div>
-          </section>
-          <section className={styles.section}>
-            <SectionHeading title="Attachments" count={claimsVisit.claim_attachments?.length ?? 0} />
-            <div className={styles.attachments}>
-              <ClaimDocuments claimAttachments={claimsVisit.claim_attachments ?? []} />
             </div>
           </section>
         </div>

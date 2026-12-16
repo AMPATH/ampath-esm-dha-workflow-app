@@ -75,7 +75,7 @@ export interface SummaryEncounter {
   encounterDatetime: string;
   voided?: boolean;
   auditInfo?: { dateCreated?: string };
-  visit?: { uuid: string } | null;
+  visit?: { uuid: string; startDatetime?: string; stopDatetime?: string | null } | null;
   location?: { display?: string };
   encounterProviders?: Array<{ provider?: { display?: string } }>;
   diagnoses?: Array<SummaryDiagnosis>;
@@ -300,6 +300,42 @@ function medicationRow(order: SummaryOrder): MedicationRow {
 
 function daysText(days: number) {
   return Number.isNaN(days) ? '' : `${days} day${days === 1 ? '' : 's'}`;
+}
+
+/**
+ * Picks one discharge summary encounter from the patient's list.
+ * - `visitDate`: the summary of the stay that covers that day (e.g. a claim's visit date): the
+ *   visit started on or before it and had not ended before it. No match gives null, never
+ *   another stay's summary.
+ * - `before`: the latest summary saved at or before that time (e.g. the final discharge).
+ * - neither: the latest summary.
+ */
+export function selectSummaryEncounter(
+  encounters: Array<SummaryEncounter>,
+  { before, visitDate }: { before?: string; visitDate?: string } = {},
+  now: string = new Date().toISOString(),
+): SummaryEncounter | null {
+  const latestFirst = encounters
+    .filter((e) => !e.voided)
+    .sort((a, b) => b.encounterDatetime.localeCompare(a.encounterDatetime));
+
+  if (visitDate) {
+    const day = dayjs(dateOnly(visitDate));
+    const covering = latestFirst.filter((e) => {
+      const start = e.visit?.startDatetime;
+      if (!start) return false;
+      const end = e.visit?.stopDatetime ?? now;
+      return !dayjs(start).startOf('day').isAfter(day) && !dayjs(end).startOf('day').isBefore(day);
+    });
+    // Overlapping visits: the one that started last before the date is the stay in question.
+    return (
+      covering.sort((a, b) => (b.visit?.startDatetime ?? '').localeCompare(a.visit?.startDatetime ?? ''))[0] ?? null
+    );
+  }
+
+  // A minute of slack: the summary and the final discharge can share a timestamp.
+  const cutoff = before ? dayjs(before).add(1, 'minute') : null;
+  return latestFirst.find((e) => !cutoff || !dayjs(e.encounterDatetime).isAfter(cutoff)) ?? null;
 }
 
 /** Splits a licensed-provider label into name, designation and registration number (PUID). */

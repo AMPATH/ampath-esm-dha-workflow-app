@@ -13,7 +13,7 @@ import {
   Tag,
   TextInput,
 } from '@carbon/react';
-import { formatDate, launchWorkspace2, parseDate, showSnackbar } from '@openmrs/esm-framework';
+import { formatDate, parseDate, showSnackbar } from '@openmrs/esm-framework';
 import { fetchFacilityBills } from '../../../billing-claims.resource';
 import styles from './facility-bills.component.scss';
 import EmptyState, { DATE_HINT } from '../shared/empty-state.component';
@@ -27,6 +27,7 @@ import {
   type PatientBillWorkspaceProps,
 } from './patient-bill-workspace/patient-bill.workspace';
 import Paginated from '../../../../shared/ui/paginated/paginated.component';
+import { launchMaximizedWorkspace } from '../../../../shared/utils/workspace-window';
 
 /** The "ALL" choice at the top of each filter: one shared object so the box can show it as selected. */
 const ALL_OPTION = { text: 'ALL', id: 'ALL' };
@@ -89,7 +90,7 @@ const FacilityBillsV3: React.FC<facilityBillsProps> = ({ billingDate, locationUu
 
   // The patient's visits, bill and claim open in a side drawer, so the list stays underneath
   function openPatientBill(bill: PatientBill) {
-    void launchWorkspace2<PatientBillWorkspaceProps, object, object>(PATIENT_BILL_WORKSPACE, {
+    void launchMaximizedWorkspace<PatientBillWorkspaceProps>(PATIENT_BILL_WORKSPACE, {
       patientUuid: bill.patient_uuid,
       locationUuid,
       billingDate,

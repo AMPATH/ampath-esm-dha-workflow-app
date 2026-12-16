@@ -8,6 +8,8 @@ export interface DischargeSummaryTarget {
   encounterUuid?: string;
   /** Otherwise the latest summary at or before this time (e.g. the final discharge), or the latest overall. */
   before?: string;
+  /** Or the summary of the stay covering this day (e.g. a claim's visit date); none if no stay covers it. */
+  visitDate?: string;
 }
 
 /** Opens the discharge summary (view / print / download PDF) from anywhere, e.g. after the form has closed. */

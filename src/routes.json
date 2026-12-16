@@ -608,13 +608,13 @@
       "name": "upload-intervention-attachments-window",
       "group": "upload-intervention-attachments-group",
       "canMaximize": true,
-      "width": "narrow"
+      "width": "wider"
     },
     {
       "name": "generate-intervention-attachments-window",
       "group": "generate-intervention-attachments-group",
       "canMaximize": true,
-      "width": "narrow"
+      "width": "wider"
     },
     {
       "name": "bill-item-payment-window",
@@ -734,47 +734,47 @@
   "workspaceGroups2": [
     {
       "name": "upload-intervention-attachments-group",
-      "persistence": "closable",
+      "persistence": "app-wide",
       "overlay": false
     },
     {
       "name": "generate-intervention-attachments-group",
-      "persistence": "closable",
+      "persistence": "app-wide",
       "overlay": false
     },
     {
       "name": "bill-item-payment-group",
-      "persistence": "closable",
+      "persistence": "app-wide",
       "overlay": false
     },
     {
       "name": "add-claim-line-group",
-      "persistence": "closable",
+      "persistence": "app-wide",
       "overlay": false
     },
     {
       "name": "switch-intervention-group",
-      "persistence": "closable",
+      "persistence": "app-wide",
       "overlay": false
     },
     {
       "name": "preauth-form-group",
-      "persistence": "closable",
+      "persistence": "app-wide",
       "overlay": false
     },
     {
       "name": "pay-cash-group",
-      "persistence": "closable",
+      "persistence": "app-wide",
       "overlay": false
     },
     {
       "name": "record-details-group",
-      "persistence": "closable",
+      "persistence": "app-wide",
       "overlay": false
     },
     {
       "name": "emt-handover-group",
-      "persistence": "closable",
+      "persistence": "app-wide",
       "overlay": false
     },
     {
@@ -789,13 +789,13 @@
     },
     {
       "name": "create-order-bill-form-group",
-      "persistence": "closable",
+      "persistence": "app-wide",
       "overlay": false
     },
     {
       "name": "admissions-form-group",
       "scopePattern": "/admissions-clinical-forms",
-      "persistence": "closable",
+      "persistence": "app-wide",
       "overlay": false
     },
     {
