@@ -15,6 +15,11 @@ $field-height: 2.5rem;
 
 /* Date range: two separate fields, each with its label inside — [From 14/12/2026] [To 14/12/2026 📅] */
 .datePicker {
+  /* Carbon's form item grows to fill the row; keep it its own size so it stays on the right */
+  &:global(.cds--form-item) {
+    flex: 0 1 auto;
+  }
+
   :global(.cds--date-picker) {
     display: flex;
     align-items: center;

@@ -550,6 +550,11 @@
       "window": "send-to-queue-workspace-window"
     },
     {
+      "name": "registration-workflow-workspace",
+      "component": "registrationWorkflowWorkspace",
+      "window": "registration-workflow-workspace-window"
+    },
+    {
       "name": "payer-preview-workspace",
       "component": "payerPreviewWorkspace",
       "window": "payer-preview-workspace-window"
@@ -672,6 +677,12 @@
       "width": "wider"
     },
     {
+      "name": "registration-workflow-workspace-window",
+      "group": "registration-workflow-workspace-group",
+      "canMaximize": true,
+      "width": "wider"
+    },
+    {
       "name": "payer-preview-workspace-window",
       "group": "payer-preview-workspace-group",
       "canMaximize": true,
@@ -786,6 +797,11 @@
     },
     {
       "name": "send-to-queue-workspace-group",
+      "persistence": "app-wide",
+      "overlay": false
+    },
+    {
+      "name": "registration-workflow-workspace-group",
       "persistence": "app-wide",
       "overlay": false
     },

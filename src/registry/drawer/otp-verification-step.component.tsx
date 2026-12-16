@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Button, Dropdown, RadioButton, RadioButtonGroup, TextInput } from '@carbon/react';
-import { CheckmarkFilled, CheckmarkOutline, Information, Renew, WarningAltFilled } from '@carbon/react/icons';
+import { CheckmarkFilled, CheckmarkOutline, Information, Renew, Security, WarningAltFilled } from '@carbon/react/icons';
 import { showSnackbar } from '@openmrs/esm-framework';
 import { OtpOptions, OtpStatus, type RequestCustomOtpDto } from '../types';
 import { requestCustomOtp, validateCustomOtp } from '../registry.resource';
@@ -9,6 +9,7 @@ import { getReadableErrorMessage } from '../utils/error-handler';
 import { formatPhoneNumberForOTP } from '../utils/phone-number-formatter';
 import OTPInput from '../../shared/ui/otp-input/otp-input.component';
 import styles from './workflow-drawer.component.scss';
+import { FooterActions } from './footer-actions';
 
 const formatTime = (s: number) => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
 
@@ -28,7 +29,8 @@ const OVERRIDE_REASONS = [
 interface OtpVerificationStepProps {
   requestCustomOtpDto: RequestCustomOtpDto;
   phoneNumber: string;
-  onVerified: () => void;
+  /** `skipped` is true when the worker skipped OTP rather than the patient confirming a code. */
+  onVerified: (skipped: boolean) => void;
   timerSeconds?: number;
   biometricFailedCount?: number;
 }
@@ -187,7 +189,7 @@ const OtpVerificationStep: React.FC<OtpVerificationStepProps> = ({
   // Let the drawer advance to the next step once verification succeeds.
   useEffect(() => {
     if (otpStatus === OtpStatus.Verified) {
-      onVerified();
+      onVerified(overrideOtp === OtpOptions.Skip);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [otpStatus]);
@@ -196,9 +198,16 @@ const OtpVerificationStep: React.FC<OtpVerificationStepProps> = ({
     <div className={styles.stepContent}>
       {otpStatus === OtpStatus.Draft ? (
         <>
-          <div className={styles.infoNote}>
-            <Information size={20} className={styles.infoNoteIcon} />
-            <p className={styles.infoNoteText}>Verify the patient&apos;s identity with a One-Time Password (OTP).</p>
+          <div className={styles.stepHeader}>
+            <span className={styles.stepHeaderIcon}>
+              <Security size={20} />
+            </span>
+            <div>
+              <h4 className={styles.stepHeaderTitle}>Verify the patient&apos;s identity</h4>
+              <p className={styles.stepHeaderText}>
+                A one-time password (OTP) is sent by SMS. Ask the patient to read it back to you.
+              </p>
+            </div>
           </div>
           {/* Explains why we're on OTP — hidden once the code is sent */}
           {biometricFailedCount >= 3 ? (
@@ -292,9 +301,11 @@ const OtpVerificationStep: React.FC<OtpVerificationStepProps> = ({
                   </p>
                 </div>
               </div>
-              <Button kind="danger" size="sm" className={styles.otpPrimaryBtn} onClick={confirmSkip}>
-                Confirm skip
-              </Button>
+              <FooterActions>
+                <Button kind="danger" size="sm" onClick={confirmSkip}>
+                  Confirm skip
+                </Button>
+              </FooterActions>
             </>
           ) : (
             <>
@@ -304,18 +315,18 @@ const OtpVerificationStep: React.FC<OtpVerificationStepProps> = ({
                   <p className={styles.errorNoteText}>{sendError} Please try again.</p>
                 </div>
               ) : null}
-              <Button
-                kind="primary"
-                size="sm"
-                className={styles.otpPrimaryBtn}
-                disabled={
-                  loading ||
-                  (overrideOtp === OtpOptions.Override && (!alternativePhoneNo?.trim() || !overrideReason))
-                }
-                onClick={handleSendOtp}
-              >
-                {loading ? 'Sending OTP…' : sendError ? 'Send OTP again' : 'Send OTP'}
-              </Button>
+              <FooterActions>
+                <Button
+                  kind="primary"
+                  size="sm"
+                  disabled={
+                    loading || (overrideOtp === OtpOptions.Override && (!alternativePhoneNo?.trim() || !overrideReason))
+                  }
+                  onClick={handleSendOtp}
+                >
+                  {loading ? 'Sending OTP…' : sendError ? 'Send OTP again' : 'Send OTP'}
+                </Button>
+              </FooterActions>
             </>
           )}
         </>
@@ -369,15 +380,17 @@ const OtpVerificationStep: React.FC<OtpVerificationStepProps> = ({
             ) : (
               <span className={styles.resendCountdown}>Resend in {resendIn}s</span>
             )}
-            <Button
-              kind="primary"
-              size="sm"
-              renderIcon={CheckmarkOutline}
-              disabled={loading || verifying || otp.length !== 5}
-              onClick={handleVerifyOtp}
-            >
-              {verifying ? 'Verifying…' : 'Verify'}
-            </Button>
+            <FooterActions>
+              <Button
+                kind="primary"
+                size="sm"
+                renderIcon={CheckmarkOutline}
+                disabled={loading || verifying || otp.length !== 5}
+                onClick={handleVerifyOtp}
+              >
+                {verifying ? 'Verifying…' : 'Verify'}
+              </Button>
+            </FooterActions>
           </div>
 
           {/* Way back to the OTP options if the patient isn't receiving the code */}
