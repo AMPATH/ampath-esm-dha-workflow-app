@@ -1,231 +1,308 @@
-import React, { useState } from 'react';
-import { Button, ButtonSet, Form, Modal, Select, SelectItem, Tag, TextInput } from '@carbon/react';
-import {
-  showSnackbar,
-  useSession,
-  Workspace2,
-  type Workspace2DefinitionProps,
-} from '@openmrs/esm-framework';
+import React, { useEffect, useRef, useState } from 'react';
+import { Button, Tag } from '@carbon/react';
+import DetailsModal from '../../../v3/shared/details-modal.component';
+import { CheckmarkFilled, CloudUpload, Document, DocumentAdd, TrashCan, View } from '@carbon/react/icons';
+import { showSnackbar, useSession, Workspace2, type Workspace2DefinitionProps } from '@openmrs/esm-framework';
 import { useTranslation } from 'react-i18next';
-import styles from './attachments.scss';
-import { type VisitIntervention } from '../../types';
-import { type UploadedFile } from './type';
-import AttachmentComponent from './attachment.component';
+import styles from './generate-attachments.scss';
+import { type ClaimAttachment, type VisitIntervention } from '../../types';
 import { sendClaimAttachment } from '../../../../../registry/hie.resource';
+import { WorkspaceFrame } from '../../../../../shared/ui/workspace-footer/workspace-footer.component';
+import { useWorkspaceWidth } from '../../../../../shared/utils/workspace-window';
 
 interface AddInterventionAttachmentWorkspaceProps {
   consentToken: string;
   claimInterventions: VisitIntervention;
+  /** What the claim already holds, so those documents show as attached. */
+  claimAttachments?: ClaimAttachment[];
+  /** Called after each document the claim accepts, so the caller can refresh. */
+  onAttached?: () => void;
 }
 
-const AddInterventionAttachmentsWorkspace: React.FC<Workspace2DefinitionProps<AddInterventionAttachmentWorkspaceProps>> = ({
-  closeWorkspace,
-  workspaceProps,
-}) => {
-  const { claimInterventions, consentToken } = workspaceProps ?? ({} as AddInterventionAttachmentWorkspaceProps);
+type Tone = 'neutral' | 'ready' | 'done';
+
+interface DocumentRow {
+  docType: string;
+  /** The file picked for this document, not yet sent. */
+  file?: File;
+  previewUrl?: string;
+  /** Sent to the claim in this drawer. */
+  uploaded?: boolean;
+}
+
+const MAX_FILE_SIZE = 10 * 1024 * 1024;
+const ALLOWED_TYPES = ['image/png', 'image/jpeg', 'application/pdf'];
+const TAG_TYPE: Record<Tone, 'gray' | 'blue' | 'green'> = { neutral: 'gray', ready: 'blue', done: 'green' };
+
+const humanizeDocName = (name: string): string => {
+  const spaced = name.replace(/_/g, ' ').trim().toLowerCase();
+  return spaced.charAt(0).toUpperCase() + spaced.slice(1);
+};
+
+const fileSize = (bytes: number) =>
+  bytes >= 1024 * 1024 ? `${(bytes / (1024 * 1024)).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`;
+
+/** Upload a scanned or saved copy of each document the intervention needs: one row per document. */
+const AddInterventionAttachmentsWorkspace: React.FC<
+  Workspace2DefinitionProps<AddInterventionAttachmentWorkspaceProps>
+> = ({ closeWorkspace, workspaceProps }) => {
+  const { claimInterventions, consentToken, claimAttachments, onAttached } =
+    workspaceProps ?? ({} as AddInterventionAttachmentWorkspaceProps);
   const { t } = useTranslation();
-  const [previewUrl, setPreviewUrl] = useState<string>();
-  const [previewOpen, setPreviewOpen] = useState(false);
-
-  const createAttachment = () => ({
-    id: crypto.randomUUID(),
-    documentType: '',
-    title: '',
-    files: [] as UploadedFile[],
-  });
-
-  const [attachments, setAttachments] = useState([createAttachment()]);
   const session = useSession();
-
   const locationUuid = session.sessionLocation?.uuid;
 
-  const uploadFile = async (attachmentId: string, fileId: string) => {
-    const attachment = attachments.find((a) => a.id === attachmentId);
-    if (!attachment) return;
+  const bodyRef = useRef<HTMLDivElement>(null);
+  useWorkspaceWidth(bodyRef, '38rem');
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const [pickingFor, setPickingFor] = useState<string | null>(null);
+  const [uploadingDocType, setUploadingDocType] = useState<string | null>(null);
+  const [previewUrl, setPreviewUrl] = useState<string>();
+  const [previewTitle, setPreviewTitle] = useState('');
 
-    const uploadedFile = attachment.files.find((f) => f.id === fileId);
-    if (!uploadedFile) return;
+  const [rows, setRows] = useState<DocumentRow[]>(() =>
+    Array.from(
+      new Set((claimInterventions?.applicable_document_types ?? []).map((type) => type.trim().toUpperCase())),
+    ).map((docType) => ({ docType })),
+  );
 
+  // Free the in-memory copies of picked files when the drawer closes.
+  const rowsRef = useRef(rows);
+  rowsRef.current = rows;
+  useEffect(
+    () => () => {
+      rowsRef.current.forEach((row) => row.previewUrl && URL.revokeObjectURL(row.previewUrl));
+    },
+    [],
+  );
+
+  if (!claimInterventions || !consentToken) {
+    return null;
+  }
+
+  const alreadyOnClaim = (docType: string) =>
+    (claimAttachments ?? []).some(
+      (attachment) =>
+        attachment.intervention_code === claimInterventions.intervention_code &&
+        (attachment.attachment_type ?? '').trim().toUpperCase() === docType,
+    );
+
+  const updateRow = (docType: string, change: Partial<DocumentRow>) =>
+    setRows((previous) => previous.map((row) => (row.docType === docType ? { ...row, ...change } : row)));
+
+  const chooseFile = (docType: string) => {
+    setPickingFor(docType);
+    fileInputRef.current?.click();
+  };
+
+  const onFilePicked = (file: File | undefined) => {
+    const docType = pickingFor;
+    setPickingFor(null);
+    if (!file || !docType) {
+      return;
+    }
+    if (!ALLOWED_TYPES.includes(file.type)) {
+      showSnackbar({
+        kind: 'error',
+        title: 'This file type cannot be attached',
+        subtitle: `${file.name} is not a PNG, JPG or PDF.`,
+      });
+      return;
+    }
+    if (file.size > MAX_FILE_SIZE) {
+      showSnackbar({
+        kind: 'error',
+        title: 'This file is too large',
+        subtitle: `${file.name} is ${fileSize(file.size)}. The limit is 10 MB.`,
+      });
+      return;
+    }
+    const previous = rows.find((row) => row.docType === docType);
+    if (previous?.previewUrl) {
+      URL.revokeObjectURL(previous.previewUrl);
+    }
+    updateRow(docType, { file, previewUrl: URL.createObjectURL(file), uploaded: false });
+  };
+
+  const removeFile = (row: DocumentRow) => {
+    if (row.previewUrl) {
+      URL.revokeObjectURL(row.previewUrl);
+    }
+    updateRow(row.docType, { file: undefined, previewUrl: undefined });
+  };
+
+  const upload = async (row: DocumentRow) => {
+    if (!row.file) {
+      return;
+    }
+    setUploadingDocType(row.docType);
     try {
       const response = await sendClaimAttachment(
         consentToken,
-        attachment.documentType,
+        row.docType,
         claimInterventions.intervention_code,
-        uploadedFile.file,
+        row.file,
         locationUuid!,
       );
-
       if (response.error) {
-        showSnackbar({
-          kind: 'error',
-          title: 'Error Uploading Attachment',
-          subtitle: response.message,
-        });
-
+        showSnackbar({ kind: 'error', title: 'Error Uploading Attachment', subtitle: response.message });
         return;
       }
-
-      setAttachments((prev) =>
-        prev.map((a) =>
-          a.id !== attachmentId
-            ? a
-            : {
-                ...a,
-                files: a.files.map((f) =>
-                  f.id !== fileId
-                    ? f
-                    : {
-                        ...f,
-                        uploaded: true,
-                      },
-                ),
-              },
-        ),
-      );
+      updateRow(row.docType, { uploaded: true });
+      showSnackbar({
+        kind: 'success',
+        title: `${humanizeDocName(row.docType)} uploaded`,
+        subtitle: 'It is now attached to the claim.',
+      });
+      onAttached?.();
     } catch (error) {
-      console.error(error);
+      showSnackbar({
+        kind: 'error',
+        title: 'Error Uploading Attachment',
+        subtitle: error instanceof Error ? error.message : 'Please try again.',
+      });
+    } finally {
+      setUploadingDocType(null);
     }
   };
-  const allowedTypes = ['image/png', 'image/jpeg', 'application/pdf'];
 
-  const handleDiscard = () => {
-    closeWorkspace();
+  const statusOf = (row: DocumentRow): { tone: Tone; tag: string; hint: string } => {
+    if (row.uploaded) {
+      return { tone: 'done', tag: 'Uploaded', hint: `${row.file?.name ?? 'File'} is attached to the claim.` };
+    }
+    if (row.file) {
+      return { tone: 'ready', tag: 'Ready', hint: `${row.file.name} · ${fileSize(row.file.size)}` };
+    }
+    if (alreadyOnClaim(row.docType)) {
+      return { tone: 'done', tag: 'Attached', hint: 'Already on the claim. Choose a file only to add another copy.' };
+    }
+    return { tone: 'neutral', tag: 'To do', hint: 'PNG, JPG or PDF, up to 10 MB.' };
   };
 
-  if (!claimInterventions || !consentToken) return null;
-
-  const docTypes = Array.from(
-    new Map(
-      (claimInterventions.applicable_document_types ?? []).map((type) => [type.trim().toUpperCase(), type.trim()]),
-    ).values(),
-  );
-
-  const addFiles = (attachmentId: string, selectedFiles: FileList | null) => {
-    if (!selectedFiles) return;
-
-    const uploaded: UploadedFile[] = Array.from(selectedFiles)
-      .filter((file) => allowedTypes.includes(file.type))
-      .map((file) => ({
-        id: crypto.randomUUID(),
-        file,
-      }));
-
-    setAttachments((prev) =>
-      prev.map((attachment) =>
-        attachment.id === attachmentId
-          ? {
-              ...attachment,
-              files: [...attachment.files, ...uploaded],
-            }
-          : attachment,
-      ),
-    );
-  };
-
-  const removeFile = (attachmentId: string, fileId: string) => {
-    setAttachments((prev) =>
-      prev.map((attachment) =>
-        attachment.id === attachmentId
-          ? {
-              ...attachment,
-              files: attachment.files.filter((f) => f.id !== fileId),
-            }
-          : attachment,
-      ),
-    );
-  };
-
-  const updateAttachment = (attachmentId: string, field: 'title' | 'documentType', value: string) => {
-    setAttachments((prev) =>
-      prev.map((attachment) =>
-        attachment.id === attachmentId
-          ? {
-              ...attachment,
-              [field]: value,
-            }
-          : attachment,
-      ),
-    );
-  };
-
-  const removeAttachment = (id: string) => {
-    setAttachments((prev) => {
-      if (prev.length === 1) return prev;
-      return prev.filter((attachment) => attachment.id !== id);
-    });
-  };
-
-  const totalFiles = attachments.reduce((count, attachment) => count + attachment.files.length, 0);
+  const doneCount = rows.filter((row) => statusOf(row).tone === 'done').length;
 
   return (
     <Workspace2 title={t('uploadAttachments', 'Upload Attachments')}>
       <>
-      <Form className={styles.form}>
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: '0.75rem',
-            margin: '1rem',
-            justifyContent: 'center',
-          }}
+        <WorkspaceFrame onClose={() => closeWorkspace()} closeLabel={t('close', 'Close')}>
+          <div className={styles.body} ref={bodyRef}>
+            <section className={styles.intervention}>
+              <div className={styles.interventionText}>
+                <span className={styles.eyebrow}>Intervention</span>
+                <span className={styles.interventionName}>{claimInterventions.intervention_name}</span>
+              </div>
+              <Tag size="sm" type="blue" className={styles.codeTag}>
+                {claimInterventions.intervention_code}
+              </Tag>
+            </section>
+
+            <div className={styles.listHeader}>
+              <span className={styles.eyebrow}>Documents to upload</span>
+              <Tag size="sm" type={rows.length > 0 && doneCount === rows.length ? 'green' : 'gray'}>
+                {doneCount}/{rows.length} attached
+              </Tag>
+            </div>
+
+            {rows.length === 0 ? (
+              <p className={styles.empty}>This intervention does not list any required documents.</p>
+            ) : (
+              <ul className={styles.docs}>
+                {rows.map((row) => {
+                  const status = statusOf(row);
+                  const uploading = uploadingDocType === row.docType;
+                  const pending = Boolean(row.file) && !row.uploaded;
+                  return (
+                    <li key={row.docType} className={`${styles.docRow} ${styles[`row-${status.tone}`]}`}>
+                      <span className={`${styles.docIcon} ${styles[`icon-${status.tone}`]}`}>
+                        {status.tone === 'done' ? <CheckmarkFilled size={18} /> : <Document size={18} />}
+                      </span>
+
+                      <div className={styles.docText}>
+                        <span className={styles.docTitle}>
+                          <span className={styles.docName}>{humanizeDocName(row.docType)}</span>
+                          <Tag size="sm" type={TAG_TYPE[status.tone]} className={styles.docTag}>
+                            {status.tag}
+                          </Tag>
+                        </span>
+                        <span className={styles.docHint}>{status.hint}</span>
+                      </div>
+
+                      <div className={styles.docActions}>
+                        {pending ? (
+                          <>
+                            <Button
+                              kind="ghost"
+                              size="xs"
+                              renderIcon={View}
+                              className={`${styles.btnCompact} ${styles.btnPreview}`}
+                              onClick={() => {
+                                setPreviewTitle(humanizeDocName(row.docType));
+                                setPreviewUrl(row.previewUrl);
+                              }}
+                            >
+                              Preview
+                            </Button>
+                            <Button
+                              kind="danger--ghost"
+                              size="xs"
+                              renderIcon={TrashCan}
+                              className={styles.btnCompact}
+                              disabled={uploading}
+                              onClick={() => removeFile(row)}
+                            >
+                              Remove
+                            </Button>
+                            <Button
+                              kind="primary"
+                              size="xs"
+                              renderIcon={CloudUpload}
+                              className={styles.btnUpload}
+                              disabled={uploadingDocType !== null}
+                              onClick={() => void upload(row)}
+                            >
+                              {uploading ? 'Uploading…' : 'Upload'}
+                            </Button>
+                          </>
+                        ) : (
+                          <Button
+                            kind={status.tone === 'done' ? 'ghost' : 'tertiary'}
+                            size="xs"
+                            renderIcon={DocumentAdd}
+                            className={status.tone === 'done' ? `${styles.btnCompact} ${styles.btnPreview}` : undefined}
+                            disabled={uploadingDocType !== null}
+                            onClick={() => chooseFile(row.docType)}
+                          >
+                            {status.tone === 'done' ? 'Add another' : 'Choose file'}
+                          </Button>
+                        )}
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+
+            <input
+              ref={fileInputRef}
+              type="file"
+              hidden
+              accept=".png,.jpg,.jpeg,.pdf,image/png,image/jpeg,application/pdf"
+              onChange={(event) => {
+                onFilePicked(event.target.files?.[0]);
+                event.target.value = '';
+              }}
+            />
+          </div>
+        </WorkspaceFrame>
+        <DetailsModal
+          open={Boolean(previewUrl)}
+          label="Document preview"
+          title={previewTitle || 'Document'}
+          bodyClassName={styles.previewBody}
+          onClose={() => setPreviewUrl(undefined)}
         >
-          <div className={styles.interventionSection}>
-            <span>Intervention name</span>
-            <Tag type="blue">{claimInterventions.intervention_name}</Tag>
-          </div>
-          <div className={styles.interventionSection}>
-            <span>Intervention code</span>
-            <Tag type="blue">{claimInterventions.intervention_code}</Tag>
-          </div>
-        </div>
-        {attachments.map((attachment) => (
-          <AttachmentComponent
-            key={attachment.id}
-            attachment={attachment}
-            docTypes={docTypes}
-            addFiles={addFiles}
-            removeFile={removeFile}
-            updateAttachment={updateAttachment}
-            setPreviewUrl={setPreviewUrl}
-            setPreviewOpen={setPreviewOpen}
-            removeAttachment={removeAttachment}
-            canDelete={attachments.length > 1}
-            uploadFile={uploadFile}
-          />
-        ))}
-        <ButtonSet>
-          <Button
-            className={styles.addAttachment}
-            kind="primary"
-            onClick={() => setAttachments((prev) => [...prev, createAttachment()])}
-          >
-            Add Attachment
-          </Button>
-          <Button kind="secondary" className={styles.addAttachment} onClick={handleDiscard}>
-            {t('close', 'Close')}
-          </Button>
-        </ButtonSet>
-      </Form>
-      <Modal
-        open={previewOpen}
-        passiveModal
-        modalHeading="Document Preview"
-        onRequestClose={() => setPreviewOpen(false)}
-        size="lg"
-      >
-        {previewUrl && (
-          <iframe
-            src={previewUrl}
-            style={{
-              width: '100%',
-              height: '80vh',
-              border: 'none',
-            }}
-            title="Document Preview"
-          />
-        )}
-      </Modal>
+          {previewUrl && <iframe src={previewUrl} title="Document preview" className={styles.previewFrame} />}
+        </DetailsModal>
       </>
     </Workspace2>
   );

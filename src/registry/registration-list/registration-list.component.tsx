@@ -15,7 +15,7 @@ import {
 } from '@carbon/react';
 import { ArrowDown, ArrowUp, ChartColumn, UserMultiple, WarningAltFilled } from '@carbon/react/icons';
 import useSWR from 'swr';
-import { launchWorkspace2, useSession } from '@openmrs/esm-framework';
+import { useSession } from '@openmrs/esm-framework';
 import { type RegistrationQueueList } from '../types';
 import { getRegistrationQueueList } from '../../service-queues/service-queues.resource';
 import LiveStatus, { useAutoRefresh } from '../../shared/ui/live-status/live-status.component';
@@ -23,6 +23,7 @@ import OverviewCard from '../../shared/ui/overview-card/overview-card.component'
 import SummaryPanel, { type SummaryItem } from '../../shared/ui/summary-panel/summary-panel.component';
 import AgregateStatCard from '../../shared/ui/aggregate-stat-card/aggregate-stat-card';
 import styles from './registration-list.component.scss';
+import { launchMaximizedWorkspace } from '../../shared/utils/workspace-window';
 
 const PAGE_SIZES = [10, 20, 50];
 
@@ -575,7 +576,7 @@ const RegisteredPatientsOverview: React.FC = () => {
 
   // Opens the O3 side drawer (workspace) with the list, like Triage's "View patients".
   const openList = () =>
-    void launchWorkspace2(REGISTERED_PATIENTS_WORKSPACE, {
+    void launchMaximizedWorkspace(REGISTERED_PATIENTS_WORKSPACE, {
       startDate: toApiDate(range[0]),
       endDate: toApiDate(range[1]),
       rangeLabel: tileLabel,

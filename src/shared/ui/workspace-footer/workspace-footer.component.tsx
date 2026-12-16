@@ -5,18 +5,22 @@ import styles from './workspace-footer.scss';
 interface WorkspaceFooterProps {
   onClose: () => void;
   closeLabel?: string;
+  /** The drawer's own buttons (Upload, Add…), placed after Close, primary last. */
+  actions?: React.ReactNode;
 }
 
 /**
- * Bottom bar of a read-only side drawer: a Close button, so it can be closed from where the
- * list ends as well as from the header's ✕. Use it through WorkspaceFrame, which keeps it at the
- * bottom of the drawer however short the content is.
+ * Bottom bar of a side drawer: a Close button, so it can be closed from where the content
+ * ends as well as from the header's ✕, and any of the drawer's own actions beside it. Use it
+ * through WorkspaceFrame, which keeps it at the bottom of the drawer however short the
+ * content is.
  */
-const WorkspaceFooter: React.FC<WorkspaceFooterProps> = ({ onClose, closeLabel = 'Close' }) => (
+const WorkspaceFooter: React.FC<WorkspaceFooterProps> = ({ onClose, closeLabel = 'Close', actions }) => (
   <div className={styles.footer}>
     <Button kind="secondary" size="sm" className={styles.close} onClick={onClose}>
       {closeLabel}
     </Button>
+    {actions}
   </div>
 );
 

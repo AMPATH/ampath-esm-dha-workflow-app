@@ -1,10 +1,93 @@
-.claimDocummentLayout{
-    display: flex;
-    flex-direction: column;
-    width: 100%;
-    row-gap: 5px;
+@use '@carbon/layout';
+@use '@carbon/type';
 
-    a {
-        overflow-wrap: anywhere;
-    }
+.box {
+  border: 1px solid var(--cds-border-subtle-01, #e0e0e0);
+  background: var(--cds-layer-01, #ffffff);
+}
+
+.empty {
+  @include type.type-style('body-compact-01');
+  color: var(--cds-text-secondary, #525252);
+  padding: layout.$spacing-04;
+}
+
+/* About six interventions show; a claim with more scrolls inside the box instead of growing. */
+.groups {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  max-height: 14rem;
+  overflow-y: auto;
+}
+
+.group {
+  @include type.type-style('body-compact-01');
+  display: flex;
+  align-items: baseline;
+  gap: layout.$spacing-05;
+  padding: layout.$spacing-03 layout.$spacing-04;
+}
+
+.group + .group {
+  border-top: 1px solid var(--cds-border-subtle-01, #e0e0e0);
+}
+
+.groupTitle {
+  display: inline-flex;
+  align-items: baseline;
+  gap: layout.$spacing-02;
+  flex-shrink: 0;
+  min-width: 7.5rem;
+  font-weight: 600;
+  color: var(--cds-text-primary, #161616);
+}
+
+.groupCount {
+  @include type.type-style('label-01');
+  font-weight: 400;
+  color: var(--cds-text-secondary, #6f6f6f);
+
+  &::before {
+    content: '(';
+  }
+
+  &::after {
+    content: ')';
+  }
+}
+
+.docs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: layout.$spacing-02 layout.$spacing-05;
+  min-width: 0;
+}
+
+.icon {
+  flex-shrink: 0;
+  fill: currentColor;
+}
+
+.name {
+  display: inline-flex;
+  align-items: center;
+  gap: layout.$spacing-02;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: var(--cds-link-primary, #0f62fe);
+  cursor: pointer;
+  white-space: nowrap;
+
+  &:hover {
+    text-decoration: underline;
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--cds-focus, #0f62fe);
+    outline-offset: 2px;
+  }
 }

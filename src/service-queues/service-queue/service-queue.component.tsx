@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { type QueueEntryResult } from '../../registry/types';
-import { launchWorkspace2, showSnackbar, useSession } from '@openmrs/esm-framework';
+import { showSnackbar, useSession } from '@openmrs/esm-framework';
 import { closeQueueEntry, getServiceQueueByLocationUuid, getServiceQueueDailyReport } from '../service-queues.resource';
 import { DataTableSkeleton, SkeletonText, Tab, TabList, TabPanel, TabPanels, Tabs } from '@carbon/react';
 import { UserMultiple, WarningAltFilled } from '@carbon/react/icons';
@@ -17,6 +17,7 @@ import ConfirmModal from '../../shared/ui/confirm-modal/confirm.modal';
 import { type ServiceQueueDailyReport } from '../../shared/types';
 import LiveStatus, { useAutoRefresh } from '../../shared/ui/live-status/live-status.component';
 import { CHECKED_IN_PATIENTS_WORKSPACE } from '../checked-in-patients/checked-in-patients.workspace';
+import { launchMaximizedWorkspace } from '../../shared/utils/workspace-window';
 
 interface ServiceQueueComponentProps {
   serviceTypeUuid: string;
@@ -260,7 +261,7 @@ const ServiceQueueComponent: React.FC<ServiceQueueComponentProps> = ({
 
   // Opens the O3 side drawer (workspace); it loads and refreshes the list itself.
   const getStatsPatientList = () => {
-    void launchWorkspace2(CHECKED_IN_PATIENTS_WORKSPACE, {
+    void launchMaximizedWorkspace(CHECKED_IN_PATIENTS_WORKSPACE, {
       serviceUuid: serviceTypeUuid,
       locationUuid,
       serviceName: title,

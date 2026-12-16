@@ -1,7 +1,7 @@
 import React from 'react';
 import { type PayerPreviewResult } from '../../../../types';
 import DetailsModal from '../../shared/details-modal.component';
-import { PayerPreviewContent } from './payer-preview-workspace.component';
+import { PayerPreviewContent } from './payer-preview-content.component';
 import styles from './index.scss';
 
 interface PayerPreviewModalProps {

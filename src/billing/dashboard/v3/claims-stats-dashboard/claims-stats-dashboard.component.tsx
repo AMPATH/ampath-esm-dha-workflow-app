@@ -5,10 +5,11 @@ import { ClaimPayerStatus, ClaimProviderStatus } from '../types';
 import AgregateStatCard from '../../../../shared/ui/aggregate-stat-card/aggregate-stat-card';
 import SummaryPanel, { type SummaryItem } from '../../../../shared/ui/summary-panel/summary-panel.component';
 import { type ClaimVisit, type FetchClaimVisitDto } from '../../../types';
-import { launchWorkspace2, showSnackbar } from '@openmrs/esm-framework';
+import { showSnackbar } from '@openmrs/esm-framework';
 import { CLAIMS_LIST_WORKSPACE, type ClaimsListWorkspaceProps } from './claims-list/claims-list.workspace';
 import OverviewCard from '../../../../shared/ui/overview-card/overview-card.component';
 import { ChartColumn } from '@carbon/react/icons';
+import { launchMaximizedWorkspace } from '../../../../shared/utils/workspace-window';
 
 const KES = new Intl.NumberFormat('en-KE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
@@ -97,7 +98,7 @@ const ClaimsStatsDashboard: React.FC<ClaimsStatsDashboardProps> = ({ locationUui
         claims = [];
     }
     // Opens the O3 side drawer, maximised, like Triage's "View patients"
-    void launchWorkspace2<ClaimsListWorkspaceProps, object, object>(CLAIMS_LIST_WORKSPACE, {
+    void launchMaximizedWorkspace<ClaimsListWorkspaceProps>(CLAIMS_LIST_WORKSPACE, {
       title: indicator === 'Total' ? 'All claims' : `${label ?? indicator} claims`,
       subtitle: dayLabel(reportDate),
       claimVisits: claims,
