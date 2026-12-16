@@ -17,7 +17,7 @@ import {
   TableRow,
   Tag,
 } from '@carbon/react';
-import { formatDate, parseDate, showSnackbar } from '@openmrs/esm-framework';
+import { ExtensionSlot, formatDate, parseDate, showSnackbar, useConfig } from '@openmrs/esm-framework';
 import BillItemPaymentModal from '../modals/bill-item-payment/bill-item-payment.modal';
 import AddClaimLineModal from '../modals/add-claim-line/add-claim-line.modal';
 import { type AmrsVisitDiagnosis } from '../../../../types';
@@ -31,6 +31,8 @@ import { getClientEligibityStatus } from '../../../../../shared/services/eligibi
 import { type Scheme } from '../../../../../registry/types';
 import { fetchPomsfBalance } from '../../../../../claims/claims.resource';
 import SetEffectivePomsfCoverageModal from '../modals/pomsf/set-effective-pomsf-coverage.component';
+import { type ConfigObject } from '../../../../../config-schema';
+import { useRecurringBillableService } from '../../../../modals/recurring-billable-service-modal/recurring-billable-service-modal.resource';
 
 interface billDetailsProps {
   patientBillDetails: PatientFacilityBillDetails[];
@@ -38,7 +40,14 @@ interface billDetailsProps {
   amrsVisitDiagnosis: AmrsVisitDiagnosis[];
   consentToken: string;
   locationUuid: string;
-  claimsVisit: ClaimsVisit;
+  claimsVisit?: ClaimsVisit;
+  billUuid: string;
+  isInpatientVisit: boolean;
+  admissionDate?: string;
+  dischargeDate?: string;
+  defaultPaymentModeName?: string;
+  alreadyBilledServiceNames?: string[];
+  onBillItemsAdded?: () => void;
 }
 
 type BillingScope = 'OPD' | 'INPATIENT';
@@ -49,7 +58,16 @@ const BillDetails: React.FC<billDetailsProps> = ({
   consentToken,
   locationUuid,
   claimsVisit,
+  billUuid,
+  isInpatientVisit,
+  admissionDate,
+  dischargeDate,
+  defaultPaymentModeName,
+  alreadyBilledServiceNames,
+  onBillItemsAdded,
 }) => {
+  const { recurringBillableServiceTypeUuid } = useConfig<ConfigObject>();
+  const { billableservices: recurringBillableServices } = useRecurringBillableService(recurringBillableServiceTypeUuid);
   const [showPaymentModal, setShowPaymentModal] = useState<boolean>(false);
   const [showAddClaimLineModal, setShowAddClaimLineModal] = useState<boolean>(false);
   const [showEffectiveCoverageModal, setShowEffectiveCoverageModal] = useState<boolean>(false);
@@ -60,6 +78,24 @@ const BillDetails: React.FC<billDetailsProps> = ({
   const [schemes, setSchemes] = useState<Scheme[]>([]);
 
   const scopedBillDetails = patientBillDetails;
+  const recurringServiceNames = useMemo(
+    () =>
+      new Set(
+        (recurringBillableServices ?? [])
+          .flatMap((service) => [service.name, service.display])
+          .filter((name): name is string => Boolean(name))
+          .map((name) => name.trim().toLowerCase()),
+      ),
+    [recurringBillableServices],
+  );
+  const inpatientReferenceBillItem = scopedBillDetails.find((item) => {
+    const serviceName = item.billable_service?.trim().toLowerCase() ?? '';
+    return (
+      !recurringServiceNames.has(serviceName) &&
+      item.service_type?.trim().toLowerCase() === 'inpatient' &&
+      Boolean(item.intervention_code?.trim())
+    );
+  });
   const scopedPayments = patientPayments;
   const scopedDiagnosis = amrsVisitDiagnosis;
   const activePomsfSchemes = schemes.filter(
@@ -179,7 +215,9 @@ const BillDetails: React.FC<billDetailsProps> = ({
     setShowEffectiveCoverageModal(false);
   }
   function handleEffectiveCoverageSuccess(selectedPolicyNumber: string) {
-    void setCoverage(claimsVisit?.member_number, selectedPolicyNumber);
+    if (claimsVisit?.member_number) {
+      void setCoverage(claimsVisit.member_number, selectedPolicyNumber);
+    }
   }
   function getConsultationBillIntervantionCode() {
     if (!patientBillDetails || patientBillDetails.length === 0) {
@@ -213,6 +251,20 @@ const BillDetails: React.FC<billDetailsProps> = ({
     return true;
   }
 
+  const addBillItemButton = isInpatientVisit && billUuid ? (
+    <ExtensionSlot
+      state={{
+        billUuid,
+        admissionDate,
+        dischargeDate,
+        defaultPaymentModeName,
+        alreadyBilledServiceNames,
+        onBillItemsAdded,
+      }}
+      name="add-bill-item-button-slot"
+    />
+  ) : null;
+
   const billDetailsLayout = (
     <div className={styles.billDetailsLayout}>
       {scopedBillDetails.length > 0 ? (
@@ -237,13 +289,23 @@ const BillDetails: React.FC<billDetailsProps> = ({
                 </TableRow>
               </TableHead>
               <TableBody>
-                {scopedBillDetails.map((b, index) => (
-                  <TableRow key={b.patient_uuid}>
+                {scopedBillDetails.map((b, index) => {
+                  const billableServiceName = b.billable_service?.trim().toLowerCase() ?? '';
+                  const isRecurringBillableService = recurringServiceNames.has(billableServiceName);
+                  const displayedInterventionCode = isRecurringBillableService
+                    ? inpatientReferenceBillItem?.intervention_code || b.intervention_code
+                    : b.intervention_code;
+                  const displayedServiceType = isRecurringBillableService
+                    ? inpatientReferenceBillItem?.service_type || b.service_type
+                    : b.service_type;
+
+                  return (
+                  <TableRow key={b.cashier_bill_line_item_uuid || `${b.patient_uuid}-${index}`}>
                     <TableCell className={styles.numCol}>{index + 1}</TableCell>
                     <TableCell>{b.billable_service}</TableCell>
-                    <TableCell className={styles.nowrap}>{b.intervention_code || '—'}</TableCell>
+                    <TableCell className={styles.nowrap}>{displayedInterventionCode || '—'}</TableCell>
                     <TableCell className={styles.nowrap}>{b.order_no || '—'}</TableCell>
-                    <TableCell>{humanize(b.service_type)}</TableCell>
+                    <TableCell>{humanize(displayedServiceType)}</TableCell>
                     <TableCell>
                       {b.payment_scheme ? (
                         <Tag size="sm" type="teal">
@@ -265,12 +327,12 @@ const BillDetails: React.FC<billDetailsProps> = ({
                     <TableCell className={styles.amountCol}>{b.item_quantity}</TableCell>
                     <TableCell className={styles.amountCol}>{formatKes(b.item_total_price)}</TableCell>
                     <TableCell className={styles.rowAction}>
-                      {!(b.status == 'PAID' || b.paid_status == 'PAID') && !b.intervention_code && (
+                      {!isRecurringBillableService && !(b.status == 'PAID' || b.paid_status == 'PAID') && !b.intervention_code && (
                         <Button size="sm" kind="tertiary" onClick={() => handleBillItemPayment(b)}>
                           Pay
                         </Button>
                       )}
-                      {b.intervention_code ? (
+                      {!isRecurringBillableService && b.intervention_code ? (
                         claimsVisit ? (
                           claimsVisit.workflow_state === 'DRAFT' ? (
                             !interventionAddedToClaimLine(b) && (
@@ -297,7 +359,8 @@ const BillDetails: React.FC<billDetailsProps> = ({
                       )}
                     </TableCell>
                   </TableRow>
-                ))}
+                  );
+                })}
               </TableBody>
             </Table>
           </div>
@@ -353,6 +416,8 @@ const BillDetails: React.FC<billDetailsProps> = ({
 
   return (
     <>
+      {addBillItemButton}
+
       {billDetailsLayout}
 
       {showPaymentModal && selectedBillItem && (
@@ -373,7 +438,7 @@ const BillDetails: React.FC<billDetailsProps> = ({
           consentToken={consentToken}
         />
       )}
-      {showEffectiveCoverageModal && (
+      {showEffectiveCoverageModal && claimsVisit && (
         <SetEffectivePomsfCoverageModal
           open={showEffectiveCoverageModal}
           onClose={handleCloseEffectiveCoverageModal}

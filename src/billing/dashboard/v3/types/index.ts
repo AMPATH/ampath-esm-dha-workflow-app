@@ -403,6 +403,7 @@ export type PatientBillVisit = {
   visit_id: string;
   patient_id: string;
   date_started: string;
+  date_stopped?: string | null;
   visit_uuid: string;
   visit_type: string;
   consent_token: string;

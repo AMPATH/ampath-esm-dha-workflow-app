@@ -352,6 +352,11 @@ export const configSchema = {
     _description: 'The default currency for the application. Specify the currency code (e.g., KES, UGX, GBP).',
     _default: 'KES',
   },
+  recurringBillableServiceTypeUuid: {
+    _type: Type.UUID,
+    _description: 'Recurring billable service type',
+    _default: '72554264-e455-49c7-b2be-04cec26c1c1a',
+  }
 };
 
 /** One SHR record-viewer category: a FHIR resource type plus its clinician-facing tab label. */
@@ -474,6 +479,7 @@ export interface ConfigObject {
   };
   country: string;
   defaultCurrency: string;
+  recurringBillableServiceTypeUuid: string;
 }
 
 export interface ShaPaymentModes {

@@ -12,7 +12,7 @@ interface visitDiagnosisDetailsProps {
   consentToken: string;
   interventionCode: string;
   locationUuid: string;
-  claimsVisit: ClaimsVisit;
+  claimsVisit?: ClaimsVisit;
 }
 const VisitDiagnosisDetails: React.FC<visitDiagnosisDetailsProps> = ({ amrsVisitDiagnosis, consentToken, interventionCode, locationUuid, claimsVisit }) => {
   const [selectedAmrsDiagnosis, setSelectedAmrsDiagnosis] = useState<AmrsVisitDiagnosis | null>(null);
