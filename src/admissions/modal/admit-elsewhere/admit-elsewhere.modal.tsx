@@ -1,4 +1,4 @@
-import { ComboBox, Modal, ModalBody, Select, SelectItem, TextArea } from '@carbon/react';
+import { ComboBox, Modal, TextArea } from '@carbon/react';
 import React, { useMemo, useRef, useState } from 'react';
 import styles from './admit-elsewhere.modal.scss';
 import { Location, Patient, showSnackbar, useConfig, useLocations, useSession, Visit } from '@openmrs/esm-framework';
@@ -133,34 +133,32 @@ const AdmitElsewhereModal: React.FC<AdmitElsewhereModalProps> = ({
         primaryButtonText="Send Admission Request"
         secondaryButtonText="Cancel"
       >
-        <ModalBody>
-          <div className={styles.admitModalLayout}>
-            <div className={styles.admitModalContentSection}>
-              <div className={styles.formRow}>
-                <ComboBox
-                  onChange={locationChangeHandler}
-                  id="visit-type-combobox"
-                  items={locationsOptions}
-                  itemToString={(item) => (item ? item.text : '')}
-                  titleText="Select Transfer Location"
-                  className={styles.locationSelect}
-                />
-              </div>
-              <div className={styles.formRow}>
-                <TextArea
-                  enableCounter
-                  helperText=""
-                  id="transfer-reason"
-                  labelText="Transfer Reason"
-                  maxCount={500}
-                  placeholder=""
-                  rows={4}
-                  onChange={(e) => handleReasonText(e.target.value)}
-                />
-              </div>
+        <div className={styles.admitModalLayout}>
+          <div className={styles.admitModalContentSection}>
+            <div className={styles.formRow}>
+              <ComboBox
+                onChange={locationChangeHandler}
+                id="visit-type-combobox"
+                items={locationsOptions}
+                itemToString={(item) => (item ? item.text : '')}
+                titleText="Select Transfer Location"
+                className={styles.locationSelect}
+              />
+            </div>
+            <div className={styles.formRow}>
+              <TextArea
+                enableCounter
+                helperText=""
+                id="transfer-reason"
+                labelText="Transfer Reason"
+                maxCount={500}
+                placeholder=""
+                rows={4}
+                onChange={(e) => handleReasonText(e.target.value)}
+              />
             </div>
           </div>
-        </ModalBody>
+        </div>
       </Modal>
     </>
   );

@@ -26,6 +26,20 @@
   padding-inline-end: layout.$spacing-05;
 }
 
+/* Content that brings its own ModalHeader/ModalBody (the claims consent extension) sits
+   inside this body: let it flow, and drop its header and close X, since the host shows a
+   section title. */
+.body :global(.cds--modal-content) {
+  max-block-size: none;
+  overflow: visible;
+  margin: 0;
+  padding: 0;
+}
+
+.body :global(.cds--modal-header) {
+  display: none;
+}
+
 .footer {
   display: flex;
   justify-content: flex-end;
