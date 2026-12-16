@@ -631,20 +631,20 @@
     {
       "name": "bill-item-payment-window",
       "group": "bill-item-payment-group",
-      "canMaximize": false,
-      "width": "narrow"
+      "canMaximize": true,
+      "width": "wider"
     },
     {
       "name": "add-claim-line-window",
       "group": "add-claim-line-group",
-      "canMaximize": false,
-      "width": "narrow"
+      "canMaximize": true,
+      "width": "wider"
     },
     {
       "name": "switch-intervention-window",
       "group": "switch-intervention-group",
       "canMaximize": true,
-      "width": "narrow"
+      "width": "wider"
     },
     {
       "name": "preauth-form-window",
@@ -656,7 +656,7 @@
       "name": "pay-cash-window",
       "group": "pay-cash-group",
       "canMaximize": true,
-      "width": "narrow"
+      "width": "wider"
     },
     {
       "name": "record-details-window",

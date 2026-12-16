@@ -6,6 +6,7 @@ import { showSnackbar, useSession } from '@openmrs/esm-framework';
 import { type CreatePatientDto } from 'src/registry/types';
 import UnIdentifiedEmergencyComponent from './unidentified.component';
 
+import modalStyles from '../../../shared/ui/modal-standard/modal-standard.scss';
 interface UnidentifiedRegistrationComponentProps {
   open: boolean;
   onClose: () => void;
@@ -82,6 +83,7 @@ const UnidentifiedRegistrationComponent: React.FC<UnidentifiedRegistrationCompon
   return (
     <>
       <Modal
+        className={modalStyles.standardModal}
         aria-label="Modal content"
         modalHeading="Unidentified Emergency Registration"
         onRequestClose={onClose}

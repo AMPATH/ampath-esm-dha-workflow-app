@@ -51,6 +51,87 @@ export async function launchMaximizedWorkspace<Props extends object>(workspaceNa
   return launched;
 }
 
+type Workspace2Snapshot = {
+  openedGroup?: unknown;
+  openedWindows?: OpenedWindows;
+  isMostRecentlyOpenedWindowHidden?: boolean;
+};
+
+/**
+ * Launch a workspace on top of the drawer that is open now, and bring that drawer back when the
+ * new one closes.
+ *
+ * Every drawer here has its own workspace group, and opening a workspace from another group
+ * closes the current group: closing the new drawer then left only the page behind, so the user
+ * had to search for the claim again. This keeps a copy of the open drawers (with their props
+ * and maximised state) and puts it back once the new workspace is closed and nothing else was
+ * opened in its place. If the user opened a different drawer meanwhile, that one is left alone.
+ */
+export async function launchWorkspaceReturningToCurrent<Props extends object>(
+  workspaceName: string,
+  workspaceProps?: Props,
+) {
+  let store: ReturnType<typeof getGlobalStore<Workspace2Snapshot>> | null = null;
+  let previous: Workspace2Snapshot | null = null;
+  try {
+    store = getGlobalStore<Workspace2Snapshot>('workspace2');
+    const { openedGroup, openedWindows } = store.getState();
+    if (openedGroup && openedWindows?.length) {
+      previous = { openedGroup, openedWindows };
+    }
+  } catch {
+    // Store shape changed: just launch, without returning to the previous drawer.
+  }
+
+  const launched = await launchWorkspace2<Props, object, object>(workspaceName, workspaceProps);
+  if (!launched || !store || !previous) {
+    return launched;
+  }
+
+  const isOpen = (state: Workspace2Snapshot) =>
+    !!state.openedWindows?.some((w) => w.openedWorkspaces?.some((ws) => ws.workspaceName === workspaceName));
+  const unsubscribe = store.subscribe((state) => {
+    if (isOpen(state)) {
+      return;
+    }
+    unsubscribe();
+    // Closed with nothing else opened in its place: reopen the drawer it was launched from.
+    // (Closing the last window leaves the group recorded as open, so check the windows only.)
+    if (!state.openedWindows?.length) {
+      store.setState({ ...previous, isMostRecentlyOpenedWindowHidden: false });
+    }
+  });
+  return launched;
+}
+
+/**
+ * While a maximised drawer is showing, stop the page behind it from scrolling.
+ *
+ * The app shell keeps the page (#omrs-apps-container) at the width it had beside the drawer, so
+ * under a maximised drawer the page ends in the middle of the screen. On systems with overlay
+ * scrollbars (macOS) its scrollbar is painted over the drawer there whenever the page scrolls.
+ * Nothing behind a maximised drawer needs scrolling, so it is switched off until the drawer is
+ * restored, minimised or closed. Call once at startup.
+ */
+export function hidePageScrollbarUnderMaximizedWorkspace() {
+  try {
+    const store = getGlobalStore<Workspace2Snapshot>('workspace2');
+    const apply = (state: Workspace2Snapshot) => {
+      const page = document.getElementById('omrs-apps-container');
+      if (!page) {
+        return;
+      }
+      const shown = state.openedWindows?.[state.openedWindows.length - 1];
+      const coversPage = !!shown?.maximized && !state.isMostRecentlyOpenedWindowHidden;
+      page.style.overflowY = coversPage ? 'hidden' : '';
+    };
+    apply(store.getState());
+    store.subscribe(apply);
+  } catch {
+    // Store shape changed: the page keeps its normal scrolling.
+  }
+}
+
 /** Open this workspace's window maximised once, when it mounts (tables need the room). */
 export function useMaximizedWorkspace(windowName?: string) {
   useEffect(() => {

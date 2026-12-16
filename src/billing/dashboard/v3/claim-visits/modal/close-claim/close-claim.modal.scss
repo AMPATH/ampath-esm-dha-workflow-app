@@ -1,0 +1,8 @@
+@use '@carbon/type';
+@use '@openmrs/esm-styleguide/src/vars' as *;
+
+.lead {
+  @include type.type-style('body-01');
+  margin: 0;
+  color: $text-02;
+}

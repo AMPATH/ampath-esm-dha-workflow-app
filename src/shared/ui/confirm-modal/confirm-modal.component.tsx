@@ -15,13 +15,21 @@ interface ConfirmModalProps {
   confirmDisabled?: boolean;
   onConfirm: () => void;
   onCancel: () => void;
+  cancelText?: string;
+  /** 'md' for a form with more to fill in (the default 'sm' suits a short confirmation). */
+  size?: 'sm' | 'md';
+  /** Red confirm button, for actions that can't be undone (closing a claim). */
+  danger?: boolean;
   children: React.ReactNode;
 }
 
 /*
- * The registration panel's confirmations (create, sync, update in the EMR). Rendered at the top of
- * the page rather than inside the panel: inside, the panel's scroll area painted its scrollbar over
- * the popup. Small buttons on the right, like the other popups in the app.
+ * The app's standard popup: label and title, the content, then small Cancel and confirm buttons on
+ * the right, with a spinner on the confirm button while the action runs. Used by the registration
+ * panel (create, sync, update in the EMR) and the claim's Close and Submit popups.
+ *
+ * Rendered at the top of the page rather than where it is used: inside a side drawer, the drawer's
+ * scroll area painted its scrollbar over the popup.
  */
 const ConfirmModal: React.FC<ConfirmModalProps> = ({
   open,
@@ -33,6 +41,9 @@ const ConfirmModal: React.FC<ConfirmModalProps> = ({
   confirmDisabled = false,
   onConfirm,
   onCancel,
+  cancelText = 'Cancel',
+  size = 'sm',
+  danger = false,
   children,
 }) => {
   const close = () => {
@@ -44,20 +55,20 @@ const ConfirmModal: React.FC<ConfirmModalProps> = ({
   return createPortal(
     <ComposedModal
       open={open}
-      size="sm"
+      size={size}
       onClose={close}
       className={styles.modal}
-      containerClassName={styles.container}
+      containerClassName={`${styles.container} ${size === 'md' ? styles.containerMd : ''}`}
       preventCloseOnClickOutside={busy}
     >
       <ModalHeader title={title} label={label} closeModal={close} />
       <ModalBody className={styles.body}>{children}</ModalBody>
       <div className={styles.footer}>
         <Button kind="secondary" size="sm" onClick={close} disabled={busy}>
-          Cancel
+          {cancelText}
         </Button>
         <Button
-          kind="primary"
+          kind={danger ? 'danger' : 'primary'}
           size="sm"
           className={busy ? styles.busyButton : undefined}
           onClick={onConfirm}

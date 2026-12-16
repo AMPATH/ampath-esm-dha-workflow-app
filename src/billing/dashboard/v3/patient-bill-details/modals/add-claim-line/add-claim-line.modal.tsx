@@ -6,6 +6,7 @@ import { addClaimItem } from '../../../../../billing-claims.resource';
 import { showSnackbar } from '@openmrs/esm-framework';
 import { addEmergencyProtocal } from '../../../../../../registry/emergency/emergency.resource';
 
+import modalStyles from '../../../../../../shared/ui/modal-standard/modal-standard.scss';
 interface addClaimLineModalProps {
   open: boolean;
   onClose: () => void;
@@ -114,6 +115,7 @@ const AddClaimLineModal: React.FC<addClaimLineModalProps> = ({
   return (
     <>
       <Modal
+        className={modalStyles.standardModal}
         modalHeading={isEmergency ? 'Add Protocol' : 'Add Claim Line'}
         open={open}
         size="md"

@@ -1,6 +1,7 @@
 import { Modal, ModalBody } from '@carbon/react';
 import React from 'react';
 import styles from './confirm.modal.scss';
+import modalStyles from '../modal-standard/modal-standard.scss';
 interface ConfirmModal {
   title: string;
   subtitle: string;
@@ -12,6 +13,7 @@ const ConfirmModal: React.FC<ConfirmModal> = ({ open, title, subtitle, onConfirm
   return (
     <>
       <Modal
+        className={modalStyles.standardModal}
         modalHeading=""
         open={open}
         size="md"

@@ -7,6 +7,7 @@ import { QUEUE_STATUS_UUIDS } from '../../../shared/constants/concepts';
 import { transitionQueueEntry } from '../../service.resource';
 import { showSnackbar } from '@openmrs/esm-framework';
 
+import modalStyles from '../../../shared/ui/modal-standard/modal-standard.scss';
 interface ServePatientModal {
   open: boolean;
   onModalClose: () => void;
@@ -49,6 +50,7 @@ const ServePatientModal: React.FC<ServePatientModal> = ({
   return (
     <>
       <Modal
+        className={modalStyles.standardModal}
         modalHeading="Serve Client"
         open={open}
         size="md"

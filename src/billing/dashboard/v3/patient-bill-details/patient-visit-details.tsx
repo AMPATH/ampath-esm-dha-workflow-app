@@ -31,12 +31,20 @@ interface PatientVisitDetailsComponentProps {
   locationUuid: string;
 }
 
+/**
+ * The tab and visit last shown for each patient's bill. Opening an attachment drawer from the
+ * Claim tab replaces this drawer, which is brought back when the attachment drawer closes: this
+ * lets it come back where the user was instead of on the first tab and visit.
+ */
+const lastView = new Map<string, { tab: number; visitUuid: string }>();
+
 const PatientVisitDetailsComponent: React.FC<PatientVisitDetailsComponentProps> = ({
   patientUuid,
   locationUuid,
   billingDate,
 }) => {
   const { t } = useTranslation();
+  const viewKey = `${patientUuid}|${billingDate}`;
   const [patientVisits, setPatientVisits] = useState<PatientBillVisit[]>([]);
   const [selectedVisitUuid, setSelectedVisitUuid] = useState<string>('');
   const [claimsVisit, setClaimsVisit] = useState<ClaimsVisit>();
@@ -52,7 +60,7 @@ const PatientVisitDetailsComponent: React.FC<PatientVisitDetailsComponentProps> 
   const [, setMaternityDiagnosisLoading] = useState<boolean>(true);
   const [, setEncounterDiagnosisLoading] = useState<boolean>(true);
   const [consentToken, setConsentToken] = useState<string>('');
-  const [selectedTab, setSelectedTab] = useState(0);
+  const [selectedTab, setSelectedTab] = useState(() => lastView.get(viewKey)?.tab ?? 0);
   const [selectedBillIndex, setSelectedBillIndex] = useState(0);
 
   const { results: patientBillDetails, isLoading, isValidating } = usePatientBillDetails(selectedVisitUuid);
@@ -71,11 +79,18 @@ const PatientVisitDetailsComponent: React.FC<PatientVisitDetailsComponentProps> 
     const res = await fetchPatientVisits(patientUuid, billingDate, locationUuid);
     setPatientVisits(res);
     if (res && res.length > 0) {
-      const visit = res[0];
+      const lastVisitUuid = lastView.get(viewKey)?.visitUuid;
+      const visit = res.find((v) => lastVisitUuid && v.visit_uuid === lastVisitUuid) ?? res[0];
       setSelectedVisitUuid(visit?.visit_uuid ?? '');
       setConsentToken(visit.consent_token ?? '');
     }
   };
+
+  useEffect(() => {
+    if (selectedVisitUuid) {
+      lastView.set(viewKey, { tab: selectedTab, visitUuid: selectedVisitUuid });
+    }
+  }, [viewKey, selectedTab, selectedVisitUuid]);
 
   const handVisitTypeChange = (value: any) => {
     const selectedVisit = patientVisits.find((v) => {

@@ -1,6 +1,6 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import dayjs from 'dayjs';
-import { Modal, ModalBody, Row, Select, SelectItem, TextInput } from '@carbon/react';
+import { InlineLoading, Select, SelectItem, TextInput } from '@carbon/react';
 import { submitClaim } from '../../../../../billing-claims.resource';
 import { showSnackbar, type Patient } from '@openmrs/esm-framework';
 import { DischargeReasonType, type ClaimsVisit, type SubmitClaimDto } from '../../../types';
@@ -10,6 +10,8 @@ import { searchPatientByCrNumber } from '../../../../../../resources/patient-sea
 import { IdentifierTypesUuids } from '../../../../../../resources/identifier-types';
 import ClaimsConsentExtension from '../../../../../../registry/modal/otp-verification-modal/extension/claims-consent.extension';
 import { useFormEncounters } from '../../../../../../death-reporting/death-reporting-form-button.resource';
+import ConfirmModal from '../../../../../../shared/ui/confirm-modal/confirm-modal.component';
+import styles from './submit-claim.modal.scss';
 
 interface submitClaimModalProps {
   open: boolean;
@@ -49,9 +51,9 @@ const SubmitClaimModal: React.FC<submitClaimModalProps> = ({
     claimsVisit.service_type === 'EMERGENCY' ||
     Boolean(
       claimsVisit.interventions?.length &&
-        claimsVisit.interventions.every(
-          (intervention) => intervention.sub_benefit_code?.trim().toUpperCase() === 'SHA-12-SC-01',
-        ),
+      claimsVisit.interventions.every(
+        (intervention) => intervention.sub_benefit_code?.trim().toUpperCase() === 'SHA-12-SC-01',
+      ),
     );
 
   useEffect(() => {
@@ -233,87 +235,113 @@ const SubmitClaimModal: React.FC<submitClaimModalProps> = ({
     }
     return payload;
   }
-  function holderFunction() {
-    return;
-  }
+  const showConsent =
+    isDeathStatusReady && !isDeathReportingEncounter && !isEmergencyClaim && Boolean(dischargeReason) && Boolean(notes);
+  // What is still needed before the claim can be sent, shown above the buttons.
+  const nextStep = invalidValues
+    ? 'This claim has no invoice yet, so it cannot be submitted.'
+    : !isDeathStatusReady
+      ? ''
+      : isDeathReportingEncounter
+        ? !deathNotificationSerialNumber.trim()
+          ? 'Enter the death notification serial number to continue.'
+          : !dateOfDeath
+            ? 'Record the date of death on the patient before submitting.'
+            : ''
+        : !dischargeReason || !notes.trim()
+          ? isEmergencyClaim
+            ? 'Choose the discharge reason and add notes to submit the claim.'
+            : 'Choose the discharge reason and add notes, then verify the patient below.'
+          : !consentComplete
+            ? "Verify the patient's consent below to submit the claim."
+            : '';
+
   return (
-    <>
-      <Modal
-        modalHeading="Submit Claim"
-        open={open}
-        size="md"
-        onSecondarySubmit={onClose}
-        onRequestClose={onClose}
-        onRequestSubmit={
-          !invalidValues ? (loading ? holderFunction : consentComplete ? handleSubmitClaim : undefined) : undefined
-        }
-        primaryButtonText={
-          !invalidValues ? (loading ? 'Submitting claim...' : consentComplete ? 'Submit claim' : undefined) : undefined
-        }
-        secondaryButtonText="Close"
+    <ConfirmModal
+      open={open}
+      size="md"
+      label="SHA claim"
+      title="Submit claim"
+      confirmText="Submit claim"
+      busyText="Submitting claim…"
+      busy={loading}
+      confirmDisabled={invalidValues || !consentComplete}
+      onConfirm={handleSubmitClaim}
+      onCancel={onClose}
+    >
+      <div className={styles.lead}>
+        Send this claim to SHA
+        {claimsVisit?.patient_name ? (
+          <>
+            {' '}
+            for <strong>{claimsVisit.patient_name}</strong>
+          </>
+        ) : null}
+        {invoiceNumber ? (
+          <>
+            , invoice <strong>{invoiceNumber}</strong>
+          </>
+        ) : null}
+        .
+      </div>
+      {!isDeathStatusReady ? <InlineLoading description="Loading patient details…" /> : null}
+      <Select
+        id="discharge-reason"
+        labelText="Discharge reason"
+        value={dischargeReason ?? ''}
+        disabled={isDeathReportingEncounter}
+        onChange={($event) => setDischargeReason($event.target.value as DischargeReasonType)}
       >
-        <ModalBody>
-          <Row>
-            <Select
-              id="discharge-reason"
-              labelText="Discharge reason"
-              value={dischargeReason ?? ''}
-              disabled={isDeathReportingEncounter}
-              onChange={($event) => setDischargeReason($event.target.value as DischargeReasonType)}
-            >
-              <SelectItem value="" text="Select" />;
-              {DischargeReasonTypes.map((c) => {
-                return <SelectItem value={c} text={c} />;
-              })}
-            </Select>
-          </Row>
-          {isDeathReportingEncounter && (
-            <>
-              <Row>
-                <TextInput
-                  id="death-notification-serial-number"
-                  labelText="Death notification serial number"
-                  value={deathNotificationSerialNumber}
-                  required
-                  onChange={($event) => setDeathNotificationSerialNumber($event.target.value)}
-                />
-              </Row>
-              <Row>
-                <TextInput
-                  id="date-of-death"
-                  type="date"
-                  labelText="Date of death"
-                  value={dateOfDeath}
-                  required
-                  readOnly
-                  invalid={!dateOfDeath}
-                  invalidText="No date of death is recorded for this patient. Update the patient record before submitting."
-                />
-              </Row>
-            </>
-          )}
-          <Row>
-            <TextInput id="notes" labelText="Notes" onChange={($event) => setNotes($event.target.value)} />
-          </Row>
-          {isDeathStatusReady &&
-            !isDeathReportingEncounter &&
-            dischargeReason &&
-            notes &&
-            !isEmergencyClaim && (
-              <ClaimsConsentExtension
-                patient={consentPatient}
-                intervention={getIntervention()}
-                crIdentifierId={claimsVisit.member_number}
-                visitType={visitType}
-                onClientConsent={onClientConsent}
-                consentToken={claimsVisit.authorization_code}
-                isDischarge={true}
-                isMinor={isMinor}
-              />
-            )}
-        </ModalBody>
-      </Modal>
-    </>
+        <SelectItem value="" text="Select a discharge reason" />
+        {DischargeReasonTypes.map((c) => (
+          <SelectItem key={c} value={c} text={c} />
+        ))}
+      </Select>
+      {isDeathReportingEncounter && (
+        <div className={styles.pair}>
+          <TextInput
+            id="death-notification-serial-number"
+            labelText="Death notification serial number"
+            value={deathNotificationSerialNumber}
+            required
+            onChange={($event) => setDeathNotificationSerialNumber($event.target.value)}
+          />
+          <TextInput
+            id="date-of-death"
+            type="date"
+            labelText="Date of death"
+            value={dateOfDeath}
+            required
+            readOnly
+            invalid={!dateOfDeath}
+            invalidText="No date of death is recorded for this patient. Update the patient record before submitting."
+          />
+        </div>
+      )}
+      <TextInput
+        id="notes"
+        labelText="Notes"
+        placeholder="Discharge notes for SHA"
+        value={notes}
+        onChange={($event) => setNotes($event.target.value)}
+      />
+      {showConsent && (
+        <section className={styles.consent}>
+          <h5 className={styles.consentTitle}>Patient consent</h5>
+          <ClaimsConsentExtension
+            patient={consentPatient}
+            intervention={getIntervention()}
+            crIdentifierId={claimsVisit.member_number}
+            visitType={visitType}
+            onClientConsent={onClientConsent}
+            consentToken={claimsVisit.authorization_code}
+            isDischarge={true}
+            isMinor={isMinor}
+          />
+        </section>
+      )}
+      {nextStep ? <div className={styles.hint}>{nextStep}</div> : null}
+    </ConfirmModal>
   );
 };
 export default SubmitClaimModal;

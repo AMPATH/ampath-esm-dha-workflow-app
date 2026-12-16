@@ -19,6 +19,7 @@ import { shrDashboardMeta } from './dashboard-meta/shr-dashboard.meta';
 import { telemedicineDashboardMeta } from './dashboard-meta/telemedicine-dashboard.meta';
 import { telemedicinePatientChartMeta } from './dashboard-meta/telemedicine-patient-chart.meta';
 import { claimsAdminDashboardMeta } from './dashboard-meta/claims-admin.meta';
+import { hidePageScrollbarUnderMaximizedWorkspace } from './shared/utils/workspace-window';
 
 export const moduleName = '@ampath/esm-dha-workflow-app';
 
@@ -42,6 +43,7 @@ export const importTranslation = require.context('../translations', false, /.jso
  */
 export function startupApp() {
   defineConfigSchema(moduleName, configSchema);
+  hidePageScrollbarUnderMaximizedWorkspace();
 }
 
 export const navLinks = getAsyncLifecycle(() => import('./side-nav-menu/nav-links'), {

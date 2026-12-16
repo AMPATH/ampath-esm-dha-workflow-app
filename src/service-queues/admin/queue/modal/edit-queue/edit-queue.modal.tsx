@@ -6,6 +6,7 @@ import { QUEUE_SERVICE_UUIDS } from '../../../../../shared/constants/concepts';
 import { showSnackbar, useSession } from '@openmrs/esm-framework';
 import { editQueue } from '../../../../service-queues.resource';
 
+import modalStyles from '../../../../../shared/ui/modal-standard/modal-standard.scss';
 interface EditQueueModalProps {
   open: boolean;
   queue: Queue;
@@ -83,6 +84,7 @@ const EditQueueModal: React.FC<EditQueueModalProps> = ({ open, queue, onModalClo
   return (
     <>
       <Modal
+        className={modalStyles.standardModal}
         open={open}
         size="md"
         onSecondarySubmit={() => onModalClose()}

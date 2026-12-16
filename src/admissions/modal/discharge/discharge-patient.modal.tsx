@@ -5,6 +5,7 @@ import styles from './discharge-patient.modal.scss';
 import { type ConfigObject } from '../../../config-schema';
 import { showSnackbar, useConfig } from '@openmrs/esm-framework';
 import { dischargePatientFromWard, unassignBed } from '../../admissions.resource';
+import modalStyles from '../../../shared/ui/modal-standard/modal-standard.scss';
 interface DischargeModalProps {
   open: boolean;
   bedId: number;
@@ -69,6 +70,7 @@ const DischargeModal: React.FC<DischargeModalProps> = ({
   return (
     <>
       <Modal
+        className={modalStyles.standardModal}
         modalHeading="Discharge"
         open={open}
         size="md"

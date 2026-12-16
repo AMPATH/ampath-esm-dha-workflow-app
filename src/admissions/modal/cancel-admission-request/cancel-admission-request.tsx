@@ -6,6 +6,7 @@ import { showSnackbar, useConfig } from '@openmrs/esm-framework';
 import { type ConfigObject } from '../../../config-schema';
 import { cancelAdmissionRequest } from '../../admissions.resource';
 
+import modalStyles from '../../../shared/ui/modal-standard/modal-standard.scss';
 interface CancelAdmissionRequestModalProps {
   open: boolean;
   facilityAdmissionRequest: FacilityAdmissionRequest;
@@ -69,6 +70,7 @@ const CancelAdmissionRequestModal: React.FC<CancelAdmissionRequestModalProps> = 
   return (
     <>
       <Modal
+        className={modalStyles.standardModal}
         modalHeading="Cancel Admission Request"
         open={open}
         size="md"
