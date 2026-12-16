@@ -132,8 +132,8 @@ export const serviceQueueAdmin = getAsyncLifecycle(
 export const serviceQueuesAdminLink = getSyncLifecycle(createDashboardLink(serviceQueueAdminDashboardMeta), options);
 export const admissionsDashboardLink = getSyncLifecycle(createDashboardLink(admissionsDashboardMeta), options);
 
-export const admissionsDashboard = getAsyncLifecycle(
-  () => import('./admissions/admissions-dashboard.component'),
+export const admissionsHome = getAsyncLifecycle(
+  () => import('./admissions/admissions-home.component'),
   options,
 );
 

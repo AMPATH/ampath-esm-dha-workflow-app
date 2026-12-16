@@ -225,3 +225,8 @@ export type AwaitingDischargePatientList = {
   discharge_date: string;
   bill_status: string;
 };
+
+export enum AdmissionsView {
+  WardList = 'WARD LIST',
+  Ward = 'Ward'
+};

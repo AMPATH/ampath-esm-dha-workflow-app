@@ -216,16 +216,16 @@
         "O3 View Admissions Dashboard"
       ],
       "meta": {
-        "name": "admissions-dashboard",
+        "name": "admissions",
         "slot": "admissions-dashboard-slot",
-        "title": "Admissions Dashboard"
+        "title": "Admissions"
       },
       "online": true,
       "offline": true
     },
     {
-      "component": "admissionsDashboard",
-      "name": "admissions-dashboard",
+      "component": "admissionsHome",
+      "name": "admissions",
       "slot": "admissions-dashboard-slot",
       "privileges": [
         "O3 View Admissions Dashboard"
