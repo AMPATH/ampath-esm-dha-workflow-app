@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import dayjs from 'dayjs';
-import { Button, ButtonSet, ComboBox, InlineNotification, Select, SelectItem, SkeletonText, Tag, TextInputSkeleton } from '@carbon/react';
+import { Button, ComboBox, InlineNotification, Select, SelectItem, SkeletonText, Tag, TextInputSkeleton } from '@carbon/react';
 import styles from './send-to-triage.modal.scss';
 import {
   useSession,
@@ -1104,21 +1104,20 @@ const SendToQueueModal: React.FC<SendToQueueModalProps> = ({
         )}
       </div>
 
-      {/* The O3 workspace footer: two buttons filling the panel's width, flush to its
-          edges. Every other panel in the app ends this way. */}
-      <ButtonSet className={styles.drawerFooter}>
-        <Button kind="secondary" size="md" onClick={handleSecondaryAction} disabled={loading}>
+      {/* Bottom bar like the app's other drawers: small buttons on the right, primary last. */}
+      <div className={styles.drawerFooter}>
+        <Button kind="secondary" size="sm" onClick={handleSecondaryAction} disabled={loading}>
           Cancel
         </Button>
         <Button
           kind="primary"
-          size="md"
+          size="sm"
           onClick={handleprimaryAction}
           disabled={loading || (isSha && !consentSatisfied)}
         >
           {isDirectPayment ? 'PAY' : loading ? 'Starting…' : 'Start claim visit'}
         </Button>
-      </ButtonSet>
+      </div>
     </div>
   );
 };

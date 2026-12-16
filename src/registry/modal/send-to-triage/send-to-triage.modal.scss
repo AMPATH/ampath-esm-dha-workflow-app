@@ -1,3 +1,4 @@
+@use '../../../shared/styles/page-layout' as page;
 @use '@carbon/layout';
 @use '@carbon/type';
 @use '@carbon/colors';
@@ -158,31 +159,24 @@ $header-height: 3rem;
     display: none;
   }
 }
-/* The O3 workspace action bar: the two buttons split the panel's full width between them
-   and sit flush against its edges — no padding, no gap, no rule above. Carbon caps a
-   button at 20rem and sizes it to its label, so both have to be overridden or they bunch
-   up at the left instead of meeting in the middle. */
+/* Bottom bar, as in the app's other drawers (WorkspaceFooter): small buttons on the right,
+   on a top rule, clear of the floating help / dev-tools buttons. */
 .drawerFooter {
   display: flex;
   flex-shrink: 0;
-  inline-size: 100%;
-  /* Below the ComboBox menus. Those are positioned by floating-ui at the document level,
-     so they are no longer clipped by the scrolling body — but a footer that established
-     its own stacking context above them would paint over the open list instead, which is
-     the same complaint by another route. */
+  justify-content: flex-end;
+  gap: layout.$spacing-03;
+  padding-block: layout.$spacing-03;
+  padding-inline-end: page.$floating-actions-clearance;
+  border-block-start: 1px solid $ui-03;
+  background-color: $ui-02;
+  /* Below the ComboBox menus. Those are positioned by floating-ui at the document level;
+     a footer with its own stacking context above them would paint over an open list. */
   position: relative;
   z-index: 0;
 
   :global(.cds--btn) {
-    flex: 1 1 50%;
-    max-inline-size: none;
-    /* Medium buttons, so the bar keeps to the height of one rather than the 4rem an O3
-       footer usually stands at. They still split the width and sit flush to the edges,
-       which is what makes the bar read as part of the panel — the label is centred rather
-       than pinned to the top, since at this height there is no room below it. */
-    min-block-size: 3rem;
-    align-items: center;
-    padding-block: 0;
+    min-inline-size: 6rem;
   }
 }
 
