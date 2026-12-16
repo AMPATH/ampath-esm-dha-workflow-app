@@ -310,6 +310,9 @@
   border-top: 1px solid $ui-03;
 }
 
+/* Only while Confirm shows the spinner: Carbon's inline loader is taller than a line of text and
+   would stretch the small button, so keep it at 2rem with the spinner centred. The plain Confirm
+   label keeps Carbon's own padding, matching Cancel. */
 .principalDependantSection {
   display: flex;
   flex-direction: column;
@@ -330,7 +333,6 @@
   column-gap: layout.$spacing-03;
   padding: layout.$spacing-04 layout.$spacing-05;
   border: 1px solid $ui-03;
-  border-left: 3px solid $ui-04;
   border-radius: 6px;
   background-color: $ui-02;
   cursor: pointer;
@@ -341,14 +343,6 @@
 
 .optionCard:hover {
   background-color: $ui-01;
-}
-
-.principalOption {
-  border-left-color: brand.$brand;
-}
-
-.dependantOption {
-  border-left-color: colors.$purple-50;
 }
 
 .optionSelected {

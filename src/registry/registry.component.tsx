@@ -1,5 +1,23 @@
-import { Button, Dropdown, Layer, Loading, SkeletonIcon, SkeletonText, RadioButton, Tag, TextInput } from '@carbon/react';
-import { Search, SearchLocate, WarningAlt, WarningAltFilled, UserMultiple, Identification, Close } from '@carbon/react/icons';
+import {
+  Button,
+  Dropdown,
+  Layer,
+  Loading,
+  SkeletonIcon,
+  SkeletonText,
+  RadioButton,
+  Tag,
+  TextInput,
+} from '@carbon/react';
+import {
+  Search,
+  SearchLocate,
+  WarningAlt,
+  WarningAltFilled,
+  UserMultiple,
+  Identification,
+  Close,
+} from '@carbon/react/icons';
 import React, { useEffect, useRef, useState } from 'react';
 import styles from './registry.component.scss';
 import {
@@ -24,7 +42,7 @@ import { fetchClientRegistryData } from './registry.resource';
 import { type Patient, showSnackbar, useConfig, useSession, RegistrationPictogram } from '@openmrs/esm-framework';
 import { maskCrNumber, maskExceptFirstAndLast } from './utils/mask-data';
 import { searchPatientByCrNumber } from '../resources/patient-search.resource';
-import WorkflowDrawer from './drawer/workflow-drawer.component';
+import { RegistrationWorkflowLauncher } from './drawer/registration-workflow.workspace';
 import { registerHieClientInAmrs } from '../resources/hie-amrs-automatic-registration.service';
 import { getErrorMessages, getReadableErrorMessage } from './utils/error-handler';
 import { IdentifierTypesUuids } from '../resources/identifier-types';
@@ -49,11 +67,16 @@ const RegistryComponent: React.FC<RegistryComponentProps> = () => {
   const [amrsPatients, setAmrsPatients] = useState<Patient[]>([]);
   const [amrsChecked, setAmrsChecked] = useState<boolean>(false);
   const [syncingAmrs, setSyncingAmrs] = useState<boolean>(false);
+  const [creatingAmrs, setCreatingAmrs] = useState<boolean>(false);
+  const [amrsLookupFailed, setAmrsLookupFailed] = useState<boolean>(false);
+  // Ignores a lookup that comes back after a newer one started (e.g. a different patient picked)
+  const amrsLookupId = useRef(0);
   const [selectedPatient, setSelectedPatient] = useState<string>('principal');
   const [, setDisplayOtpModal] = useState<boolean>(false);
   const [, setDisplayClientDetailsModal] = useState<boolean>(false);
   const [, setdisplaytStartVisitModal] = useState<boolean>(false);
   const [displayDrawer, setDisplayDrawer] = useState<boolean>(false);
+  // Confirm looks the patient up in the EMR before the drawer opens, which can take a few seconds.
   const [, setRequestCustomOtpDto] = useState<RequestCustomOtpDto>();
   const session = useSession();
   const locationUuid = session?.sessionLocation?.uuid;
@@ -248,10 +271,18 @@ const RegistryComponent: React.FC<RegistryComponentProps> = () => {
     }
     setRequestCustomOtpDto(smsPayload);
     const client = getPatient();
-    if (client?.id) {
-      await searchAmrsPatient(client.id);
-    }
+    // Open the panel straight away; the EMR lookup runs while the worker does the OTP step,
+    // and the panel shows "Checking the EMR…" until it comes back.
     setDisplayDrawer(true);
+    if (client?.id) {
+      searchAmrsPatient(client.id).catch(() => undefined);
+    }
+  };
+  const retryAmrsLookup = () => {
+    const client = getPatient();
+    if (client?.id) {
+      searchAmrsPatient(client.id).catch(() => undefined);
+    }
   };
   const handleClearIdentifier = () => {
     setIdentifierValue('');
@@ -273,15 +304,30 @@ const RegistryComponent: React.FC<RegistryComponentProps> = () => {
   // workflow drawer (see amrsPatients / amrsChecked) so the user can decide whether to
   // create the patient in the EMR or sync an existing record.
   const searchAmrsPatient = async (crId: string) => {
+    const lookupId = ++amrsLookupId.current;
     setAmrsChecked(false);
-    const resp = await searchPatientByCrNumber(crId);
-    if (resp.totalCount > 0) {
-      const validPatients = validateAmrsPatient(crId, resp.results ?? []);
-      setAmrsPatients(validPatients);
-    } else {
-      setAmrsPatients([]);
+    setAmrsLookupFailed(false);
+    // Drop the previous answer so a stale record can't let the worker continue
+    setAmrsPatients([]);
+    try {
+      const resp = await searchPatientByCrNumber(crId);
+      if (lookupId !== amrsLookupId.current) {
+        return;
+      }
+      if (resp.totalCount > 0) {
+        const validPatients = validateAmrsPatient(crId, resp.results ?? []);
+        setAmrsPatients(validPatients);
+      } else {
+        setAmrsPatients([]);
+      }
+      setAmrsChecked(true);
+    } catch (e) {
+      if (lookupId === amrsLookupId.current) {
+        // Leave "checked" false so nothing claims the patient is missing; the panel offers a retry.
+        setAmrsLookupFailed(true);
+      }
+      throw e;
     }
-    setAmrsChecked(true);
   };
   // Refresh the matched EMR record so the latest state is used for the visit.
   const syncAmrsPatient = async () => {
@@ -319,6 +365,7 @@ const RegistryComponent: React.FC<RegistryComponentProps> = () => {
       showAlert('error', 'Principal or dependant not selected', '');
       return;
     }
+    setCreatingAmrs(true);
     try {
       const resp = await registerHieClientInAmrs(patient, locationUuid);
       if (resp) {
@@ -335,6 +382,8 @@ const RegistryComponent: React.FC<RegistryComponentProps> = () => {
           showAlert('error', error, '');
         }
       }
+    } finally {
+      setCreatingAmrs(false);
     }
   };
   // Create the AMRS visit for the verified client once the workflow drawer is submitted,
@@ -760,7 +809,7 @@ const RegistryComponent: React.FC<RegistryComponentProps> = () => {
                   <div className={styles.principalDependantSection}>
                     <div className={styles.optionList}>
                       <div
-                        className={`${styles.optionCard} ${styles.principalOption} ${
+                        className={`${styles.optionCard} ${
                           selectedPatient === 'principal' ? styles.optionSelected : ''
                         }`}
                         onClick={() => handleSelectedPatient('principal')}
@@ -795,7 +844,7 @@ const RegistryComponent: React.FC<RegistryComponentProps> = () => {
                           return (
                             <div
                               key={dependant.id}
-                              className={`${styles.optionCard} ${styles.dependantOption} ${
+                              className={`${styles.optionCard} ${
                                 selectedPatient === dependant.id ? styles.optionSelected : ''
                               }`}
                               onClick={() => handleSelectedPatient(dependant.id)}
@@ -831,7 +880,6 @@ const RegistryComponent: React.FC<RegistryComponentProps> = () => {
                     <div className={styles.patientConfirmSelection}>
                       <div className={styles.btnContainer}>
                         <Button kind="primary" size="sm" onClick={handleOtpVerification}>
-                          {' '}
                           Confirm
                         </Button>
                       </div>
@@ -842,7 +890,7 @@ const RegistryComponent: React.FC<RegistryComponentProps> = () => {
                       </div>
                     </div>
 
-                    <WorkflowDrawer
+                    <RegistrationWorkflowLauncher
                       open={displayDrawer}
                       client={getPatient()}
                       clientType={
@@ -857,11 +905,16 @@ const RegistryComponent: React.FC<RegistryComponentProps> = () => {
                       amrsPatient={amrsPatients[0] ?? null}
                       amrsChecked={amrsChecked}
                       syncingAmrs={syncingAmrs}
+                      creatingAmrs={creatingAmrs}
+                      amrsLookupFailed={amrsLookupFailed}
+                      onRetryAmrsLookup={retryAmrsLookup}
                       onCreatePatient={createAmrsPatient}
                       onSyncPatient={syncAmrsPatient}
                       onClose={() => {
                         setDisplayDrawer(false);
                         setAmrsChecked(false);
+                        setAmrsLookupFailed(false);
+                        amrsLookupId.current++;
                       }}
                       onStartVisit={async (details) => {
                         await startVisitForClient(details);

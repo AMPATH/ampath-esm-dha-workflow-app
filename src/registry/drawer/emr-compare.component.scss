@@ -196,6 +196,73 @@
 }
 
 /* Confirmation dialog listing what will change. */
+/* Create confirmation: who, what will be saved, what's missing */
+.confirmLead {
+  @include type.type-style('body-01');
+  margin: 0;
+  color: $ui-05;
+}
+
+.factGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: layout.$spacing-05 layout.$spacing-06;
+  margin: 0;
+  padding: layout.$spacing-05;
+  border-radius: 8px;
+  background-color: $ui-02;
+}
+
+.fact {
+  display: flex;
+  flex-direction: column;
+  gap: layout.$spacing-01;
+  min-width: 0;
+
+  dt {
+    @include type.type-style('label-01');
+    color: $text-02;
+  }
+
+  dd {
+    @include type.type-style('body-compact-02');
+    margin: 0;
+    color: $ui-05;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+  }
+}
+
+.confirmNotes {
+  display: flex;
+  flex-direction: column;
+  gap: layout.$spacing-03;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    display: flex;
+    align-items: flex-start;
+    gap: layout.$spacing-03;
+    @include type.type-style('body-compact-01');
+    color: $text-02;
+  }
+
+  svg {
+    flex-shrink: 0;
+    margin-top: 2px;
+  }
+}
+
+.noteIconOk {
+  color: colors.$green-50;
+}
+
+.noteIconInfo {
+  color: colors.$blue-60;
+}
+
 .confirmText {
   @include type.type-style('body-01');
   color: $text-02;

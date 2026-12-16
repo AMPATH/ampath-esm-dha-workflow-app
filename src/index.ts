@@ -253,6 +253,11 @@ export const payCashWorkspace = getAsyncLifecycle(
   options,
 );
 
+export const registrationWorkflowWorkspace = getAsyncLifecycle(
+  () => import('./registry/drawer/registration-workflow.workspace'),
+  options,
+);
+
 export const sendToQueueWorkspace = getAsyncLifecycle(
   () => import('./registry/modal/send-to-triage/send-to-queue.workspace'),
   options,
