@@ -20,6 +20,8 @@ export interface InterventionAttachmentOpts {
   bill?: PatientFacilityBillDetails;
   /** Only a draft claim accepts new documents; otherwise the rows are read-only. */
   isClaimDraft?: boolean;
+  /** The claim's visit date: generated discharge summaries come from the admission covering it. */
+  visitDate?: string;
   /** Whether the claim is currently open to content edits (gates Switch / Raise preauth). */
   canSwitchIntervention?: boolean;
   /** Launches the switch workflow scoped to this card's intervention. */

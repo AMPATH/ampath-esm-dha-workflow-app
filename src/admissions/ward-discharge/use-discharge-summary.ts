@@ -11,7 +11,11 @@ import { loadDischargeSummarySources } from './ward-discharge.resource';
  * The patient's discharge summary, ready to render. `data` is undefined while loading and null
  * when no summary has been saved.
  */
-export function useDischargeSummary({ patientUuid, encounterUuid, before, visitDate }: DischargeSummaryTarget) {
+export function useDischargeSummary(
+  { patientUuid, encounterUuid, before, visitDate }: DischargeSummaryTarget,
+  /** Keep checking (every 15 s) while no summary exists, so one saved meanwhile is picked up. */
+  { pollWhileMissing = false }: { pollWhileMissing?: boolean } = {},
+) {
   const config = useConfig<ConfigObject>();
   const { facility, sessionLocationName } = useFacilityStatus();
 
@@ -22,7 +26,7 @@ export function useDischargeSummary({ patientUuid, encounterUuid, before, visitD
   } = useSWR(
     patientUuid ? ['ward-discharge-summary', patientUuid, encounterUuid ?? '', before ?? '', visitDate ?? ''] : null,
     () => loadDischargeSummarySources(patientUuid, config, { encounterUuid, before, visitDate }),
-    { revalidateOnFocus: false },
+    { revalidateOnFocus: false, refreshInterval: (latest) => (pollWhileMissing && latest === null ? 15000 : 0) },
   );
 
   // The facility comes from the registry, which may answer after the summary has loaded.

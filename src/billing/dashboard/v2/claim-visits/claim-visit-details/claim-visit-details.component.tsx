@@ -453,6 +453,7 @@ const ClaimVisitDetails: React.FC<claimVisitDetailsProps> = ({
                     // DRAFT_RESUBMIT_DOCUMENTS exists purely so missing documents can be
                     // supplied. Outside it the rows are read-only.
                     isClaimDraft: canEditClaimDocuments(claimsVisit.workflow_state),
+                    visitDate: claimsVisit.visit_start,
                     canSwitchIntervention,
                     onSwitchIntervention: handleSwitchIntervention,
                     onRaisePreauth: handleRaisePreauth,

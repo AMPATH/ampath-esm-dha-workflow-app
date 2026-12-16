@@ -21,7 +21,7 @@ interface DischargeSummaryAttachmentProps {
  */
 const DischargeSummaryAttachment = forwardRef<HTMLDivElement, DischargeSummaryAttachmentProps>(
   ({ patientUuid, visitDate }, ref) => {
-    const { data, error, isLoading } = useDischargeSummary({ patientUuid, visitDate });
+    const { data, error, isLoading } = useDischargeSummary({ patientUuid, visitDate }, { pollWhileMissing: true });
 
     let unavailable: string | undefined;
     if (isLoading) {

@@ -4,17 +4,27 @@ import { CheckmarkFilled, CloudUpload, DocumentBlank, DocumentPdf, Renew, TrashC
 import { showSnackbar } from '@openmrs/esm-framework';
 import jsPDF from 'jspdf';
 import html2canvas from 'html2canvas';
-import { type ClaimAttachment, type PatientFacilityBillDetails, type VisitIntervention } from '../../types';
+import {
+  ApplicableDocumentType,
+  type ClaimAttachment,
+  type PatientFacilityBillDetails,
+  type VisitIntervention,
+} from '../../types';
 import { useInvalidateProviderClaimPreview } from '../../../../billing-claims.resource';
 import { sendClaimAttachment } from '../../../../../registry/hie.resource';
 import InvoiceComponent from '../../patient-bill-details/attachments/invoice.component';
 import FinalBillComponent from '../../patient-bill-details/attachments/final-bill.component';
 import DischargeSummaryComponent from '../../patient-bill-details/attachments/discharge-summary/discharge-summary';
+// The ward / maternity discharge summary (admissions); the component above stays for birth claims.
+import WardDischargeSummary, {
+  PAGED_PDF_LAYOUT,
+} from '../../../../../admissions/ward-discharge/discharge-summary-attachment.component';
+import { renderElementToPdf } from '../../../../../shared/utils/download-element-as-pdf';
 import styles from './intervention-attachments.component.scss';
 
 // Document types the system can render from EMR data; everything else is uploaded by
 // hand. Edit this set as more generators are added.
-const AUTO_DOC_TYPES = new Set(['INVOICE', 'FINAL_BILL', 'DISCHARGE_SUMMARY']);
+const AUTO_DOC_TYPES = new Set(['INVOICE', 'FINAL_BILL', 'DISCHARGE_SUMMARY', 'GENERAL_DISCHARGE_SUMMARY']);
 
 // "CASE_SUMMARY" -> "Case summary" for display; the raw code is still sent to the API.
 const humanize = (docType: string): string => {
@@ -30,6 +40,8 @@ export interface InterventionAttachmentsProps {
   bill?: PatientFacilityBillDetails;
   /** Only a draft claim accepts new documents; otherwise the rows are read-only. */
   isClaimDraft?: boolean;
+  /** The claim's visit date: the discharge summary is the one from the admission covering it. */
+  visitDate?: string;
 }
 
 const generatePdfFile = async (element: HTMLElement, name: string): Promise<File> => {
@@ -54,6 +66,7 @@ const InterventionAttachments: React.FC<InterventionAttachmentsProps> = ({
   claimAttachments,
   bill,
   isClaimDraft = false,
+  visitDate,
 }) => {
   const invalidate = useInvalidateProviderClaimPreview();
   const [busy, setBusy] = useState<Record<string, boolean>>({});
@@ -66,6 +79,7 @@ const InterventionAttachments: React.FC<InterventionAttachmentsProps> = ({
   const invoiceRef = useRef<HTMLDivElement>(null);
   const finalBillRef = useRef<HTMLDivElement>(null);
   const dischargeRef = useRef<HTMLDivElement>(null);
+  const wardDischargeRef = useRef<HTMLDivElement>(null);
   const fileInputs = useRef<Record<string, HTMLInputElement | null>>({});
   const createdUrls = useRef<string[]>([]);
 
@@ -101,18 +115,38 @@ const InterventionAttachments: React.FC<InterventionAttachmentsProps> = ({
   };
 
   const generateAndStage = async (docType: string) => {
+    // Birth claims keep the maternity (ETL) discharge document; every other discharge summary
+    // is the saved ward or maternity discharge form.
+    const isBirthClaim = (intervention.applicable_document_types ?? []).includes(
+      ApplicableDocumentType.BIRTH_NOTIFICATION,
+    );
     const refByType: Record<string, React.RefObject<HTMLDivElement>> = {
       INVOICE: invoiceRef,
       FINAL_BILL: finalBillRef,
-      DISCHARGE_SUMMARY: dischargeRef,
+      DISCHARGE_SUMMARY: isBirthClaim ? dischargeRef : wardDischargeRef,
+      GENERAL_DISCHARGE_SUMMARY: wardDischargeRef,
     };
     const element = refByType[docType]?.current;
     if (!element) {
       return;
     }
+    // A document can say it has nothing to attach (no summary saved for this admission yet).
+    if (element.dataset.pdfUnavailable) {
+      showSnackbar({
+        kind: 'warning',
+        title: `${humanize(docType)} cannot be generated`,
+        subtitle: element.dataset.pdfUnavailable,
+      });
+      return;
+    }
     setBusy((b) => ({ ...b, [docType]: true }));
     try {
-      const file = await generatePdfFile(element, docType);
+      const file =
+        element.dataset.pdfLayout === PAGED_PDF_LAYOUT
+          ? new File([(await renderElementToPdf(element)).output('blob')], `${docType}.pdf`, {
+              type: 'application/pdf',
+            })
+          : await generatePdfFile(element, docType);
       stage(docType, file);
     } catch (error) {
       showSnackbar({ kind: 'error', title: `Could not generate ${docType}`, subtitle: 'Please try again or contact support.' });
@@ -309,6 +343,13 @@ const InterventionAttachments: React.FC<InterventionAttachmentsProps> = ({
           <InvoiceComponent ref={invoiceRef} bill={bill} />
           <FinalBillComponent ref={finalBillRef} bill={bill} />
           <DischargeSummaryComponent ref={dischargeRef} bill={bill} claimIntervention={intervention} />
+          {bill.patient_uuid ? (
+            <WardDischargeSummary
+              ref={wardDischargeRef}
+              patientUuid={bill.patient_uuid}
+              visitDate={visitDate ?? bill.bill_date ?? undefined}
+            />
+          ) : null}
         </div>
       ) : null}
 
