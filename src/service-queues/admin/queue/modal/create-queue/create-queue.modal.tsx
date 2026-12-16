@@ -164,10 +164,10 @@ const CreateQueueModal: React.FC<CreateQueueModalProps> = ({ open, onModalClose 
                     <SelectItem value={QUEUE_SERVICE_UUIDS.ICU_CONSULTATION_SERVICE_UUID} text="ICU Consultation" />
                     <SelectItem value={QUEUE_SERVICE_UUIDS.HDU_TRIAGE_SERVICE_UUID} text="HDU Triage" />
                     <SelectItem value={QUEUE_SERVICE_UUIDS.HDU_CONSULTATION_SERVICE_UUID} text="HDU Consultation" />
-                    <SelectItem value={QUEUE_SERVICE_UUIDS.NICU_NBU_TRIAGE_SERVICE_UUID} text="NICU/NBU Triage" />
+                    <SelectItem value={QUEUE_SERVICE_UUIDS.NICU_NBU_TRIAGE_SERVICE_UUID} text="NICU Triage" />
                     <SelectItem
                       value={QUEUE_SERVICE_UUIDS.NICU_NBU_CONSULTATION_SERVICE_UUID}
-                      text="NICU/NBU Consultation"
+                      text="NICU Consultation"
                     />
                     <SelectItem value={QUEUE_SERVICE_UUIDS.PICU_TRIAGE_SERVICE_UUID} text="PICU Triage" />
                     <SelectItem value={QUEUE_SERVICE_UUIDS.PICU_CONSULTATION_SERVICE_UUID} text="PICU Consultation" />

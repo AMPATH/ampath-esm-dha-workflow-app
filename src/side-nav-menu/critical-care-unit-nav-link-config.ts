@@ -13,7 +13,7 @@ export const criticalCareUnitNavLinksConfig = [
       },
       {
         to: 'nicu',
-        title: 'NICU/NBU',
+        title: 'NICU',
       },
       {
         to: 'picu',
