@@ -10,7 +10,7 @@ import NicuTriage from './queues/triage/nicu-triage';
 const NICUQueues: React.FC = () => {
   return (
     <div className={styles.nicuLayout}>
-      <FacilityAndWorkerSlot title="NICU/NBU" illustration={<EmergencyDepartmentPictogram />} />
+      <FacilityAndWorkerSlot title="NICU" illustration={<EmergencyDepartmentPictogram />} />
       
       <ServiceTabs
         ariaLabel="NICU services"
