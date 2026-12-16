@@ -252,6 +252,9 @@ const DISCHARGE_SUMMARY_REP =
   `encounterProviders:(provider:(display)),${DIAGNOSIS_REP},` +
   'obs:(uuid,voided,display,concept:(uuid,display),value,groupMembers:(uuid,voided,concept:(uuid,display),value)))';
 
+/** Just enough to pick the summary of a stay, for "is there one?" checks. */
+const SUMMARY_SELECT_REP = 'custom:(uuid,encounterDatetime,voided,visit:(uuid,startDatetime,stopDatetime))';
+
 const SUMMARY_VISIT_REP =
   'custom:(uuid,startDatetime,stopDatetime,visitType:(uuid,display),encounters:(uuid,voided,encounterDatetime,' +
   `encounterType:(uuid,display),location:(display),${DIAGNOSIS_REP},orders:default,` +
@@ -278,18 +281,18 @@ export function dischargeSummaryEncounterTypes(wardDischarge: ConfigObject['ward
 export async function fetchDischargeSummaryEncounter(
   patientUuid: string,
   encounterTypeUuids: Array<string>,
-  options: { encounterUuid?: string; before?: string; visitDate?: string } = {},
+  options: { encounterUuid?: string; before?: string; visitDate?: string; idOnly?: boolean } = {},
 ): Promise<SummaryEncounter | null> {
+  // idOnly: answer "is there a summary?" without downloading its answers and diagnoses.
+  const rep = options.idOnly ? SUMMARY_SELECT_REP : DISCHARGE_SUMMARY_REP;
   if (options.encounterUuid) {
-    const { data } = await openmrsFetch<SummaryEncounter>(
-      `${restBaseUrl}/encounter/${options.encounterUuid}?v=${DISCHARGE_SUMMARY_REP}`,
-    );
+    const { data } = await openmrsFetch<SummaryEncounter>(`${restBaseUrl}/encounter/${options.encounterUuid}?v=${rep}`);
     return data ?? null;
   }
   // The encounter resource filters by one type at a time.
   const lists = await Promise.all(
     encounterTypeUuids.map(async (encounterType) => {
-      const params = new URLSearchParams({ patient: patientUuid, encounterType, v: DISCHARGE_SUMMARY_REP });
+      const params = new URLSearchParams({ patient: patientUuid, encounterType, v: rep });
       const { data } = await openmrsFetch<{ results: Array<SummaryEncounter> }>(`${restBaseUrl}/encounter?${params}`);
       return data?.results ?? [];
     }),

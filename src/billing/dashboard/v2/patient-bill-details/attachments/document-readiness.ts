@@ -90,9 +90,10 @@ export async function checkDocumentReadiness(
       return notReady('The patient is not known, so the discharge summary could not be checked.');
     }
     const { encounterTypeUuids, visitDate } = context.wardDischarge;
-    const summary = await fetchDischargeSummaryEncounter(context.patientUuid, encounterTypeUuids, { visitDate }).catch(
-      () => undefined,
-    );
+    const summary = await fetchDischargeSummaryEncounter(context.patientUuid, encounterTypeUuids, {
+      visitDate,
+      idOnly: true,
+    }).catch(() => undefined);
     if (summary === undefined) {
       return notReady('The discharge summary could not be loaded. Try again in a moment.');
     }
