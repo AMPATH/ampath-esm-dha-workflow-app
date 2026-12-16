@@ -48,6 +48,7 @@ export interface SummaryObs {
 export interface SummaryOrder {
   uuid: string;
   type?: string;
+  orderType?: { uuid: string; display?: string } | null;
   voided?: boolean;
   action?: string;
   orderNumber?: string;
@@ -486,8 +487,12 @@ export function buildDischargeSummaryModel(sources: SummarySources, config: Summ
     }));
   const pendingTests = investigations.filter((i) => i.result === PENDING_RESULT).map((i) => i.test);
 
+  // Only configured procedure order types: plain orders are billing / service orders (SHA
+  // consultation, emergency, intervention switching), not care given.
+  const procedureTypes = new Set(summary.procedureOrderTypeUuids);
+  const procedureSubtypes = new Set(summary.procedureOrderSubtypes);
   const procedures = orders
-    .filter((o) => o.type && o.type !== MEDICATION_ORDER && o.type !== TEST_ORDER)
+    .filter((o) => (o.orderType?.uuid && procedureTypes.has(o.orderType.uuid)) || procedureSubtypes.has(o.type ?? ''))
     .map((o) => ({
       date: fmt(o.dateActivated),
       procedure: o.concept?.display ?? o.display ?? '',

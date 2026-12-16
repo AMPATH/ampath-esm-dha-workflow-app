@@ -732,6 +732,19 @@ export const configSchema = {
           'Drug orders placed this many minutes before the summary was saved, or later, count as discharge medications',
         _default: DISCHARGE_SUMMARY_DEFAULTS.dischargeMedicationWindowMinutes,
       },
+      procedureOrderTypeUuids: {
+        _type: Type.Array,
+        _elements: { _type: Type.UUID },
+        _description:
+          'Order types listed as procedures. Billing / service orders (e.g. SHA consultation) must not be added.',
+        _default: DISCHARGE_SUMMARY_DEFAULTS.procedureOrderTypeUuids,
+      },
+      procedureOrderSubtypes: {
+        _type: Type.Array,
+        _elements: { _type: Type.String },
+        _description: 'REST order subtypes listed as procedures (e.g. "procedureorder")',
+        _default: DISCHARGE_SUMMARY_DEFAULTS.procedureOrderSubtypes,
+      },
       doctorDesignationPattern: {
         _type: Type.String,
         _description: 'Regular expression; its first group is the designation in the licensed-provider label',

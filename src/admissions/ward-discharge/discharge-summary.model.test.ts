@@ -123,6 +123,19 @@ const visit: SummaryVisit = {
         },
         drug('d1', 'Ceftriaxone', '2026-12-10T09:30:00.000+0300'),
         drug('d1-stop', 'Ceftriaxone', '2026-12-14T09:30:00.000+0300', { action: 'DISCONTINUE' }),
+        {
+          uuid: 'sha',
+          type: 'order',
+          dateActivated: '2026-10-28T09:00:00.000+0300',
+          concept: { uuid: 'sha-consult', display: 'SHA CONSULTATION' },
+        },
+        {
+          uuid: 'proc',
+          type: 'procedureorder',
+          dateActivated: '2026-12-11T09:00:00.000+0300',
+          concept: { uuid: 'chest-drain', display: 'Chest drain insertion' },
+          orderReasonNonCoded: 'Pleural effusion',
+        },
       ],
     },
     {
@@ -273,6 +286,40 @@ describe('buildDischargeSummaryModel', () => {
       contactLines: ['FID: FID-1'],
       headerLines: [],
     });
+  });
+});
+
+describe('procedures', () => {
+  it('lists procedure orders and leaves out billing orders such as SHA CONSULTATION', () => {
+    const model = buildDischargeSummaryModel(sources, config);
+    expect(model.procedures.map((p) => p.procedure)).toEqual(['Chest drain insertion']);
+    expect(model.procedures[0].indication).toBe('Pleural effusion');
+  });
+
+  it('adds configured procedure order types', () => {
+    const withType = {
+      ...config,
+      wardDischarge: {
+        ...config.wardDischarge,
+        summary: { ...config.wardDischarge.summary, procedureOrderTypeUuids: ['theatre-type'] },
+      },
+    };
+    const theatre = {
+      uuid: 'theatre',
+      type: 'order',
+      orderType: { uuid: 'theatre-type' },
+      dateActivated: '2026-12-12T09:00:00.000+0300',
+      concept: { uuid: 'lap', display: 'Laparotomy' },
+    };
+    const visitWithTheatre = {
+      ...visit,
+      encounters: [
+        ...visit.encounters,
+        { uuid: 'th', encounterDatetime: '2026-12-12T09:00:00.000+0300', orders: [theatre] },
+      ],
+    };
+    const model = buildDischargeSummaryModel({ ...sources, visit: visitWithTheatre }, withType);
+    expect(model.procedures.map((p) => p.procedure)).toEqual(['Chest drain insertion', 'Laparotomy']);
   });
 });
 

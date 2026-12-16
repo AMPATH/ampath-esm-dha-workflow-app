@@ -358,6 +358,14 @@ export const DISCHARGE_SUMMARY_DEFAULTS = {
   /** Drug orders placed this long before the summary was saved, or later, are discharge medications. */
   dischargeMedicationWindowMinutes: 0,
   /**
+   * Orders listed under "Procedures and surgical interventions": only these order types. Plain
+   * orders (REST type "order") are billing / service orders (SHA or cash consultation, emergency,
+   * intervention switching) and are never listed. Add procedure order type uuids here.
+   */
+  procedureOrderTypeUuids: [] as Array<string>,
+  /** REST order subtypes listed as procedures (OpenMRS ProcedureOrder is "procedureorder"). */
+  procedureOrderSubtypes: ['procedureorder'],
+  /**
    * Reading the licensed-provider label, e.g. "Mike Kibor - (CLINICAL OFFICER) (PUID-100669) (Licensed)".
    * Each pattern's first capture group is used; the name is the text before the designation.
    */
