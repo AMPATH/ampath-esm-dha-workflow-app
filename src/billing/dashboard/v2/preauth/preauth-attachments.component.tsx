@@ -7,8 +7,13 @@ import jsPDF from 'jspdf';
 import InvoiceComponent from '../patient-bill-details/attachments/invoice.component';
 import FinalBillComponent from '../patient-bill-details/attachments/final-bill.component';
 import DischargeSummaryComponent from '../patient-bill-details/attachments/discharge-summary/discharge-summary';
+// The ward / maternity discharge summary (admissions); the component above stays for birth claims.
+import WardDischargeSummary, {
+  PAGED_PDF_LAYOUT,
+} from '../../../../admissions/ward-discharge/discharge-summary-attachment.component';
+import { renderElementToPdf } from '../../../../shared/utils/download-element-as-pdf';
 import { type VisitIntervention } from '../types';
-import { GENERATABLE_DOC_TYPES, type PreauthInterventionProps } from './preauth.resource';
+import { billingDateToVisitDate, GENERATABLE_DOC_TYPES, type PreauthInterventionProps } from './preauth.resource';
 import styles from './preauth.workspace.scss';
 
 export type PreauthAttachmentRow = {
@@ -82,6 +87,7 @@ const PreauthAttachments: React.FC<Props> = ({
 
   const invoiceRef = useRef<HTMLDivElement>(null);
   const dischargeRef = useRef<HTMLDivElement>(null);
+  const wardDischargeRef = useRef<HTMLDivElement>(null);
   const finalBillRef = useRef<HTMLDivElement>(null);
 
   const claimIntervention = useMemo(
@@ -102,6 +108,13 @@ const PreauthAttachments: React.FC<Props> = ({
       }) as VisitIntervention,
     [intervention],
   );
+
+  const isBirthClaim = (claimIntervention.applicable_document_types ?? []).includes(
+    'BIRTH_NOTIFICATION' as VisitIntervention['applicable_document_types'][number],
+  );
+  // The discharge summary is the one from the admission covering the bill date (today if unknown).
+  const patientUuid = typeof billItem.patient_uuid === 'string' ? billItem.patient_uuid : '';
+  const visitDate = billingDateToVisitDate(typeof billItem.bill_date === 'string' ? billItem.bill_date : undefined);
 
   const updateRow = (id: string, patch: Partial<PreauthAttachmentRow>) => {
     onChange((prev) => prev.map((r) => (r.id === id ? { ...r, ...patch } : r)));
@@ -165,7 +178,11 @@ const PreauthAttachments: React.FC<Props> = ({
         element = finalBillRef.current;
         break;
       case 'DISCHARGE_SUMMARY':
-        element = dischargeRef.current;
+        // Birth claims keep the maternity (ETL) document; otherwise the saved discharge summary.
+        element = isBirthClaim ? dischargeRef.current : wardDischargeRef.current;
+        break;
+      case 'GENERAL_DISCHARGE_SUMMARY':
+        element = wardDischargeRef.current;
         break;
       default:
         showSnackbar({
@@ -185,10 +202,19 @@ const PreauthAttachments: React.FC<Props> = ({
       return;
     }
 
+    // A document can say it has nothing to attach (no discharge summary saved for this admission).
+    if (element.dataset.pdfUnavailable) {
+      showSnackbar({ kind: 'warning', title: 'Generate not available', subtitle: element.dataset.pdfUnavailable });
+      return;
+    }
+
     updateRow(row.id, { generating: true });
     try {
       await new Promise((r) => setTimeout(r, 300));
-      const pdfBlob = await generatePdfFromElement(element);
+      const pdfBlob =
+        element.dataset.pdfLayout === PAGED_PDF_LAYOUT
+          ? (await renderElementToPdf(element)).output('blob')
+          : await generatePdfFromElement(element);
       const file = new File([pdfBlob], `${row.document_type.toLowerCase()}.pdf`, { type: 'application/pdf' });
       onChange((prev) =>
         prev.map((r) => {
@@ -381,6 +407,9 @@ const PreauthAttachments: React.FC<Props> = ({
         <InvoiceComponent ref={invoiceRef} bill={billItem} />
         <FinalBillComponent ref={finalBillRef} bill={billItem} />
         <DischargeSummaryComponent ref={dischargeRef} bill={billItem} claimIntervention={claimIntervention} />
+        {patientUuid ? (
+          <WardDischargeSummary ref={wardDischargeRef} patientUuid={patientUuid} visitDate={visitDate} />
+        ) : null}
       </div>
     </>
   );
