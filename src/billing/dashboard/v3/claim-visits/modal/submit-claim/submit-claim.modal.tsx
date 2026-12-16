@@ -44,7 +44,15 @@ const SubmitClaimModal: React.FC<submitClaimModalProps> = ({
   const isDeathReportingEncounter = Boolean(patient && hasDeathReportingFormEncounter);
   const isDeathStatusReady = Boolean(patient) && !isLoadingPatient && !isLoadingDeathReportingStatus;
   const dateOfDeath = patient?.person?.deathDate?.match(/^\d{4}-\d{2}-\d{2}/)?.[0] ?? '';
-  const isEmergencyClaim = visitType === 'EMERGENCY' || claimsVisit.service_type === 'EMERGENCY';
+  const isEmergencyClaim =
+    visitType === 'EMERGENCY' ||
+    claimsVisit.service_type === 'EMERGENCY' ||
+    Boolean(
+      claimsVisit.interventions?.length &&
+        claimsVisit.interventions.every(
+          (intervention) => intervention.sub_benefit_code?.trim().toUpperCase() === 'SHA-12-SC-01',
+        ),
+    );
 
   useEffect(() => {
     if (!isDeathStatusReady) {
@@ -173,7 +181,7 @@ const SubmitClaimModal: React.FC<submitClaimModalProps> = ({
     setLoading(true);
     try {
       const submitClaimPayload = getSubmitClaimPayload();
-      const resp = await submitClaim(submitClaimPayload, claimsVisit.service_type);
+      const resp = await submitClaim(submitClaimPayload, isEmergencyClaim ? 'EMERGENCY' : claimsVisit.service_type);
       if ('error' in resp) {
         let message =
           'message' in resp
