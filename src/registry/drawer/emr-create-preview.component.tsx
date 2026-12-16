@@ -3,7 +3,7 @@ import { Button } from '@carbon/react';
 import { Add, CheckmarkFilled, ChevronDown, ChevronUp, Information } from '@carbon/react/icons';
 import { type HieClient } from '../types';
 import styles from './emr-compare.component.scss';
-import ConfirmModal from './confirm-modal.component';
+import ConfirmModal from '../../shared/ui/confirm-modal/confirm-modal.component';
 
 interface EmrCreatePreviewProps {
   client: HieClient;

@@ -1,4 +1,5 @@
-import { Button, Dropdown, Loading, Modal, RadioButton, Search, Tag, TextInput } from '@carbon/react';
+import { Button, Dropdown, Loading, RadioButton, Search, Tag, TextInput } from '@carbon/react';
+import ConfirmModal from '../../../../../../shared/ui/confirm-modal/confirm-modal.component';
 import { Close, Identification, SearchLocate, WarningAltFilled } from '@carbon/react/icons';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
@@ -235,16 +236,17 @@ const IdentifyEmergencyUnknownPatientModal: React.FC<IdentifyEmergencyUnknownPat
 
   return (
     <>
-      <Modal
-        aria-label="Modal content"
-        modalHeading="Identify Unknown Patient"
-        onRequestClose={onClose}
-        onRequestSubmit={handleSubmit}
-        onSecondarySubmit={onClose}
+      <ConfirmModal
         open={open}
-        primaryButtonText="Submit"
-        primaryButtonDisabled={!otp && !authGuid}
-        secondaryButtonText="Cancel"
+        size="md"
+        label="Emergency claim"
+        title="Identify unknown patient"
+        confirmText="Submit"
+        busyText="Submitting…"
+        busy={loading}
+        confirmDisabled={!otp && !authGuid}
+        onConfirm={handleSubmit}
+        onCancel={onClose}
       >
         <div className={styles.sectionHeader}>
           <Identification size={20} className={styles.sectionIcon} />
@@ -515,7 +517,7 @@ const IdentifyEmergencyUnknownPatientModal: React.FC<IdentifyEmergencyUnknownPat
             />
           </>
         )}
-      </Modal>
+      </ConfirmModal>
     </>
   );
 };

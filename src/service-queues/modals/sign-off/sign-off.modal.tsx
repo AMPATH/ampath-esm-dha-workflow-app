@@ -6,6 +6,7 @@ import { showSnackbar } from '@openmrs/esm-framework';
 import { endVisit } from '../../../resources/visit.resource';
 import { closeQueueEntry } from '../../service-queues.resource';
 
+import modalStyles from '../../../shared/ui/modal-standard/modal-standard.scss';
 interface SignOffEntryModalProps {
   open: boolean;
   onModalClose: () => void;
@@ -53,6 +54,7 @@ const SignOffEntryModal: React.FC<SignOffEntryModalProps> = ({
   return (
     <>
       <Modal
+        className={modalStyles.standardModal}
         modalHeading="Sign Off"
         open={open}
         size="md"

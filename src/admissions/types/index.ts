@@ -64,6 +64,7 @@ export type AssignBedToPatientDto = {
 export interface CancelAdmissionDto extends EncounterDto {}
 
 export interface DischargePatientDto extends EncounterDto {}
+export interface TransferPatientDto extends EncounterDto {}
 export type UnAssignBedDto = {
   patientUuid: string;
   bedId: number;

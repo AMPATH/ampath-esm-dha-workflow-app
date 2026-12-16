@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { finalizeBill } from './finalize-bill.resource';
 import styles from './finalize-bill-confirmation.modal.scss';
 
+import modalStyles from '../../../../shared/ui/modal-standard/modal-standard.scss';
 interface FinalizeBillConfirmationModalProps {
   billUuid: string;
   closeModal: () => void;
@@ -47,7 +48,7 @@ const FinalizeBillConfirmationModal: React.FC<FinalizeBillConfirmationModalProps
   return (
     <>
       <ModalHeader closeModal={closeModal} title={t('finalizeBill', 'Finalize bill')} />
-      <ModalBody className={styles.modalBody}>
+      <ModalBody className={`${styles.modalBody} ${modalStyles.standardModal}`}>
         <p>
           {t(
             'finalizeBillConfirmation',
@@ -57,7 +58,7 @@ const FinalizeBillConfirmationModal: React.FC<FinalizeBillConfirmationModalProps
         {errorMessage ? <p role="alert">{errorMessage}</p> : null}
         {isFinalizing ? <InlineLoading description={t('finalizing', 'Finalizing bill...')} /> : null}
       </ModalBody>
-      <ModalFooter>
+      <ModalFooter className={modalStyles.standardModal}>
         <Button kind="secondary" disabled={isFinalizing} onClick={closeModal}>
           {t('cancel', 'Cancel')}
         </Button>

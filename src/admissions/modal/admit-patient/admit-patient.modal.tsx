@@ -5,6 +5,7 @@ import { type Encounter, showSnackbar, useConfig, useSession, useVisit } from '@
 import styles from './admit-patient.modal.scss';
 import { type ConfigObject } from '../../../config-schema';
 import { admitPatientToWard, assignBedToPatient } from '../../admissions.resource';
+import modalStyles from '../../../shared/ui/modal-standard/modal-standard.scss';
 interface AdmitPatientModalProps {
   open: boolean;
   facilityAdmissionRequest: FacilityAdmissionRequest;
@@ -88,6 +89,7 @@ const AdmitPatientModal: React.FC<AdmitPatientModalProps> = ({
   return (
     <>
       <Modal
+        className={modalStyles.standardModal}
         modalHeading="Admit Patient"
         open={open}
         size="md"

@@ -6,6 +6,7 @@ import { transitionQueueEntry } from '../../service.resource';
 import { type TransitionQueueEntryDto } from '../../../types/types';
 import { QUEUE_PRIORITIES_UUIDS, QUEUE_STATUS_UUIDS } from '../../../shared/constants/concepts';
 import { showSnackbar } from '@openmrs/esm-framework';
+import modalStyles from '../../../shared/ui/modal-standard/modal-standard.scss';
 interface TransitionPatientModalProps {
   open: boolean;
   onModalClose: () => void;
@@ -58,6 +59,7 @@ const TransitionPatientModal: React.FC<TransitionPatientModalProps> = ({ open, o
   return (
     <>
       <Modal
+        className={modalStyles.standardModal}
         open={open}
         size="md"
         onSecondarySubmit={() => onModalClose()}

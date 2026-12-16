@@ -6,6 +6,7 @@ import { getServiceQueueByLocation, transitionQueueEntry } from '../../service.r
 import { type TransitionQueueEntryDto } from '../../../types/types';
 import { QUEUE_PRIORITIES_UUIDS, QUEUE_STATUS_UUIDS } from '../../../shared/constants/concepts';
 import { showSnackbar } from '@openmrs/esm-framework';
+import modalStyles from '../../../shared/ui/modal-standard/modal-standard.scss';
 interface MovePatientModalProps {
   open: boolean;
   onModalClose: () => void;
@@ -82,6 +83,7 @@ const MovePatientModal: React.FC<MovePatientModalProps> = ({
   return (
     <>
       <Modal
+        className={modalStyles.standardModal}
         modalHeading="Transfer Client"
         open={open}
         size="md"

@@ -6,6 +6,8 @@ import { type PaymentMode } from '../../../../../../shared/types';
 import { fetchPaymentModes, updateBillLineItem } from '../../../../../../shared/services/billing.resource';
 import { useBill } from '../../../../../billing-claims.resource';
 import { showSnackbar } from '@openmrs/esm-framework';
+import modalStyles from '../../../../../../shared/ui/modal-standard/modal-standard.scss';
+
 interface billItemPaymentModalProps {
   open: boolean;
   billItem: PatientFacilityBillDetails;
@@ -51,6 +53,7 @@ const BillItemPaymentModal: React.FC<billItemPaymentModalProps> = ({ open, onClo
   return (
     <>
       <Modal
+        className={modalStyles.standardModal}
         modalHeading='Bill Item Payment'
         open={open}
         size="sm"

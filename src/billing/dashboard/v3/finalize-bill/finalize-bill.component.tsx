@@ -16,6 +16,7 @@ import TableSkeleton from '../../v2/shared/table-skeleton.component';
 import EmptyState from '../../v2/shared/empty-state.component';
 import { humanize } from '../../v2/shared/table-format';
 
+import modalStyles from '../../../../shared/ui/modal-standard/modal-standard.scss';
 interface FinalizeBillProps {
   billUuid: string;
   closeModal: () => void;
@@ -219,6 +220,7 @@ export const FinalizeBillContent: React.FC<{ billUuid: string }> = ({ billUuid }
       </div>
 
       <Modal
+        className={modalStyles.standardModal}
         open={isDiscountModalOpen}
         modalHeading={t('applyDiscount', 'Apply Discount')}
         primaryButtonText={isApplyingDiscount ? t('applying', 'Applying...') : t('submit', 'Submit')}
@@ -291,10 +293,10 @@ const FinalizeBill: React.FC<FinalizeBillProps> = ({ billUuid, closeModal }) => 
   return (
     <>
       <ModalHeader closeModal={closeModal} title={t('bill', 'Bill')} />
-      <ModalBody>
+      <ModalBody className={modalStyles.standardModal}>
         <FinalizeBillContent billUuid={billUuid} />
       </ModalBody>
-      <ModalFooter>
+      <ModalFooter className={modalStyles.standardModal}>
         <Button kind="secondary" onClick={closeModal}>
           {t('close', 'Close')}
         </Button>

@@ -8,7 +8,6 @@ import styles from './generate-attachments.scss';
 import { type ClaimAttachment, type VisitIntervention } from '../../types';
 import { sendClaimAttachment } from '../../../../../registry/hie.resource';
 import { WorkspaceFrame } from '../../../../../shared/ui/workspace-footer/workspace-footer.component';
-import { useWorkspaceWidth } from '../../../../../shared/utils/workspace-window';
 
 interface AddInterventionAttachmentWorkspaceProps {
   consentToken: string;
@@ -52,8 +51,6 @@ const AddInterventionAttachmentsWorkspace: React.FC<
   const session = useSession();
   const locationUuid = session.sessionLocation?.uuid;
 
-  const bodyRef = useRef<HTMLDivElement>(null);
-  useWorkspaceWidth(bodyRef, '38rem');
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [pickingFor, setPickingFor] = useState<string | null>(null);
   const [uploadingDocType, setUploadingDocType] = useState<string | null>(null);
@@ -185,7 +182,7 @@ const AddInterventionAttachmentsWorkspace: React.FC<
     <Workspace2 title={t('uploadAttachments', 'Upload Attachments')}>
       <>
         <WorkspaceFrame onClose={() => closeWorkspace()} closeLabel={t('close', 'Close')}>
-          <div className={styles.body} ref={bodyRef}>
+          <div className={styles.body}>
             <section className={styles.intervention}>
               <div className={styles.interventionText}>
                 <span className={styles.eyebrow}>Intervention</span>

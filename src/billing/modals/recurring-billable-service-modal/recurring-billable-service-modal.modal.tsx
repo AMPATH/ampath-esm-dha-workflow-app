@@ -23,6 +23,7 @@ import {
 } from "./recurring-billable-service-modal.resource";
 import { useTranslation } from "react-i18next";
 import { ConfigObject } from "src/config-schema";
+import modalStyles from '../../../shared/ui/modal-standard/modal-standard.scss';
 
 interface RecurringBillableServiceModalProps {
     closeModal: () => void;
@@ -160,7 +161,7 @@ const RecurringBillableServiceModal: React.FC<RecurringBillableServiceModalProps
     return (
         <div>
             <ModalHeader closeModal={closeModal} title={t('addItemsToBill', 'Add items to bill')} />
-            <ModalBody>
+            <ModalBody className={modalStyles.standardModal}>
                 {isLoading ? (
                     <p>{t('loadingRecurringBillableServices', 'Loading billable services…')}</p>
                 ) : availableBillableServices.length ? (
@@ -237,7 +238,7 @@ const RecurringBillableServiceModal: React.FC<RecurringBillableServiceModalProps
                     </p>
                 )}
             </ModalBody>
-            <ModalFooter>
+            <ModalFooter className={modalStyles.standardModal}>
                 <Button kind="secondary" onClick={closeModal}>
                     {t('discard', 'Discard')}
                 </Button>

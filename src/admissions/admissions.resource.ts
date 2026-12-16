@@ -1,7 +1,7 @@
 import { type Encounter, fhirBaseUrl, openmrsFetch, restBaseUrl } from '@openmrs/esm-framework';
 import { useMemo } from 'react';
 import useSWR from 'swr';
-import { type AdmitPatientDto, type AssignBedToPatientDto, type BedLayout, type CancelAdmissionDto, type DischargePatientDto, type FacilityBillsEncounterResponse, type FacilityEncounterBill, type FhirEncounterBundle, type UnAssignBedDto, type AdmissionLocationData, type AwaitingDischargePatientList } from './types';
+import { type AdmitPatientDto, type AssignBedToPatientDto, type TransferPatientDto, type BedLayout, type CancelAdmissionDto, type DischargePatientDto, type FacilityBillsEncounterResponse, type FacilityEncounterBill, type FhirEncounterBundle, type UnAssignBedDto, type AdmissionLocationData, type AwaitingDischargePatientList } from './types';
 import { getEtlBaseUrl } from '../shared/utils/get-base-url';
 
 const customRep =
@@ -145,6 +145,10 @@ export async function unassignBed(unAssignBedDto: UnAssignBedDto) {
     method: 'DELETE',
   });
   return true;
+}
+export async function admitPatientElseWhere(transferPatientDto: TransferPatientDto) {
+  const transferUrl = `${restBaseUrl}/encounter`;
+  return postRequest(transferUrl, transferPatientDto);
 }
 /** `encounterTypeUuid` and `locationUuid` may be comma-separated lists: FHIR matches any of them. */
 export async function getDichargedEncounters(

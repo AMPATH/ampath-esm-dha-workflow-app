@@ -11,6 +11,7 @@ import {
 } from '../../../shared/services/billing.resource';
 import { type CreateBillDto, type LineItem, type ServicePrice, type BillableService } from '../../../shared/types';
 
+import modalStyles from '../../../shared/ui/modal-standard/modal-standard.scss';
 interface addBillItemsModalProps {
   crId: string;
   patientUuid: string;
@@ -165,6 +166,7 @@ const AddBillItemsModal: React.FC<addBillItemsModalProps> = ({
   return (
     <>
       <Modal
+        className={modalStyles.standardModal}
         modalHeading="Admit Patient"
         open={open}
         size="lg"

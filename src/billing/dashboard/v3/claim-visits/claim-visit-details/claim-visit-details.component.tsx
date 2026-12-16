@@ -1,11 +1,17 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import styles from './claim-visit-details.component.scss';
 import SectionHeading from '../../shared/section-heading.component';
-import { type PatientFacilityBillDetails, type ClaimsVisit, type ClaimVisitReponse, type ClaimVisitsDto } from '../../types';
+import {
+  type PatientFacilityBillDetails,
+  type ClaimsVisit,
+  type ClaimVisitReponse,
+  type ClaimVisitsDto,
+} from '../../types';
 import ClaimInvoiceDetails from '../claim-invoice-details/claim-invoice-details.component';
 import ClaimInterventionDetails from '../claim-intervention-details/claim-intervention-details.component';
 import ClaimDiagnosisDetails from '../claim-diagnosis-details/claim-diagnosis-details.component';
-import { formatDate, launchWorkspace2, parseDate, showSnackbar, useVisit } from '@openmrs/esm-framework';
+import { formatDate, parseDate, showSnackbar, useVisit } from '@openmrs/esm-framework';
+import { launchWorkspaceReturningToCurrent } from '../../../../../shared/utils/workspace-window';
 import { useTranslation } from 'react-i18next';
 import { Button, InlineNotification } from '@carbon/react';
 import CloseClaimModal from '../modal/close-claim/close-claim.modal';
@@ -25,7 +31,7 @@ import { canEditClaimContent, canEditClaimDocuments } from '../../../v2/claim-st
 import { missingDocumentsByIntervention } from '../claim-intervention-details/required-documents';
 import { interventionHasBlockingPreauth, usePreauthPreview } from '../../../../../claims/claims.resource';
 import PayerPreviewTile from '../payer-preview/payer-preview-tile.component';
-import { ArrowDown, Renew, WarningAltFilled } from '@carbon/react/icons';
+import { ArrowDown, ErrorFilled, Renew, WarningAltFilled } from '@carbon/react/icons';
 import { syncVisitToShr } from '../../../../../shr/shr-visit-sync';
 import SubmitEmergencyClaimModal from '../modal/submit-emergency-claim/submit-emergency-claim.component';
 import IdentifyEmergencyUnknownPatientModal from '../modal/identify-emergency-unknown-patient/identify-emergency-unknown-patient.component';
@@ -60,6 +66,8 @@ const ClaimVisitDetails: React.FC<claimVisitDetailsProps> = ({
   const [showCloseClaimModal, setShowCloseClaimModal] = useState<boolean>();
   const [showSubmitClaimModal, setSubmitCloseClaimModal] = useState<boolean>(false);
   const [highlightMissingDocs, setHighlightMissingDocs] = useState(false);
+  // Set when Submit claim is pressed with documents missing: the notice turns into an error.
+  const [submitBlocked, setSubmitBlocked] = useState(false);
   const [showAddDoctorModal, setShowAddDoctorModal] = useState<boolean>(false);
   const [triggerEndVisit, setTriggerEndVisit] = useState<boolean>(false);
   const { t } = useTranslation();
@@ -191,6 +199,7 @@ const ClaimVisitDetails: React.FC<claimVisitDetailsProps> = ({
       return;
     }
     if (missingDocumentCount > 0) {
+      // A toast says why, and the notice above the claim turns red with what is missing.
       const names = missingDocuments.flatMap(({ missing }) => missing.map((doc) => doc.label));
       showSnackbar({
         kind: 'error',
@@ -200,6 +209,7 @@ const ClaimVisitDetails: React.FC<claimVisitDetailsProps> = ({
           missingDocumentCount === 1 ? 'document' : 'documents'
         } first: ${names.join(', ')}.`,
       });
+      setSubmitBlocked(true);
       const banner = document.getElementById('claim-missing-documents');
       banner?.scrollIntoView({ behavior: 'smooth', block: 'center' });
       setHighlightMissingDocs(true);
@@ -253,7 +263,7 @@ const ClaimVisitDetails: React.FC<claimVisitDetailsProps> = ({
     if (!canSwitchIntervention || !hasSwitchableIntervention) {
       return;
     }
-    launchWorkspace2('switch-intervention-workspace', {
+    launchWorkspaceReturningToCurrent('switch-intervention-workspace', {
       consentToken: claimsVisit.authorization_code,
       currentInterventions: claimsVisit.interventions,
       patientId: patientBillDetails?.cr_no ?? claimsVisit.patient_number,
@@ -373,17 +383,34 @@ const ClaimVisitDetails: React.FC<claimVisitDetailsProps> = ({
         {canEditDocuments && !isLoading && missingDocumentCount > 0 ? (
           <div
             id="claim-missing-documents"
-            className={`${styles.missingDocs} ${highlightMissingDocs ? styles.missingDocsHighlight : ''}`}
-            role="status"
+            className={[
+              styles.missingDocs,
+              submitBlocked ? styles.missingDocsError : '',
+              highlightMissingDocs ? styles.missingDocsHighlight : '',
+            ]
+              .filter(Boolean)
+              .join(' ')}
+            role={submitBlocked ? 'alert' : 'status'}
           >
-            <WarningAltFilled size={20} className={styles.missingDocsIcon} aria-hidden />
+            {submitBlocked ? (
+              <ErrorFilled
+                size={20}
+                className={`${styles.missingDocsIcon} ${styles.missingDocsIconError}`}
+                aria-hidden
+              />
+            ) : (
+              <WarningAltFilled size={20} className={styles.missingDocsIcon} aria-hidden />
+            )}
             <div className={styles.missingDocsBody}>
               <p className={styles.missingDocsTitle}>
+                {submitBlocked ? 'Claim cannot be submitted: ' : ''}
                 {missingDocumentCount} required {missingDocumentCount === 1 ? 'document is' : 'documents are'} not
                 attached
               </p>
               <p className={styles.missingDocsText}>
-                Attach them to the interventions below before submitting the claim.
+                {submitBlocked
+                  ? 'Attach them to the interventions below, then submit the claim again.'
+                  : 'Attach them to the interventions below before submitting the claim.'}
               </p>
               <ul className={styles.missingDocsList}>
                 {missingDocuments.map(({ intervention, missing }) => (
@@ -399,7 +426,7 @@ const ClaimVisitDetails: React.FC<claimVisitDetailsProps> = ({
             </div>
             <Button
               className={styles.missingDocsAction}
-              kind="primary"
+              kind={submitBlocked ? 'danger' : 'primary'}
               size="sm"
               renderIcon={ArrowDown}
               onClick={scrollToInterventions}

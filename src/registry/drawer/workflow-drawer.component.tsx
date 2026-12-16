@@ -28,7 +28,7 @@ import {
 } from '@carbon/react/icons';
 import { type Patient, showSnackbar } from '@openmrs/esm-framework';
 import { FooterActions, FooterSlotContext } from './footer-actions';
-import ConfirmModal from './confirm-modal.component';
+import ConfirmModal from '../../shared/ui/confirm-modal/confirm-modal.component';
 import styles from './workflow-drawer.component.scss';
 import { type HieClient, type RequestCustomOtpDto, type Scheme } from '../types';
 import { getClientEligibityStatus } from '../../shared/services/eligibility.resource';

@@ -12,7 +12,8 @@ import {
   Tag,
 } from '@carbon/react';
 import { CheckmarkFilled, WarningAltFilled } from '@carbon/react/icons';
-import { launchWorkspace2, showSnackbar, useSession } from '@openmrs/esm-framework';
+import { showSnackbar, useSession } from '@openmrs/esm-framework';
+import { launchWorkspaceReturningToCurrent } from '../../../../../shared/utils/workspace-window';
 import { useInvalidateProviderClaimPreview } from '../../../../billing-claims.resource';
 import { requiredDocumentsFor } from './required-documents';
 import AttachmentPreviewModal from '../claim-documents/attachment-preview.modal';
@@ -71,7 +72,7 @@ const ClaimInterventionDetails: React.FC<claimInterventionDetailsProps> = ({
   }
 
   const handleAddAttachment = (ci: any) => {
-    launchWorkspace2('upload-intervention-attachments-workspace', {
+    launchWorkspaceReturningToCurrent('upload-intervention-attachments-workspace', {
       consentToken: consentToken,
       claimInterventions: ci,
       bill: lineItems,
@@ -81,7 +82,7 @@ const ClaimInterventionDetails: React.FC<claimInterventionDetailsProps> = ({
   };
 
   const handleGenerateAttachment = (ci: any) => {
-    launchWorkspace2('generate-intervention-attachments-workspace', {
+    launchWorkspaceReturningToCurrent('generate-intervention-attachments-workspace', {
       consentToken: consentToken,
       claimInterventions: ci,
       bill: lineItems,
@@ -117,7 +118,7 @@ const ClaimInterventionDetails: React.FC<claimInterventionDetailsProps> = ({
     if (!canSwitchFor(intervention)) {
       return;
     }
-    launchWorkspace2('switch-intervention-workspace', {
+    launchWorkspaceReturningToCurrent('switch-intervention-workspace', {
       consentToken: consentToken,
       currentInterventions: [intervention],
       patientId: patientBillDetails?.cr_no,
@@ -181,7 +182,7 @@ const ClaimInterventionDetails: React.FC<claimInterventionDetailsProps> = ({
     }
 
     // Fresh raise and failure-state resubmit both reopen the same preauth form.
-    launchWorkspace2('preauth-form-workspace', {
+    launchWorkspaceReturningToCurrent('preauth-form-workspace', {
       consentToken,
       patientUuid,
       locationUuid,

@@ -13,6 +13,10 @@
   margin-block-start: 4.5rem; /* 3rem nav bar + a gap */
 }
 
+.container.containerMd {
+  inline-size: min(42rem, 94vw);
+}
+
 .body {
   display: flex;
   flex-direction: column;

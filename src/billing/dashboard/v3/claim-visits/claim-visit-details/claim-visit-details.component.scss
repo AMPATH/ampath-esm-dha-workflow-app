@@ -124,6 +124,20 @@
   border-radius: 4px;
 }
 
+/* After Submit claim was pressed with documents missing: an error, not a reminder */
+.missingDocs.missingDocsError {
+  background: #fff1f1;
+  border-color: #da1e28;
+}
+
+.missingDocsIcon.missingDocsIconError {
+  fill: #da1e28;
+
+  :global([data-icon-path='inner-path']) {
+    fill: #fff;
+  }
+}
+
 .missingDocsHighlight {
   animation: missingDocsPulse 0.6s ease-in-out 3;
 }

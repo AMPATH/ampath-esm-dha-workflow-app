@@ -39,7 +39,6 @@ import UltrasoundReport from '../../../v3/patient-bill-details/attachments/ultra
 import DeathNotification from './death-notification.component';
 import { fetchCaseSummary } from '../../../../billing-claims.resource';
 import { WorkspaceFrame } from '../../../../../shared/ui/workspace-footer/workspace-footer.component';
-import { useWorkspaceWidth } from '../../../../../shared/utils/workspace-window';
 import { CASE_SUMMARY_SOURCED, checkDocumentReadiness } from './document-readiness';
 
 // The parts of the case summary the documents are built from. Compared on their own,
@@ -83,9 +82,6 @@ const GenerateAttachments: React.FC<Workspace2DefinitionProps<GenerateAttachment
   const [previewTitle, setPreviewTitle] = useState('');
   const [generatingDocumentId, setGeneratingDocumentId] = useState<string | null>(null);
   const [uploadingDocumentId, setUploadingDocumentId] = useState<string | null>(null);
-  // A little wider than the "wider" size, so long document and intervention names fit.
-  const bodyRef = useRef<HTMLDivElement>(null);
-  useWorkspaceWidth(bodyRef, '38rem');
   const [documents, setDocuments] = useState<GeneratedDocument[]>(() => {
     const uploadOnlyDocumentTypes = new Set([
       ApplicableDocumentType.CLAIM_FORM,
@@ -496,7 +492,7 @@ const GenerateAttachments: React.FC<Workspace2DefinitionProps<GenerateAttachment
     <Workspace2 title={t('generateAttachments', 'Generate Attachments')}>
       <>
         <WorkspaceFrame onClose={handleDiscard} closeLabel={t('close', 'Close')}>
-          <div className={styles.body} ref={bodyRef}>
+          <div className={styles.body}>
             <section className={styles.intervention}>
               <div className={styles.interventionText}>
                 <span className={styles.eyebrow}>Intervention</span>
