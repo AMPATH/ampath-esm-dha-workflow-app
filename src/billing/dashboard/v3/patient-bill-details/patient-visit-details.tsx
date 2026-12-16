@@ -26,7 +26,12 @@ import { FinalizeBillContent } from '../finalize-bill/finalize-bill.component';
 import styles from './patient-visit.scss';
 import BillDetails from './bill-details/bill-details';
 import PatientClaimDetails from './claim-details/patient-claim-details.component';
-import { type AmrsMaternityDiagnosisDto, type AmrsVisitDiagnosisDto, type AmrsVisitDiagnosis } from '../../../types';
+import {
+  type AmrsMaternityDiagnosis,
+  type AmrsMaternityDiagnosisDto,
+  type AmrsVisitDiagnosisDto,
+  type AmrsVisitDiagnosis,
+} from '../../../types';
 import { useTranslation } from 'react-i18next';
 
 interface PatientVisitDetailsComponentProps {
@@ -62,6 +67,14 @@ const PatientVisitDetailsComponent: React.FC<PatientVisitDetailsComponentProps> 
   const [selectedBillIndex, setSelectedBillIndex] = useState(0);
 
   const { results: patientBillDetails, isLoading, isValidating } = usePatientBillDetails(selectedVisitUuid);
+  const billDetailsForV3 = useMemo<PatientFacilityBillDetails[]>(
+    () =>
+      patientBillDetails.map((bill) => ({
+        ...bill,
+        billable_service: bill.billable_service ?? '',
+      })),
+    [patientBillDetails],
+  );
   const invalidatePatientBillDetails = useInvalidatePatientBillDetails();
   const billUuids = Array.from(new Set((patientBillDetails ?? []).map((bill) => bill.bill_uuid).filter(Boolean)));
 
@@ -149,11 +162,11 @@ const PatientVisitDetailsComponent: React.FC<PatientVisitDetailsComponentProps> 
     setMaternityDiagnosisLoading(true);
     const amrsMaternityDiagnosisPayload = getPatientAmrsMaternityDiagnosisPayload();
     try {
-      const resp: any = await fetchMaternityDiagnosis(amrsMaternityDiagnosisPayload);
+      const resp: AmrsMaternityDiagnosis[] = await fetchMaternityDiagnosis(amrsMaternityDiagnosisPayload);
       const results = (resp ?? [])
-        .filter((r) => r?.uuid != null)
-        .map((v) => ({ ...v, practitioner_identifier_type: 'National ID' }));
-      setMaternityDiagnosis(results);
+        .filter((r: AmrsMaternityDiagnosis) => r?.uuid != null)
+        .map((v: AmrsMaternityDiagnosis) => ({ ...v, practitioner_identifier_type: 'National ID' }));
+      setMaternityDiagnosis(results as unknown as AmrsVisitDiagnosis[]);
     } catch (error) {
       showSnackbar({
         title: 'Error fetching patient maternity diagnosis',
@@ -168,8 +181,8 @@ const PatientVisitDetailsComponent: React.FC<PatientVisitDetailsComponentProps> 
     setEncounterDiagnosisLoading(true);
     const amrsMaternityDiagnosisPayload = getPatientAmrsVisitDiagnosisPayload();
     try {
-      const resp: any = await fetchPatientEncounterDiagnosis(amrsMaternityDiagnosisPayload);
-      const results = (resp ?? []).filter((r) => r?.uuid != null && r?.dx_rank === 2).map((v) => ({ ...v }));
+      const resp: AmrsVisitDiagnosis[] = await fetchPatientEncounterDiagnosis(amrsMaternityDiagnosisPayload);
+      const results = resp.filter((r) => r?.uuid != null && r?.dx_rank === 2).map((v) => ({ ...v }));
       setEncounterDiagnosis(results);
     } catch (error) {
       showSnackbar({
@@ -197,6 +210,10 @@ const PatientVisitDetailsComponent: React.FC<PatientVisitDetailsComponentProps> 
 
   const billsLoading = (isLoading || isValidating) && !patientBillDetails;
   const activeBillUuid = billUuids[Math.min(selectedBillIndex, billUuids.length - 1)];
+  const activeVisit = patientVisits.find((visit) => visit.visit_uuid === selectedVisitUuid);
+  const isInpatientVisit = activeVisit?.visit_type?.toLowerCase().includes('inpatient') ?? false;
+  const dischargeDate = activeVisit?.date_stopped ?? undefined;
+  const defaultPaymentModeName = patientBillDetails?.find((bill) => bill.payment_scheme?.trim())?.payment_scheme;
 
   return (
     <div className={styles.visitDetailsLayout}>
@@ -223,12 +240,21 @@ const PatientVisitDetailsComponent: React.FC<PatientVisitDetailsComponentProps> 
                 <TableSkeleton columns={9} />
               ) : patientBillDetails?.length ? (
                 <BillDetails
-                  patientBillDetails={patientBillDetails}
+                  patientBillDetails={billDetailsForV3}
                   patientPayments={patientBillPayments}
                   amrsVisitDiagnosis={patientAmrsVisitDiagnosis}
                   locationUuid={locationUuid}
                   consentToken={consentToken}
                   claimsVisit={claimsVisit}
+                  billUuid={patientBillDetails.find((bill) => bill.bill_uuid)?.bill_uuid ?? ''}
+                  isInpatientVisit={isInpatientVisit}
+                  admissionDate={activeVisit?.date_started}
+                  dischargeDate={dischargeDate}
+                  defaultPaymentModeName={defaultPaymentModeName}
+                  alreadyBilledServiceNames={patientBillDetails
+                    .map((bill) => bill.billable_service?.trim())
+                    .filter((name): name is string => Boolean(name))}
+                  onBillItemsAdded={invalidatePatientBillDetails}
                 />
               ) : (
                 <EmptyState message={t('noBillItems', 'No bill items for this visit')} />
@@ -239,7 +265,7 @@ const PatientVisitDetailsComponent: React.FC<PatientVisitDetailsComponentProps> 
               {locationUuid && consentToken ? (
                 <PatientClaimDetails
                   locationUuid={locationUuid}
-                  patientBillDetails={patientBillDetails}
+                  patientBillDetails={billDetailsForV3}
                   consentToken={consentToken ?? ''}
                   onBillDetailsChange={() => invalidatePatientBillDetails()}
                   billingDate={billingDate}
@@ -269,7 +295,7 @@ const PatientVisitDetailsComponent: React.FC<PatientVisitDetailsComponentProps> 
                       <ContentSwitcher
                         size="sm"
                         selectedIndex={Math.min(selectedBillIndex, billUuids.length - 1)}
-                        onChange={({ index }) => setSelectedBillIndex(index)}
+                        onChange={({ index }) => setSelectedBillIndex(index ?? 0)}
                         className={styles.billSwitcher}
                       >
                         {billUuids.map((uuid, index) => (

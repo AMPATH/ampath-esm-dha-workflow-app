@@ -295,6 +295,16 @@ export const finalizeBillConfirmationModal = getAsyncLifecycle(
   options,
 );
 
+export const recurringBillableServiceModal = getAsyncLifecycle(
+  () => import('./billing/modals/recurring-billable-service-modal/recurring-billable-service-modal.modal'),
+  options,
+);
+
+export const addBillItemButton = getAsyncLifecycle(
+  () => import('./billing/extensions/add-bill-item-button/add-bill-item-button.extension'),
+  options,
+);
+
 export const electivePreauthRequestWorkspace = getAsyncLifecycle(
   () => import('./billing/dashboard/v3/preauth/elective/elective-preauth-request.workspace'),
   options,

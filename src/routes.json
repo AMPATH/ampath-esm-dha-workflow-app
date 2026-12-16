@@ -452,8 +452,7 @@
       "name": "critical-care-unit-dashboard-link",
       "component": "criticalCareUnitDashboardLink",
       "slot": "homepage-dashboard-slot",
-      "privileges": [
-      ],
+      "privileges": [],
       "meta": {
         "name": "critical-care-unit",
         "slot": "critical-care-unit-dashboard-slot",
@@ -466,8 +465,7 @@
       "component": "CriticalCareUnitRoot",
       "name": "critical-care-unit",
       "slot": "critical-care-unit-dashboard-slot",
-      "privileges": [
-      ]
+      "privileges": []
     },
     {
       "component": "eventAlerts",
@@ -489,6 +487,15 @@
       "component": "chartPageHeader",
       "slot": "patient-header-slot",
       "order": 0
+    },
+    {
+      "name": "recurring-billable-service-modal",
+      "component": "recurringBillableServiceModal"
+    },
+    {
+      "name": "add-bill-item-button-slot",
+      "slot": "add-bill-item-button-slot",
+      "component": "addBillItemButton"
     }
   ],
   "workspaces2": [

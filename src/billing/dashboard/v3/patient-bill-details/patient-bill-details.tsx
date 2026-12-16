@@ -5,6 +5,7 @@ import {
   type PatientFacilityBillDetails,
   type PatientPaymentsDto,
   type PatientPayment,
+  type PatientBillVisit,
   ClaimsVisit,
 } from '../types';
 import {
@@ -12,6 +13,7 @@ import {
   fetchPatientBillPayments,
   fetchPatientDiagnosis,
   fetchPatientEncounterDiagnosis,
+  fetchPatientVisits,
   fetchPatientFacilityBillDetails,
 } from '../../../billing-claims.resource';
 import { showSnackbar } from '@openmrs/esm-styleguide';
@@ -75,6 +77,9 @@ const PatientBillDetails: React.FC<patientBillDetailsProps> = ({ patientUuid, lo
     [visitDiagnosis, maternityDiagnosis, encounterDiagnosis],
   );
   const [claimsVisit, setClaimsVisit] = useState<ClaimsVisit>();
+  const [inpatientAdmissionDate, setInpatientAdmissionDate] = useState<string>();
+  const [inpatientDischargeDate, setInpatientDischargeDate] = useState<string>();
+  const defaultPaymentModeName = patientBillDetails.find((bill) => bill.payment_scheme?.trim())?.payment_scheme;
 
   const [visitDiagnosisLoading, setVisitDiagnosisLoading] = useState<boolean>(true);
   const [maternityDiagnosisLoading, setMaternityDiagnosisLoading] = useState<boolean>(true);
@@ -90,6 +95,36 @@ const PatientBillDetails: React.FC<patientBillDetailsProps> = ({ patientUuid, lo
       getPatientAmrsEncounterDiagnosis();
     }
   }, [locationUuid, patientUuid, billingDate]);
+
+  useEffect(() => {
+    if (visitType !== 'inpatient' || !locationUuid || !patientUuid || !billingDate) {
+      setInpatientAdmissionDate(undefined);
+      setInpatientDischargeDate(undefined);
+      return;
+    }
+
+    let active = true;
+    fetchPatientVisits(patientUuid, billingDate, locationUuid)
+      .then((visits) => {
+        const inpatientVisit = visits.find((visit: PatientBillVisit) =>
+          visit.visit_type?.toLowerCase().includes('inpatient'),
+        );
+        if (active) {
+          setInpatientAdmissionDate(inpatientVisit?.date_started);
+          setInpatientDischargeDate(inpatientVisit?.date_stopped ?? undefined);
+        }
+      })
+      .catch(() => {
+        if (active) {
+          setInpatientAdmissionDate(undefined);
+          setInpatientDischargeDate(undefined);
+        }
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [visitType, locationUuid, patientUuid, billingDate]);
   async function getPatientBillDetails() {
     const patientBillPayload = generatePatientBillPayload();
     try {
@@ -335,6 +370,15 @@ const PatientBillDetails: React.FC<patientBillDetailsProps> = ({ patientUuid, lo
                     locationUuid={locationUuid}
                     consentToken={consentToken}
                     claimsVisit={claimsVisit}
+                    billUuid={facilityPatientDetail?.bill_uuid ?? ''}
+                    isInpatientVisit={visitType === 'inpatient'}
+                    admissionDate={inpatientAdmissionDate}
+                    dischargeDate={inpatientDischargeDate}
+                    defaultPaymentModeName={defaultPaymentModeName}
+                    alreadyBilledServiceNames={patientBillDetails
+                      .map((bill) => bill.billable_service?.trim())
+                      .filter((name): name is string => Boolean(name))}
+                    onBillItemsAdded={getPatientBillDetails}
                   />
                 )}
               </TabPanel>
