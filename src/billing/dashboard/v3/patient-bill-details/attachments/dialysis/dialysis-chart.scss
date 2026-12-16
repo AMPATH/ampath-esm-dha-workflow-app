@@ -1,238 +1,307 @@
-.dc-root {
-  --ink: #16211c;
-  --ink-soft: #4b5a52;
-  --paper: #f6f4ee;
-  --panel: #ffffff;
-  --line: #dcd6c8;
-  --accent: #1f5f4e;
-  --accent-soft: #e4efe9;
-  --header-bar: #b3392b;
-  --mono: "IBM Plex Mono", "SFMono-Regular", Menlo, monospace;
-  --serif: "Source Serif 4", Georgia, serif;
-  --sans: "Inter", "Helvetica Neue", Arial, sans-serif;
-  background: var(--paper);
-  color: var(--ink);
-  font-family: var(--sans);
-  padding: 32px 16px 64px;
-  min-height: 100%;
+// Haemodialysis monitoring chart: matches the renal unit's printed chart. Fixed A4-ish width so
+// the generated PDF reads the same on every screen.
+$accent: #c2570c;
+$ink: #0f172a;
+$muted: #64748b;
+$line: #e2e8f0;
+$tint: #fdf6f2;
+
+.root {
   box-sizing: border-box;
+  width: 794px;
+  padding: 40px 40px 24px;
+  background: #ffffff;
+  color: $ink;
+  font-family: 'Inter', 'Helvetica Neue', Arial, sans-serif;
+  font-size: 13px;
+  line-height: 1.4;
 
-  * { box-sizing: border-box; }
-
-  .dc-shell { max-width: 900px; margin: 0 auto; }
-
-  .dc-demo-banner {
-    background: var(--accent-soft);
-    border: 1px solid var(--accent);
-    color: var(--accent);
-    font-family: var(--mono);
-    font-size: 11px;
-    letter-spacing: 0.05em;
-    text-transform: uppercase;
-    padding: 8px 12px;
-    border-radius: 4px;
-    margin-bottom: 20px;
+  *,
+  *::before,
+  *::after {
+    box-sizing: border-box;
   }
 
-  .dc-header {
-    margin-bottom: 20px;
-  }
-
-  .dc-header-bar {
-    height: 10px;
-    background: var(--header-bar);
-    border-radius: 3px 3px 0 0;
-    margin-bottom: 16px;
-  }
-
-  .dc-header-info {
-    text-align: center;
-  }
-
-  .dc-title {
-    font-family: var(--serif);
-    font-size: 24px;
-    font-weight: 600;
-    margin: 0 0 4px;
-  }
-
-  .dc-hospital {
-    font-family: var(--mono);
-    font-size: 12px;
-    letter-spacing: 0.05em;
-    text-transform: uppercase;
-    color: var(--accent);
-    margin: 0 0 4px;
-  }
-
-  .dc-hospital-meta {
-    font-size: 12px;
-    color: var(--ink-soft);
+  h1,
+  h2,
+  p {
     margin: 0;
   }
+}
 
-  .dc-identity {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
-    gap: 14px 24px;
-    background: var(--panel);
-    border: 1px solid var(--line);
-    border-radius: 6px;
-    padding: 18px 20px;
-    margin-bottom: 20px;
+.header {
+  display: flex;
+  justify-content: space-between;
+  gap: 24px;
+  padding-bottom: 14px;
+  margin-bottom: 16px;
+  border-bottom: 3px solid $accent;
+}
+
+.facilityName {
+  font-size: 20px;
+  font-weight: 700;
+}
+
+.docMeta {
+  text-align: right;
+}
+
+.docTitle {
+  color: $muted;
+  font-weight: 600;
+}
+
+.docRef {
+  margin-top: 2px;
+  color: $accent;
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.docDate {
+  margin-top: 2px;
+  color: $muted;
+}
+
+.tags {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.tagDept {
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: #fbeee4;
+  color: #9a3412;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.patientBand {
+  display: grid;
+  grid-template-columns: 1.6fr 1.2fr 1fr 0.6fr 1.3fr;
+  gap: 12px;
+  padding: 12px 14px;
+  margin-bottom: 12px;
+  border: 1px solid $line;
+  border-radius: 6px;
+  background: $tint;
+
+  .value {
+    font-size: 15px;
+  }
+}
+
+.card {
+  margin-bottom: 12px;
+  border: 1px solid $line;
+  border-radius: 6px;
+  overflow: hidden;
+  break-inside: avoid;
+}
+
+.cardHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 7px 14px;
+  border-bottom: 1px solid $line;
+  background: $tint;
+}
+
+.cardTitle {
+  color: $accent;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+
+.cardAside {
+  color: $muted;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.cardBody {
+  padding: 10px 14px 12px;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 10px 14px;
+}
+
+.field {
+  min-width: 0;
+}
+
+.fieldWide {
+  grid-column: span 2;
+}
+
+.label {
+  color: $muted;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.value {
+  min-height: 19px;
+  font-size: 14px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+
+.muted {
+  margin-bottom: 6px !important;
+  color: $muted;
+  font-size: 12px;
+}
+
+.text {
+  min-height: 19px;
+  white-space: pre-line;
+}
+
+.twoCol {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+
+  .value {
+    font-weight: 400;
+  }
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+th {
+  color: $muted;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-align: left;
+  text-transform: uppercase;
+  vertical-align: bottom;
+  border-bottom: 1.5px solid #cbd5e1;
+  padding: 6px 8px;
+}
+
+td {
+  padding: 7px 8px;
+  border-bottom: 1px solid $line;
+  vertical-align: top;
+}
+
+tbody tr:nth-child(even) td {
+  background: #f8fafc;
+}
+
+.checkTable {
+  th:first-child {
+    width: 34%;
   }
 
-  .dc-field {
-    min-width: 0;
+  td:not(.checkLabel) {
+    font-weight: 600;
+  }
+}
+
+.checkLabel {
+  color: #475569;
+}
+
+.roundsTable {
+  font-size: 11.5px;
+
+  th {
+    padding: 5px 4px;
+    font-size: 9.5px;
   }
 
-  .dc-field-label {
-    font-family: var(--mono);
-    font-size: 10px;
-    text-transform: uppercase;
-    letter-spacing: 0.08em;
-    color: var(--ink-soft);
-    margin-bottom: 3px;
+  th span {
+    display: block;
+    font-weight: 400;
+    letter-spacing: 0;
+    text-transform: none;
   }
 
-  .dc-field-value {
-    font-size: 14px;
-    word-break: break-word;
+  td {
+    padding: 6px 4px;
+    font-variant-numeric: tabular-nums;
   }
 
-  .dc-field-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-    gap: 14px 24px;
+  .num {
+    text-align: right;
   }
+}
 
-  .dc-section {
-    background: var(--panel);
-    border: 1px solid var(--line);
-    border-radius: 6px;
-    padding: 18px 20px;
-    margin-bottom: 16px;
-  }
+.notesCell {
+  width: 30%;
+  padding-left: 10px !important;
+}
 
-  .dc-section-title {
-    font-family: var(--mono);
-    font-size: 11px;
-    text-transform: uppercase;
-    letter-spacing: 0.08em;
-    color: var(--accent);
-    margin: 0 0 14px;
-    padding-bottom: 8px;
-    border-bottom: 1px solid var(--line);
-  }
+.byline {
+  display: block;
+  margin-top: 4px;
+  color: $muted;
+  font-size: 10.5px;
+}
 
-  .dc-section-num {
-    display: inline-block;
-    width: 18px;
-    height: 18px;
-    line-height: 18px;
-    text-align: center;
-    border-radius: 50%;
-    background: var(--accent-soft);
-    color: var(--accent);
-    margin-right: 6px;
-    font-size: 10px;
-  }
+.listTable td {
+  font-size: 12.5px;
+}
 
-  table.dc-table {
-    width: 100%;
-    border-collapse: collapse;
-    font-size: 13px;
+.inlineCard {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  padding: 10px 14px;
+}
 
-    th {
-      text-align: left;
-      font-family: var(--mono);
-      font-size: 10px;
-      text-transform: uppercase;
-      letter-spacing: 0.05em;
-      color: var(--ink-soft);
-      padding: 6px 8px;
-      border-bottom: 1px solid var(--line);
-      background: var(--paper);
-    }
+.inlineValue {
+  font-size: 14px;
+}
 
-    td {
-      padding: 8px 8px;
-      border-bottom: 1px solid var(--line);
-      vertical-align: top;
-    }
+.signatures {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 14px;
+}
 
-    tr:last-child td { border-bottom: none; }
-  }
+.signName {
+  margin-top: 2px;
+  font-size: 14px;
+  font-weight: 600;
+}
 
-  .dc-notes {
-    margin-top: 14px;
-  }
+.signAt {
+  color: $muted;
+  font-size: 12px;
+}
 
-  .dc-note-text {
-    font-size: 13px;
-    line-height: 1.5;
-    margin: 4px 0 0;
-  }
+.signLine {
+  margin-top: 28px;
+  padding-top: 4px;
+  border-top: 1px solid #cbd5e1;
+  color: $muted;
+  font-size: 11px;
+}
 
-  .dc-empty {
-    font-style: italic;
-    color: var(--ink-soft);
-  }
-
-  .dc-signoff {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-    gap: 20px;
-    background: var(--panel);
-    border: 1px solid var(--line);
-    border-radius: 6px;
-    padding: 18px 20px;
-    margin-top: 16px;
-  }
-
-  .dc-signoff-block {
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-  }
-
-  .dc-signoff-title {
-    font-family: var(--mono);
-    font-size: 11px;
-    text-transform: uppercase;
-    letter-spacing: 0.06em;
-    color: var(--accent);
-    margin-bottom: 2px;
-  }
-
-  .dc-signature-line {
-    margin-top: 12px;
-    border-top: 1px solid var(--line);
-    height: 0;
-  }
-
-  .dc-signoff-stamp {
-    align-items: center;
-    justify-content: center;
-    text-align: center;
-  }
-
-  .dc-stamp-placeholder {
-    width: 110px;
-    height: 110px;
-    border: 2px dashed var(--line);
-    border-radius: 50%;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-family: var(--mono);
-    font-size: 10px;
-    text-transform: uppercase;
-    color: var(--ink-soft);
-    letter-spacing: 0.05em;
-  }
-
-  @media (max-width: 520px) {
-    .dc-title { font-size: 20px; }
-  }
+.footer {
+  margin-top: 8px;
+  color: $muted;
+  font-size: 12px;
 }

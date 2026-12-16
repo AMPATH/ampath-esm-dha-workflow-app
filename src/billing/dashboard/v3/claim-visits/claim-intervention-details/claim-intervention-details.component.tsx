@@ -1,5 +1,5 @@
-import React from 'react';
-import { type ApplicableDocumentType, type PatientFacilityBillDetails, type VisitIntervention } from '../../types';
+import React, { useState } from 'react';
+import { type ClaimAttachment, type PatientFacilityBillDetails, type VisitIntervention } from '../../types';
 import {
   MenuButton,
   MenuItem,
@@ -11,7 +11,12 @@ import {
   TableRow,
   Tag,
 } from '@carbon/react';
+import { CheckmarkFilled, WarningAltFilled } from '@carbon/react/icons';
 import { launchWorkspace2, showSnackbar, useSession } from '@openmrs/esm-framework';
+import { useInvalidateProviderClaimPreview } from '../../../../billing-claims.resource';
+import { requiredDocumentsFor } from './required-documents';
+import AttachmentPreviewModal from '../claim-documents/attachment-preview.modal';
+import styles from './claim-intervention-details.component.scss';
 
 import { invalidatePreauthPreview, parseDocTypes, readSpecialtyFlags } from '../../../v2/preauth/preauth.resource';
 import { resolvePatientUuidFromCr } from '../../preauth/preauth.resource';
@@ -33,6 +38,10 @@ interface claimInterventionDetailsProps {
   billingDate: string;
   hasDeathReportingFormEncounter?: boolean;
   lineItems?: PatientFacilityBillDetails[];
+  /** Attachments already on the claim, to tell attached documents from missing ones. */
+  claimAttachments?: ClaimAttachment[];
+  /** Whether the claim still takes documents (draft, or sent back for documents). */
+  canEditDocuments?: boolean;
 }
 
 const isActiveIntervention = (iv: VisitIntervention) => (iv.workflow_state ?? '').toUpperCase() === 'ACTIVE';
@@ -48,8 +57,12 @@ const ClaimInterventionDetails: React.FC<claimInterventionDetailsProps> = ({
   billingDate,
   hasDeathReportingFormEncounter,
   lineItems,
+  claimAttachments = [],
+  canEditDocuments = false,
 }) => {
   const session = useSession();
+  const [preview, setPreview] = useState<{ attachments: ClaimAttachment[]; index: number } | null>(null);
+  const invalidateProviderClaimPreview = useInvalidateProviderClaimPreview();
   const locationUuid = session?.sessionLocation?.uuid;
   const { preview: preauthPreview } = usePreauthPreview(consentToken, locationUuid);
 
@@ -62,6 +75,8 @@ const ClaimInterventionDetails: React.FC<claimInterventionDetailsProps> = ({
       consentToken: consentToken,
       claimInterventions: ci,
       bill: lineItems,
+      claimAttachments,
+      onAttached: invalidateProviderClaimPreview,
     });
   };
 
@@ -72,6 +87,7 @@ const ClaimInterventionDetails: React.FC<claimInterventionDetailsProps> = ({
       bill: lineItems,
       patientUuid: patientBillDetails?.patient_uuid,
       billingDate: billingDate,
+      onAttached: invalidateProviderClaimPreview,
     });
   };
 
@@ -192,21 +208,6 @@ const ClaimInterventionDetails: React.FC<claimInterventionDetailsProps> = ({
       },
     });
   };
-  function formatDocuments(documentTypes: ApplicableDocumentType[]) {
-    if (!documentTypes || documentTypes.length === 0) {
-      return;
-    }
-    return (
-      <>
-        <ul>
-          {documentTypes?.map((d) => {
-            return <li>{d}</li>;
-          })}
-        </ul>
-      </>
-    );
-  }
-
   return (
     <>
       <Table size="sm">
@@ -221,7 +222,7 @@ const ClaimInterventionDetails: React.FC<claimInterventionDetailsProps> = ({
             <TableHeader>State</TableHeader>
             <TableHeader>Sub Benefit Code</TableHeader>
             <TableHeader>Fund</TableHeader>
-            <TableHeader>Applicable Documents</TableHeader>
+            <TableHeader>Required Documents</TableHeader>
             <TableHeader>Attachments</TableHeader>
             <TableHeader>Actions</TableHeader>
           </TableRow>
@@ -231,7 +232,9 @@ const ClaimInterventionDetails: React.FC<claimInterventionDetailsProps> = ({
             claimInterventions.map((ci, index) => {
               const canSwitch = canSwitchFor(ci);
               const canRaise = canRaisePreauthFor(ci);
-              const hasAttachments = (ci.applicable_document_types ?? []).length > 0 || hasDeathReportingFormEncounter;
+              const docs = requiredDocumentsFor(ci, claimAttachments, hasDeathReportingFormEncounter);
+              const missingCount = docs.filter((doc) => !doc.attached).length;
+              const needsDocuments = isActiveIntervention(ci) && missingCount > 0;
               return (
                 <TableRow key={ci.id}>
                   <TableCell>{index + 1}</TableCell>
@@ -243,15 +246,63 @@ const ClaimInterventionDetails: React.FC<claimInterventionDetailsProps> = ({
                   <TableCell>{ci.workflow_state}</TableCell>
                   <TableCell>{ci.sub_benefit_code}</TableCell>
                   <TableCell>{ci.intervention_fund}</TableCell>
-                  <TableCell>{formatDocuments(ci.applicable_document_types)}</TableCell>
                   <TableCell>
-                    {hasAttachments ? (
-                      <MenuButton label="Attachments" kind="ghost" size="sm">
-                        <MenuItem label="Generate" onClick={() => handleGenerateAttachment(ci)} />
-                        <MenuItem label="Upload" onClick={() => handleAddAttachment(ci)} />
-                      </MenuButton>
+                    {docs.length > 0 ? (
+                      <ul className={styles.docList}>
+                        {docs.map((doc) => (
+                          <li
+                            key={doc.docType}
+                            className={doc.attached ? styles.docAttached : styles.docMissing}
+                            title={doc.attached ? `${doc.label} attached` : `${doc.label} not attached yet`}
+                          >
+                            {doc.attached ? <CheckmarkFilled size={14} /> : <WarningAltFilled size={14} />}
+                            {doc.attachment?.data ? (
+                              <button
+                                type="button"
+                                className={styles.docLink}
+                                title={`Preview ${doc.label}`}
+                                onClick={() => {
+                                  const attached = docs.flatMap((d) => (d.attachment?.data ? [d.attachment] : []));
+                                  setPreview({ attachments: attached, index: attached.indexOf(doc.attachment) });
+                                }}
+                              >
+                                {doc.label}
+                              </button>
+                            ) : (
+                              <span>{doc.label}</span>
+                            )}
+                          </li>
+                        ))}
+                      </ul>
                     ) : (
-                      <Tag type="gray">Not Required</Tag>
+                      <Tag type="gray" size="sm">
+                        None
+                      </Tag>
+                    )}
+                  </TableCell>
+                  <TableCell>
+                    {docs.length > 0 ? (
+                      <div className={styles.attachCell}>
+                        <Tag size="sm" type={missingCount === 0 ? 'green' : 'red'}>
+                          {missingCount === 0
+                            ? `All ${docs.length} attached`
+                            : `${missingCount} of ${docs.length} missing`}
+                        </Tag>
+                        {canEditDocuments ? (
+                          <MenuButton
+                            label={needsDocuments ? 'Attach documents' : 'Attachments'}
+                            kind={needsDocuments ? 'primary' : 'ghost'}
+                            size="sm"
+                          >
+                            <MenuItem label="Generate from EMR" onClick={() => handleGenerateAttachment(ci)} />
+                            <MenuItem label="Upload file" onClick={() => handleAddAttachment(ci)} />
+                          </MenuButton>
+                        ) : null}
+                      </div>
+                    ) : (
+                      <Tag type="gray" size="sm">
+                        Not required
+                      </Tag>
                     )}
                   </TableCell>
                   <TableCell>
@@ -269,6 +320,11 @@ const ClaimInterventionDetails: React.FC<claimInterventionDetailsProps> = ({
             })}
         </TableBody>
       </Table>
+      <AttachmentPreviewModal
+        attachments={preview?.attachments ?? []}
+        index={preview ? preview.index : null}
+        onIndexChange={(index) => setPreview((current) => (index === null || !current ? null : { ...current, index }))}
+      />
     </>
   );
 };

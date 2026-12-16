@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import styles from './claim-visits.component.scss';
 import { fetchFacilityClaimVisits } from '../../../../billing-claims.resource';
 import { type ClaimVisitReponse, type ClaimVisitsDto } from '../../types';
-import { formatDate, launchWorkspace2, parseDate, showSnackbar } from '@openmrs/esm-framework';
+import { formatDate, parseDate, showSnackbar } from '@openmrs/esm-framework';
 import {
   Button,
   ComboBox,
@@ -26,6 +26,7 @@ import { formatKes, humanize, payerTagType } from '../../shared/table-format';
 import EmptyState, { DATE_HINT } from '../../shared/empty-state.component';
 import { ArrowRight, Renew, Reset } from '@carbon/react/icons';
 import Paginated from '../../../../../shared/ui/paginated/paginated.component';
+import { launchMaximizedWorkspace } from '../../../../../shared/utils/workspace-window';
 /** The "ALL" choice at the top of each filter: one shared object so the box can show it as selected. */
 const ALL_OPTION = { text: 'ALL', id: 'ALL' };
 /** The option a filter box shows for a filter value; nothing (an empty box) once the filters are reset. */
@@ -100,7 +101,7 @@ const ClaimVisits: React.FC<claimVisitsProps> = ({ locationUuid, billingDate, on
   }
   // The claim's details open in a side drawer, so the list stays where it was underneath
   function handleSelectedClaimsVisit(selectedVisit: ClaimVisitReponse) {
-    void launchWorkspace2<ClaimDetailsWorkspaceProps, object, object>(CLAIM_DETAILS_WORKSPACE, {
+    void launchMaximizedWorkspace<ClaimDetailsWorkspaceProps>(CLAIM_DETAILS_WORKSPACE, {
       consentToken: selectedVisit.authorizationCode,
       locationUuid,
       title: selectedVisit.patientId,

@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo } from 'react';
 import { Workspace2, type Workspace2DefinitionProps } from '@openmrs/esm-framework';
+import { WorkspaceFrame } from '../../shared/ui/workspace-footer/workspace-footer.component';
 import LiveStatus, { useAutoRefresh } from '../../shared/ui/live-status/live-status.component';
 import { useMaximizedWorkspace } from '../../shared/utils/workspace-window';
 import {
@@ -48,23 +49,25 @@ const RegisteredPatientsWorkspace: React.FC<Workspace2DefinitionProps<Registered
 
   return (
     <Workspace2 title="Registered patients">
-      <div className={styles.workspaceLayout}>
-        <div className={styles.workspaceSummary}>
-          <p className={styles.listCount}>
-            Period: <strong>{rangeLabel ?? `${startDate} – ${endDate}`}</strong>
-          </p>
-          <LiveStatus
-            lastUpdated={data.lastUpdated}
-            failed={data.refreshFailed}
-            refreshing={data.isLoading || data.refreshing}
-            onRefresh={() => void data.refresh()}
-            refreshLabel="Refresh registered patients"
-            live={live}
-            autoRefresh={autoRefresh}
-          />
+      <WorkspaceFrame onClose={() => void closeWorkspace({ closeWindow: true })}>
+        <div className={styles.workspaceLayout}>
+          <div className={styles.workspaceSummary}>
+            <p className={styles.listCount}>
+              Period: <strong>{rangeLabel ?? `${startDate} – ${endDate}`}</strong>
+            </p>
+            <LiveStatus
+              lastUpdated={data.lastUpdated}
+              failed={data.refreshFailed}
+              refreshing={data.isLoading || data.refreshing}
+              onRefresh={() => void data.refresh()}
+              refreshLabel="Refresh registered patients"
+              live={live}
+              autoRefresh={autoRefresh}
+            />
+          </div>
+          <RegisteredPatientsTable data={data} />
         </div>
-        <RegisteredPatientsTable data={data} />
-      </div>
+      </WorkspaceFrame>
     </Workspace2>
   );
 };

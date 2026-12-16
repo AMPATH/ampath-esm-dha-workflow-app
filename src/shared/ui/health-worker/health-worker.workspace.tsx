@@ -14,6 +14,7 @@ import {
 } from '@carbon/react';
 import { Renew, Stethoscope } from '@carbon/react/icons';
 import { Workspace2, type Workspace2DefinitionProps } from '@openmrs/esm-framework';
+import { WorkspaceFrame } from '../workspace-footer/workspace-footer.component';
 import { useMaximizedWorkspace } from '../../utils/workspace-window';
 import { toTitleCase, formatDate } from '../page-header/facility-status.resource';
 import {
@@ -277,7 +278,9 @@ const HealthWorkerWorkspace: React.FC<Workspace2DefinitionProps> = ({ closeWorks
 
   return (
     <Workspace2 title="Health worker">
-      <div className={styles.layout}>{body}</div>
+      <WorkspaceFrame onClose={() => void closeWorkspace({ closeWindow: true })}>
+        <div className={styles.layout}>{body}</div>
+      </WorkspaceFrame>
     </Workspace2>
   );
 };

@@ -1,7 +1,6 @@
 import React from 'react';
 import {
   ExtensionSlot,
-  launchWorkspace2,
   PageHeader as O3PageHeader,
   PageHeaderContent,
   ServiceQueuesPictogram,
@@ -10,6 +9,7 @@ import { ArrowRight, Stethoscope } from '@carbon/react/icons';
 import { HEALTH_WORKER_WORKSPACE } from '../health-worker/health-worker.workspace';
 import { FacilityStatusLine } from './facility-status.component';
 import styles from './page-header.scss';
+import { launchMaximizedWorkspace } from '../../utils/workspace-window';
 
 /** Compact header: 48px pictogram instead of the framework's 92px. */
 const PICTOGRAM_SIZE = 48;
@@ -66,7 +66,7 @@ const PageHeader: React.FC<PageHeaderProps> = ({ title, illustration, className 
         <button
           type="button"
           className={styles.workerView}
-          onClick={() => void launchWorkspace2(HEALTH_WORKER_WORKSPACE)}
+          onClick={() => void launchMaximizedWorkspace(HEALTH_WORKER_WORKSPACE)}
           aria-label="View your health worker registry details"
         >
           {/* Two short lines ("View" / "profile") keep the header narrow */}

@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import PayerPreviewModal from './payer-preview.modal';
-import { PayerPreviewResult } from '../../../../types';
+import { type PayerPreviewResult } from '../../../../types';
 import { Button, ButtonSkeleton, SkeletonText } from '@carbon/react';
 import styles from './index.scss';
 import { AccessibilityColor } from '@carbon/react/icons';
@@ -40,7 +40,7 @@ const PayerPreviewTile: React.FC<PayerPreviewTileProps> = ({ isLoadingPayerPrevi
   return (
     <section id="payer-preview" className={styles.card}>
       <div className={styles.cardHeader}>
-        <h5 className={styles.cardTitle}>Payer preview</h5>
+        <h4 className={styles.cardTitle}>Payer preview</h4>
         <Button kind="tertiary" size="sm" renderIcon={AccessibilityColor} onClick={handlePayerPreview}>
           View
         </Button>
