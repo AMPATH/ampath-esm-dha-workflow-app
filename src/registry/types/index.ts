@@ -396,19 +396,6 @@ export type EmployerDetails = {
   jobGroup: string;
 };
 
-export enum RequestIdTypes {
-  BirthCertificate = 2,
-  CrId = 3,
-  NationalId = 4,
-  Refugee = 5,
-  TemporaryId = 6,
-  TempDependantId = 7,
-  MandateNo = 8,
-  Passport = 9,
-  BirthCertificate2 = 10,
-  HouseholdNumber = 11,
-}
-
 export type UpdateVisitDto = {
   attributes?: VisitAttribute[];
 };

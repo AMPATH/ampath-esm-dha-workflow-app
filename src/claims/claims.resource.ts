@@ -1,21 +1,8 @@
 import useSWR, { mutate as globalMutate } from 'swr';
-import dayjs from 'dayjs';
-import {
-  ServiceType,
-  type BenefitUtilization,
-  type InterventionResults,
-  type ClaimResult,
-  type Intervention,
-  VisitType,
-  type ClientSubBenefit,
-  PomsfBalance,
-  PreExistingIntervention,
-  PreauthRequest,
-} from './index';
-import { fetchUrl, getHieBaseUrl, getUrl, useHie } from './utils';
-import { openmrsFetch, restBaseUrl, useConfig, useSession, Visit } from '@openmrs/esm-framework';
+import { ServiceType, type BenefitUtilization, type ClaimResult, type Intervention, VisitType, type ClientSubBenefit, PomsfBalance, PreExistingIntervention, PreauthRequest } from './index';
+import { getHieBaseUrl, useHie } from './utils';
+import { openmrsFetch, useConfig, useSession } from '@openmrs/esm-framework';
 import { Order } from '@openmrs/esm-patient-common-lib';
-import { useProviderClaimPreview } from '../billing/billing-claims.resource';
 import { getAuthorizations } from '../registry/hie.resource';
 
 export const useClientSubBenefits = (clientRegistryId: string) => {
@@ -412,29 +399,6 @@ export async function updateBillOrderConsentToken(id: number, consentToken: stri
 
   return result.data;
 }
-
-export const usePatientVisit = (patientUuid: string) => {
-  console.log('patientUuid');
-  console.log(patientUuid);
-  console.log('patientUuid');
-  const sessionLocation = useSession();
-
-  const url = patientUuid
-    ? `${restBaseUrl}/visit?patient=${patientUuid}&${sessionLocation?.sessionLocation?.uuid}&includeInactive=false&fromStartDate=${dayjs().startOf('day').toISOString()}&v=full&limit=1`
-    : null;
-
-  const { data, error, isLoading } = useSWR<{
-    data: {
-      results: Array<Visit>;
-    };
-  }>(url, openmrsFetch);
-
-  return {
-    data: data?.data?.results,
-    error,
-    isLoading,
-  };
-};
 
 export type PreauthAttachmentMeta = {
   document_title: string;
@@ -1671,34 +1635,6 @@ export async function invalidatePreauthPreview(consentToken: string, locationUui
   // out of it.
   forgetPreauthPreview(consentToken.trim(), locationUuid.trim());
   await globalMutate(preauthPreviewSwrKey(consentToken.trim(), locationUuid.trim()));
-}
-
-/** Poll GET /pre-auth/preview until FINALISED or a terminal failure. */
-export async function pollPreauthUntilFinalised(
-  consentToken: string,
-  locationUuid: string,
-  {
-    intervalMs = 3000,
-    maxAttempts = 40,
-    signal,
-  }: { intervalMs?: number; maxAttempts?: number; signal?: AbortSignal } = {},
-): Promise<{ status: string; preview: unknown; preauthCode?: string }> {
-  for (let attempt = 0; attempt < maxAttempts; attempt++) {
-    if (signal?.aborted) {
-      throw new Error('Preauth poll cancelled');
-    }
-    // A poll exists to see a change, so it asks past the burst cache every time.
-    const preview = await getPreauthPreview(consentToken, locationUuid, { force: true });
-    const status = extractPreauthStatus(preview);
-    if (isPreauthFinalised(status)) {
-      return { status: 'FINALISED', preview, preauthCode: extractPreauthCode(preview) };
-    }
-    if (status && isPreauthTerminalFailure(status)) {
-      throw new Error(`Preauth ${status}`);
-    }
-    await new Promise((resolve) => setTimeout(resolve, intervalMs));
-  }
-  throw new Error('Timed out waiting for preauth to reach FINALISED');
 }
 
 /**

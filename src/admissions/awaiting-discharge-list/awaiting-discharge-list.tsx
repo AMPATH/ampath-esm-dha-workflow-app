@@ -11,14 +11,8 @@ import {
   TableRow,
   Tag,
 } from '@carbon/react';
-import {
-  type BillStatus,
-  type FacilityEncounterBill,
-  type BedLayout,
-  type AwaitingDischargePatientList,
-} from '../types';
+import { type BillStatus, type FacilityEncounterBill, type AwaitingDischargePatientList } from '../types';
 import DischargeModal from '../modal/discharge/discharge-patient.modal';
-import { type FacilityBill } from '../../billing/dashboard/v3/types';
 import AddBillItemsModal from '../modal/add-bill-items/add-bill-items.modal';
 import EmptyState from '../../shared/ui/empty-state/empty-state.component';
 import { Hospital } from '@carbon/react/icons';

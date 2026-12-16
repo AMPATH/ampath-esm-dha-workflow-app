@@ -1,4 +1,4 @@
-import { QueueEntryPriority, type TagColor, type TagType } from '../../types/types';
+import { QueueEntryPriority, type TagType } from '../../types/types';
 
 export function getTagType(val: number | string): TagType {
   if (val === 1 || val === '1') {
@@ -7,30 +7,6 @@ export function getTagType(val: number | string): TagType {
     return 'red';
   }
 }
-
-export const getTagTypeByPriority = (priority: string): TagColor => {
-  let type: TagColor;
-  switch (priority) {
-    case QueueEntryPriority.Emergency:
-      type = 'red';
-      break;
-    case QueueEntryPriority.Priority:
-      type = 'blue';
-      break;
-    case QueueEntryPriority.NonUrgent:
-      type = 'green';
-      break;
-    case `${QueueEntryPriority.Emergency} PRIORITY`:
-      type = 'red';
-      break;
-    case `${QueueEntryPriority.NonUrgent} PRIORITY`:
-      type = 'green';
-      break;
-    default:
-      type = 'gray';
-  }
-  return type;
-};
 
 export const getTagClassByPriority = (priority: string): string => {
   let className: string;

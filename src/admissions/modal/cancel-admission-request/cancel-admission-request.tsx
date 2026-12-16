@@ -1,8 +1,8 @@
 import React, { useRef } from 'react';
 import styles from './cancel-admission-request.scss';
 import { Modal, ModalBody, TextArea } from '@carbon/react';
-import { type FacilityAdmissionRequest, type CancelAdmissionDto, type Disposition } from '../../types';
-import { showSnackbar, useConfig, useSession } from '@openmrs/esm-framework';
+import { type FacilityAdmissionRequest, type CancelAdmissionDto } from '../../types';
+import { showSnackbar, useConfig } from '@openmrs/esm-framework';
 import { type ConfigObject } from '../../../config-schema';
 import { cancelAdmissionRequest } from '../../admissions.resource';
 
@@ -19,9 +19,7 @@ const CancelAdmissionRequestModal: React.FC<CancelAdmissionRequestModalProps> = 
   onModalClose,
 }) => {
   const reasonRef = useRef<string>();
-  const session = useSession();
   const { adt } = useConfig<ConfigObject>();
-  const location = session.sessionLocation;
   const handleReasonText = (reason: string) => {
     reasonRef.current = reason;
   };

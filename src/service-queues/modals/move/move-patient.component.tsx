@@ -1,4 +1,4 @@
-import { Button, InlineLoading, Modal, ModalBody, Select, SelectItem, TextArea } from '@carbon/react';
+import { InlineLoading, Modal, ModalBody, Select, SelectItem, TextArea } from '@carbon/react';
 import React, { useEffect, useState } from 'react';
 import styles from './move-patient.component.scss';
 import { type ServiceQueue } from '../../../registry/types';
@@ -45,7 +45,7 @@ const MovePatientModal: React.FC<MovePatientModalProps> = ({
     setLoading(true);
     const payload = getTransitionQueueEntryPayload();
     try {
-      const resp = await transitionQueueEntry(payload);
+      await transitionQueueEntry(payload);
       showAlert('success', 'Client succesfully moved', '');
       onTransferSuccess();
     } catch (e) {

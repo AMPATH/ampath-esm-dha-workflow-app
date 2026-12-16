@@ -49,7 +49,7 @@ const IdentifyEmergencyUnknownPatientModal: React.FC<IdentifyEmergencyUnknownPat
   const [authGuid, setAuthGuid] = useState('');
   const [broughtBy, setBroughtBy] = useState<string>();
   const BROUGHT_BY = ['RELATIVE', 'UNKNOWN', 'SAMARITAN', 'PARAMEDICS'];
-  const [errors, setErrors] = useState({
+  const [errors] = useState({
     broughtBy: false,
     provider: false,
   });

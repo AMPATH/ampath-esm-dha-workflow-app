@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { DataTable, Table, TableHead, TableRow, TableHeader, TableBody, TableCell, Button } from '@carbon/react';
+import { Table, TableHead, TableRow, TableHeader, TableBody, TableCell, Button } from '@carbon/react';
 import { fetchPatientEncountersByType } from '../../../shared/services/encounters.resource';
 import { formatDate, parseDate } from '@openmrs/esm-framework';
 import styles from './patient-admission-requests.scss';

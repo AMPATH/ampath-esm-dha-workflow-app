@@ -46,9 +46,9 @@ const ClaimsConsentModal: React.FC<ClaimsConsentModalProps> = ({
   // (whitelisting is bypassed further down, in OTPWhitlistingModal).
   const [mode, setMode] = useState<'biometric' | 'otp'>(isMinor ? 'otp' : 'biometric');
   const [attempts, setAttempts] = useState(0);
-  const [bioStatus, setBioStatus] = useState<'connecting' | 'ready' | 'error'>('connecting');
-  const [whiteListed, setIsWhitelisted] = useState<boolean>();
-  const [otpVerified, setOtpVerified] = useState(false);
+  const [, setBioStatus] = useState<'connecting' | 'ready' | 'error'>('connecting');
+  const [, setIsWhitelisted] = useState<boolean>();
+  const [, setOtpVerified] = useState(false);
   const [biometricToken, setBiometricToken] = useState('');
 
   const handleBiometricTokenChange = useCallback(

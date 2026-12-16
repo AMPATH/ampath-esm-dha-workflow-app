@@ -1,13 +1,7 @@
 import React, { useState } from 'react';
-import {
-  type FacilityAdmissionRequest,
-  type AdmitPatientDto,
-  type AssignBedToPatientDto,
-  type BedLayout,
-  type Disposition,
-} from '../../types';
+import { type FacilityAdmissionRequest, type AdmitPatientDto, type AssignBedToPatientDto, type BedLayout } from '../../types';
 import { Modal, ModalBody, Select, SelectItem } from '@carbon/react';
-import { type Encounter, Patient, showSnackbar, useConfig, useSession, useVisit } from '@openmrs/esm-framework';
+import { type Encounter, showSnackbar, useConfig, useSession, useVisit } from '@openmrs/esm-framework';
 import styles from './admit-patient.modal.scss';
 import { type ConfigObject } from '../../../config-schema';
 import { admitPatientToWard, assignBedToPatient } from '../../admissions.resource';

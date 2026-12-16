@@ -1,44 +1,12 @@
 import { IdentifierTypesUuids } from '../../resources/identifier-types';
 import { CivilStatusUids } from '../../shared/constants/civil-status';
 import { PersonAttributeTypeUuids } from '../../shared/constants/person-attributes';
-import {
-  type AlternateContact,
-  type CreatePersonDto,
-  type HieClient,
-  type HieIdentifications,
-  HieIdentificationType,
-} from '../types';
-
-const clientDatailsFields = [
-  'id',
-  'other_identifications',
-  'first_name',
-  'middle_name',
-  'last_name',
-  'gender',
-  'date_of_birth',
-  'is_alive',
-  'deceased_datetime',
-  'phone',
-  'email',
-  'civil_status',
-  'place_of_birth',
-  'citizenship',
-  'country',
-  'county',
-  'sub_county',
-  'ward',
-  'village_estate',
-  'longitude',
-  'latitude',
-  'identification_type',
-];
+import { type AlternateContact, type CreatePersonDto, type HieClient, HieIdentificationType } from '../types';
 
 const nameFields = ['first_name', 'middle_name', 'last_name'];
 const otherPersonFields = ['gender', 'date_of_birth', 'is_alive', 'deceased_datetime'];
 const attributeFields = ['phone', 'email', 'civil_status', 'place_of_birth', 'citizenship'];
 const addressFields = ['country', 'county', 'sub_county', 'ward', 'village_estate', 'longitude', 'latitude'];
-const otherFields = ['gender', 'date_of_birth'];
 const identifierFields = [
   HieIdentificationType.Cr,
   HieIdentificationType.SHANumber,
@@ -56,36 +24,6 @@ const hieAmrsSyncFields = [
   ...attributeFields,
   ...addressFields,
 ];
-
-export function generateHieClientDetails(hieClient: HieClient) {
-  let data = {};
-  Object.keys(hieClient)
-    .filter((key) => {
-      return clientDatailsFields.includes(key);
-    })
-    .forEach((key) => {
-      if (key === 'other_identifications') {
-        const otherIds = generateOtherIdentifications(hieClient[key]);
-        data = {
-          ...data,
-          ...otherIds,
-        };
-      } else if (key === 'identification_type') {
-        data[hieClient['identification_type']] = hieClient.identification_number;
-      } else {
-        const value = hieClient[key];
-        data[key] = value;
-      }
-    });
-  return data;
-}
-function generateOtherIdentifications(hieIdentifications: HieIdentifications[]) {
-  const other = {};
-  hieIdentifications.forEach((id) => {
-    other[id.identification_type] = id.identification_number;
-  });
-  return other;
-}
 
 export function generateAmrsPersonPayload(hieClient: HieClient): CreatePersonDto {
   const createPersonPayload: CreatePersonDto = {};
@@ -247,33 +185,6 @@ function getAmrsConceptUuidFromField(fieldName: string): string {
       conceptUuid = CivilStatusUids.NOT_APPLICABLE_UUID;
   }
   return conceptUuid;
-}
-export function generateAmrsCreatePatientIdentifiersPayload(hieClient: HieClient, identifierLocation: string) {
-  const identifiers = [];
-  // add CR number
-  identifiers.push({
-    identifierType: getAmrsIdentifierTypeUuid(HieIdentificationType.Cr),
-    identifier: hieClient.id,
-    location: identifierLocation,
-  });
-
-  // add main identifier
-  identifiers.push({
-    identifierType: getAmrsIdentifierTypeUuid(hieClient.identification_type),
-    identifier: hieClient.identification_number,
-    location: identifierLocation,
-  });
-
-  // add other idenfications
-  hieClient.other_identifications.forEach((id) => {
-    identifiers.push({
-      identifierType: getAmrsIdentifierTypeUuid(id.identification_type),
-      identifier: id.identification_number,
-      location: identifierLocation,
-    });
-  });
-
-  return identifiers;
 }
 
 export function getAmrsIdentifierTypeUuid(hieIdentifierName: string) {

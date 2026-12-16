@@ -1,8 +1,7 @@
 import React, { useEffect } from 'react';
 import { useState } from 'react';
-import { type ProviderClaimPreviewDto, type ClaimsVisit, type PatientFacilityBillDetails } from '../../types';
-import { showSnackbar } from '@openmrs/esm-framework';
-import { fetchProviderClaimPreview, useProviderClaimPreview } from '../../../../billing-claims.resource';
+import { type ClaimsVisit, type PatientFacilityBillDetails } from '../../types';
+import { useProviderClaimPreview } from '../../../../billing-claims.resource';
 import styles from './patient-claim-details.component.scss';
 import ClaimVisitDetails from '../../claim-visits/claim-visit-details/claim-visit-details.component';
 import { InlineLoading } from '@carbon/react';

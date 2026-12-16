@@ -1,26 +1,5 @@
-import {
-  Breadcrumb,
-  BreadcrumbItem,
-  Button,
-  Dropdown,
-  Layer,
-  Loading,
-  SkeletonIcon,
-  SkeletonText,
-  RadioButton,
-  Tag,
-  TextInput,
-} from '@carbon/react';
-import {
-  Search,
-  SearchLocate,
-  WarningAlt,
-  WarningAltFilled,
-  UserMultiple,
-  Identification,
-  CheckmarkOutline,
-  Close,
-} from '@carbon/react/icons';
+import { Button, Dropdown, Layer, Loading, SkeletonIcon, SkeletonText, RadioButton, Tag, TextInput } from '@carbon/react';
+import { Search, SearchLocate, WarningAlt, WarningAltFilled, UserMultiple, Identification, Close } from '@carbon/react/icons';
 import React, { useEffect, useRef, useState } from 'react';
 import styles from './registry.component.scss';
 import {
@@ -36,21 +15,15 @@ import {
 } from './types';
 import { createVisit } from '../resources/visit.resource';
 import { createQueueEntry } from '../resources/queue.resource';
-import { createBill, createOrderBillInHie, fetchBillableServices } from '../shared/services/billing.resource';
-import { type CreateBillDto, type BillableService } from '../shared/types';
+import { createBill, createOrderBillInHie } from '../shared/services/billing.resource';
+import { type CreateBillDto } from '../shared/types';
 import { createOrderEncounter, getOrder } from '../shared/services/encounters.resource';
 import { QUEUE_PRIORITIES_UUIDS, QUEUE_STATUS_UUIDS } from '../shared/constants/concepts';
 import { VisitTypeUuids } from '../shared/constants/visit-types';
-import {
-  createConsultationClearance,
-  findOpenPrepaidService,
-  fulfillPrepaidService,
-} from '../shared/services/consultation-clearance.resource';
 import { fetchClientRegistryData } from './registry.resource';
 import { type Patient, showSnackbar, useConfig, useSession, RegistrationPictogram } from '@openmrs/esm-framework';
 import { maskCrNumber, maskExceptFirstAndLast } from './utils/mask-data';
 import { searchPatientByCrNumber } from '../resources/patient-search.resource';
-import SendToTriageModal from './modal/send-to-triage/send-to-triage.modal';
 import WorkflowDrawer from './drawer/workflow-drawer.component';
 import { registerHieClientInAmrs } from '../resources/hie-amrs-automatic-registration.service';
 import { getErrorMessages, getReadableErrorMessage } from './utils/error-handler';
@@ -77,11 +50,11 @@ const RegistryComponent: React.FC<RegistryComponentProps> = () => {
   const [amrsChecked, setAmrsChecked] = useState<boolean>(false);
   const [syncingAmrs, setSyncingAmrs] = useState<boolean>(false);
   const [selectedPatient, setSelectedPatient] = useState<string>('principal');
-  const [displayOtpModal, setDisplayOtpModal] = useState<boolean>(false);
-  const [displayClientDetailsModal, setDisplayClientDetailsModal] = useState<boolean>(false);
-  const [displaytStartVisitModal, setdisplaytStartVisitModal] = useState<boolean>(false);
+  const [, setDisplayOtpModal] = useState<boolean>(false);
+  const [, setDisplayClientDetailsModal] = useState<boolean>(false);
+  const [, setdisplaytStartVisitModal] = useState<boolean>(false);
   const [displayDrawer, setDisplayDrawer] = useState<boolean>(false);
-  const [requestCustomOtpDto, setRequestCustomOtpDto] = useState<RequestCustomOtpDto>();
+  const [, setRequestCustomOtpDto] = useState<RequestCustomOtpDto>();
   const session = useSession();
   const locationUuid = session?.sessionLocation?.uuid;
   const { setPatient } = usePatient();
@@ -285,17 +258,9 @@ const RegistryComponent: React.FC<RegistryComponentProps> = () => {
     setValidationError('');
     setNotFound(false);
   };
-  const handleModelClose = () => {
-    setDisplayOtpModal(false);
-  };
   const onClientDetailsModalClose = () => {
     onClientDetailsModalClose();
     setDisplayClientDetailsModal(false);
-  };
-  const handleClientDetailsSubmit = async (crId: string) => {
-    setDisplayClientDetailsModal(false);
-    await searchAmrsPatient(crId);
-    setDisplayDrawer(true);
   };
   const handleEmergencyRegistration = () => {
     // window.location.href = `${window.spaBase}/patient-registration`;
@@ -303,10 +268,6 @@ const RegistryComponent: React.FC<RegistryComponentProps> = () => {
   };
   const handleCloseModal = () => {
     setModalOpen(false);
-  };
-  const handleManualRegistration = () => {
-    setdisplaytStartVisitModal(false);
-    handleEmergencyRegistration();
   };
   // Look the client up in the EMR. The found / not-found result is surfaced in the
   // workflow drawer (see amrsPatients / amrsChecked) so the user can decide whether to
@@ -345,13 +306,6 @@ const RegistryComponent: React.FC<RegistryComponentProps> = () => {
       });
     });
   };
-  const onSendToTriageModalClose = (modalCloseResp?: { success: boolean }) => {
-    setdisplaytStartVisitModal(false);
-    if (modalCloseResp && modalCloseResp.success) {
-      window.location.href = `${window.spaBase}/home/triage`;
-    }
-  };
-  const handleSendToTriageModalSubmit = () => {};
   const getPatient = (): HieClient => {
     if (!principal || selectedPatient === 'principal') {
       return principal;
@@ -629,10 +583,6 @@ const RegistryComponent: React.FC<RegistryComponentProps> = () => {
     setDisplayOtpModal(false);
     setdisplaytStartVisitModal(false);
     setSelectedPatient('principal');
-  };
-  const handleOtpSuccessfullVerification = () => {
-    setDisplayOtpModal(false);
-    setDisplayClientDetailsModal(true);
   };
   return (
     <>

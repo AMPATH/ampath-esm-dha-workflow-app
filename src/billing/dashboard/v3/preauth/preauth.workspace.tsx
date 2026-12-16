@@ -331,7 +331,7 @@ const PreauthForm: React.FC<PreauthFormProps> = ({
     String(billItem.item_price ?? billItem.item_total_price ?? '').trim(),
   );
   const [billPriceLookupDone, setBillPriceLookupDone] = useState(false);
-  const [hasBillUnitPrice, setHasBillUnitPrice] = useState(() =>
+  const [, setHasBillUnitPrice] = useState(() =>
     Boolean(String(billItem.item_price ?? billItem.item_total_price ?? '').trim()),
   );
   const [selectedBillableService, setSelectedBillableService] = useState<BillableServiceOption | null>(null);

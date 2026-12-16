@@ -1,8 +1,4 @@
-export type HieAccessTokenResponse = {
-  access_token: string;
-  token_type: string;
-  expires_in: number;
-};
+
 
 export type PatientContactResult = {
   id: number;
@@ -23,14 +19,6 @@ export interface OTPWhitelistRequest {
   crId: string;
   attachments_file_blob: File;
   locationUuid: string;
-}
-
-export interface OtpFormData {
-  file: File | null;
-  reasonType: string;
-  reason: string;
-  otp: string;
-  whitelisted: boolean;
 }
 
 export interface BiometricsStatus {
@@ -55,9 +43,4 @@ export interface Authorization {
   overallPreauthFinalised?: boolean;
   beneficiaryCode?: string;
   label?: string;
-}
-
-export interface BiometricResult {
-  status: string;
-  token: string;
 }

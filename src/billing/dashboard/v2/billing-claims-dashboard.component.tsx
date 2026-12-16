@@ -1,30 +1,17 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import styles from './billing-claims-dashboard.component.scss';
-import { DatePicker, DatePickerInput, Modal, Tab, TabList, TabPanel, TabPanels, Tabs, Tooltip } from '@carbon/react';
+import { DatePicker, DatePickerInput, Tab, TabList, TabPanel, TabPanels, Tabs, Tooltip } from '@carbon/react';
 import { Information } from '@carbon/react/icons';
-import FacilityBills, {
-  CASH_PAYER_TAB,
-  resetFacilityBillsFilters,
-  SHA_PAYER_TAB,
-} from './facility-bills/facility-bills.component';
+import { resetFacilityBillsFilters } from './facility-bills/facility-bills.component';
 import { useSession, PaymentsDeskPictogram } from '@openmrs/esm-framework';
 import PageHeader from '../../../shared/ui/page-header/page-header.component';
 import ActiveVisits from './active-visits/active-visits.component';
 import Clearance from './clearance/clearance.component';
 import { billBalance, getPayableBills } from './cash-checklist/cash-checklist.resource';
 import { getClearanceCounts } from '../../../shared/services/consultation-clearance.resource';
-import { fetchClaimsDashboard, useFacilityClaimVisits } from '../../billing-claims.resource';
-import { CLAIM_BUCKETS } from './facility-bills/claim-status';
-import {
-  MetricsCard,
-  MetricsCardHeader,
-  MetricsCardBody,
-  MetricsCardItem,
-} from '../../../service-queues/metrics/metrics-cards/metrics-card.component';
 import PreauthorizationsTab from './preauth/preauthorizations-tab.component';
 import AdmissionRequestsTab from './admissions/admission-requests-tab.component';
 import FacilityBillsV3 from '../v3/facility-bills/facility-bills.component';
-import BillingAndClaimsPatientChart from './billing-and-claims-patient-chart.component';
 import ClaimsStatsDashboard from '../v3/claims-stats-dashboard/claims-stats-dashboard.component';
 import Chart from '../../../dashboard/charts/chart.component';
 import ClaimVisits from './claim-visits/claim-list/claim-visits.component';
@@ -37,7 +24,6 @@ const today = () => new Date().toLocaleDateString('en-CA');
    middle of the row. */
 const TAB_PENDING_CLEARANCE = 0;
 const TAB_FACILITY_BILLS = 1;
-const TAB_SHA_CLAIMS = 2;
 const TAB_PREAUTHORIZATIONS = 3;
 const TAB_ADMISSION_REQUESTS = 4;
 
@@ -80,13 +66,6 @@ const ADMISSIONS_HINT =
   'Patients a clinician has asked to admit at this facility. Admit one to a bed, or start the SHA claim for the inpatient visit it opens.';
 const CHART_HINT = 'Charts showing daily, weekly and monthly claims summary';
 
-/* Said on the two claim tiles, because their number is not the live one. See the comment on
-   claimCounts: the state stored against a claim is the state it was in when its visit was
-   recorded, so anything submitted or closed since still counts here. Open the tile to see
-   where the claims actually stand. */
-const CLAIM_COUNT_HINT =
-  'Counted from the state recorded with each claim, so claims submitted or closed since are still included — this can read high. Open the tile for the live status of each claim.';
-
 /**
  * An explanation hung off a label — a tab's, or a summary tile's.
  *
@@ -124,20 +103,6 @@ let lastSelectedDate: string | null = null;
 // the claim was picked from rather than the first one.
 let lastSelectedTab: number | null = null;
 
-/**
- * Forget the remembered date, tab and bill filters so the dashboard opens fresh. Called
- * when the user leaves the billing route altogether (see BillingRoot) or re-clicks the
- * "Accounting" side-nav link, both of which are a request for a fresh view.
- */
-/**
- * The date the dashboard is currently filtered to, or null when it has been forgotten.
- * The claim page uses it to look up a claim on the day it was being read before falling
- * back to searching the whole location.
- */
-export function rememberedBillingDate(): string | null {
-  return lastSelectedDate;
-}
-
 export function resetBillingDateFilter() {
   lastSelectedDate = null;
   lastSelectedTab = null;
@@ -148,23 +113,12 @@ const BillingClaimsDashboard: React.FC<billingClaimsDashboardProps> = () => {
   const session = useSession();
   const locationUuid = session.sessionLocation?.uuid ?? '';
   const [billingDate, setBillingDate] = useState<string>(() => lastSelectedDate ?? today());
-  const [summaryStartDate, setSummaryStartDate] = useState<string>(() => today());
-  const [summaryEndDate, setSummaryEndDate] = useState<string>(() => today());
-  const [awaiting, setAwaiting] = useState(0);
-  const [cashDue, setCashDue] = useState(0);
+  const [, setAwaiting] = useState(0);
+  const [, setCashDue] = useState(0);
   const [selectedTab, setSelectedTab] = useState(() => lastSelectedTab ?? 0);
-  const [billsDetailsOpen, setBillsDetailsOpen] = useState(false);
-  // Which status bucket the bills tab should open on, with a nonce so clicking the same
-  // tile twice still navigates. The payer is no longer part of it: each payer is its own
-  // dashboard tab now, so `tab` alone says which list a tile means.
-  const [billsNav, setBillsNav] = useState<{ statusKey?: string; nonce: number }>({ nonce: 0 });
   // Which sub-tab to open, with a nonce so repeat clicks still re-navigate.
-  const [clearanceNav, setClearanceNav] = useState<{ key?: string; nonce: number }>({ nonce: 0 });
-  // The SHA claims tab has its own, since it is a separate instance of FacilityBills and
-  // sharing billsNav would send both lists to the same bucket.
-  const [claimsNav, setClaimsNav] = useState<{ statusKey?: string; nonce: number }>({ nonce: 0 });
+  const [clearanceNav] = useState<{ key?: string; nonce: number }>({ nonce: 0 });
   const visitedTabs = useVisitedTabs(selectedTab);
-  const [indicator, setIndicator] = useState<string | null>(null);
 
   useEffect(() => {
     lastSelectedTab = selectedTab;
@@ -177,57 +131,11 @@ const BillingClaimsDashboard: React.FC<billingClaimsDashboardProps> = () => {
     getPayableBills(locationUuid).then((bills) => setCashDue(bills.filter((b) => billBalance(b) > 0).length));
   }, [locationUuid]);
 
-  // The claim tiles count the same claims the SHA claims tab lists, from the state
-  // /claims-visit stores against each one.
-  //
-  // Not the live state, deliberately. A claim's live state comes from claim-preview/provider,
-  // one call per claim — a facility's day is twenty-odd slow round trips to a rate-limited
-  // HIE, and resolving them here spent all of them on these two numbers before the user had
-  // asked to see a claim. That resolution now belongs to the SHA claims tab, which is where
-  // claims are actually read and which only mounts when opened.
-  //
-  // The stored state is what the claim was when its visit was recorded, so a claim submitted
-  // later still reads DRAFT here: these counts can sit high. CLAIM_COUNT_HINT says so on the
-  // tiles, and the tab a tile opens shows the live figure.
-  const { claimVisits, loading: claimVisitsLoading } = useFacilityClaimVisits(locationUuid, billingDate);
-
-  const claimCountsReady = !claimVisitsLoading;
-  const claimCounts = useMemo(() => {
-    const counts: Record<string, number> = {};
-    for (const bucket of CLAIM_BUCKETS) {
-      const statuses = new Set(bucket.statuses.map((s) => s.toUpperCase()));
-      counts[bucket.key] = claimVisits.filter((cv) => {
-        const state = (cv.visitResponse?.workflow_state || '').trim().toUpperCase();
-        return statuses.has(state);
-      }).length;
-    }
-    return counts;
-  }, [claimVisits]);
-
-  const claimTileValue = (bucketKey: string) => (claimCountsReady ? (claimCounts[bucketKey] ?? 0) : 0);
-
-  const claimSummaryDefaults = useMemo(
-    () => ({
-      draft: null,
-      submitted: null,
-      failed_to_submit: null,
-      closed: null,
-      approved: null,
-      rejected: null,
-      in_review: null,
-      sent_back: null,
-      paid: null,
-    }),
-    [],
-  );
-
   const handleDateChange = (value: string) => {
     const next = value || today();
     lastSelectedDate = next;
     setBillingDate(next);
   };
-
-  const closeSummaryModal = () => setIndicator(null);
 
   return (
     <>

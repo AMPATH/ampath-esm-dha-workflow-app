@@ -1,44 +1,10 @@
-import {
-  Button,
-  ComboBox,
-  InlineLoading,
-  Loading,
-  Tag,
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-  TextInput,
-} from '@carbon/react';
+import { ComboBox, InlineLoading, Loading, Tag, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@carbon/react';
 import styles from './claims.component.scss';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import {
-  createClaimsVisit,
-  getServiceType,
-  useBenefitUtilizations,
-  useClientSubBenefits,
-  usePreExistingIntervention,
-  useInterventions,
-  usePatientVisit,
-  usePomsfBalance,
-  updateBillOrderConsentToken,
-  createPreauthRequest,
-  useExistingElectiveIntervention,
-} from './claims.resource';
-import {
-  type BenefitUtilization,
-  type InterventionResults,
-  type ClientSubBenefitResults,
-  type Intervention,
-  type ClientSubBenefit,
-  type PreExistingIntervention,
-  VisitType,
-  type ClaimResult,
-} from './index';
+import { createClaimsVisit, getServiceType, useBenefitUtilizations, useClientSubBenefits, usePreExistingIntervention, useInterventions, usePomsfBalance, updateBillOrderConsentToken, useExistingElectiveIntervention } from './claims.resource';
+import { type Intervention, type ClientSubBenefit, type PreExistingIntervention, VisitType, type ClaimResult } from './index';
 import { addIntervention, checkInterventionExists } from './interventions.resource';
-import { launchWorkspace2, showSnackbar, useConfig, useSession, useVisit, Visit } from '@openmrs/esm-framework';
+import { launchWorkspace2, showSnackbar, useConfig, useSession, useVisit } from '@openmrs/esm-framework';
 import { useTranslation } from 'react-i18next';
 import { useProviderClaimPreview } from '../billing/billing-claims.resource';
 import { getConsentToken as getVisitConsentToken } from '../shared/services/claims.resource';
@@ -103,16 +69,6 @@ const ClaimsComponent: React.FC<ClaimsComponentProps> = ({
   const { sessionLocation } = useSession();
 
   const { pmfSchemeNames } = useConfig<ConfigObject>();
-
-  const handleAddPreauthRequest = async () => {
-    // await createPreauthRequest();
-  }
-
-  const generatePreauthRequestPayload = () => {
-    return {
-
-    }
-  }
 
   const loadedConsentToken = useMemo(() => {
     if (activeVisit) {
@@ -511,7 +467,7 @@ const ClaimsComponent: React.FC<ClaimsComponentProps> = ({
       if (interventionExists || interventionExistsInProviderPreview) {
         onAddIntervention(mapIntervention(selectedIntervention), selectedSubBenefitCode);
       } else {
-        const intervention = await addIntervention(consentToken, selectedIntervention.code, sessionLocation?.uuid);
+        await addIntervention(consentToken, selectedIntervention.code, sessionLocation?.uuid);
         onAddIntervention(mapIntervention(selectedIntervention), selectedSubBenefitCode);
       }
 

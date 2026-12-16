@@ -1,69 +1,21 @@
 import { Order } from '@openmrs/esm-patient-common-lib';
-import { act, useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Controller, useForm, useWatch } from 'react-hook-form';
 import { createValidationSchema, type CreateOrderBillFormSchema } from './schema';
 import { isShaPaymentModeUuid } from '../../../registry/insurance-payment-mode.util';
-import {
-  ExtensionSlot,
-  FetchResponse,
-  OpenmrsResource,
-  ResponsiveWrapper,
-  showSnackbar,
-  useConfig,
-  useDebounce,
-  useLayoutType,
-  useSession,
-  useVisit,
-  Workspace2,
-  type Workspace2DefinitionProps,
-} from '@openmrs/esm-framework';
+import { ExtensionSlot, FetchResponse, ResponsiveWrapper, showSnackbar, useConfig, useDebounce, useLayoutType, useSession, useVisit, Workspace2, type Workspace2DefinitionProps } from '@openmrs/esm-framework';
 import { useTranslation } from 'react-i18next';
-import {
-  Column,
-  FilterableMultiSelect,
-  Select,
-  SelectItem,
-  Form,
-  FormGroup,
-  Stack,
-  TextInput,
-  InlineNotification,
-  ButtonSet,
-  Button,
-  InlineLoading,
-  Search,
-  Layer,
-  Tile,
-  FormLabel,
-  Toggle,
-} from '@carbon/react';
+import { Column, Select, SelectItem, Form, FormGroup, Stack, TextInput, InlineNotification, ButtonSet, Button, InlineLoading, Search, Layer, Tile, FormLabel, Toggle } from '@carbon/react';
 import styles from './create-order-bill-form.scss';
 import React from 'react';
 import classNames from 'classnames';
-import {
-  createBillLineItem,
-  createOrderBillInHie,
-  createPatientBill,
-  removePatientBill,
-  updatePatientBill,
-  useActiveVisitBills,
-  useBillableItems,
-  useCashPoint,
-  useDrugFormulations,
-  useInventoryBatches,
-  useLocationAttributes,
-  useOrderBillableItems,
-  usePatientBills,
-  usePatientIdentifiers,
-} from './create-order-bill-form.resource';
+import { createBillLineItem, createOrderBillInHie, createPatientBill, removePatientBill, useActiveVisitBills, useCashPoint, useDrugFormulations, useInventoryBatches, useLocationAttributes, useOrderBillableItems, usePatientIdentifiers } from './create-order-bill-form.resource';
 import { resolveInventoryItem } from './inventory-item';
-import { generateUpdateBillLineItems } from '../../utils';
 import { IdentifierTypesUuids } from '../../../resources/identifier-types';
 import { type ConfigObject } from '../../../config-schema';
 import { ClientSubBenefit, VisitType, type ClaimIntervention } from '../../../claims';
 import { getConsentToken, getPaymentMode, getServiceType } from '../../../shared/services/claims.resource';
-import { useProviderClaimPreview } from '../../billing-claims.resource';
 import { VisitTypeUuids } from '../../../shared/constants/visit-types';
 import EligibilityTags from '../../../registry/eligibility/eliigibility-tags/eligibility-tags';
 import SendToQueueModal from '../../../registry/modal/send-to-triage/send-to-queue.modal';
@@ -114,7 +66,7 @@ const CreateOrderBillForm: React.FC<Workspace2DefinitionProps<CreateOrderBillFor
   });
   const { isDrug, requiresBatch, lockedBatchNumber } = inventoryItem;
   const { isLoadingDrugFormulations, drugFormulations } = useDrugFormulations(order?.drug?.display, isDrug);
-  const { lineItems, isLoading: isLoadingOrderBillItems } = useOrderBillableItems(
+  const { lineItems } = useOrderBillableItems(
     sessionLocation?.sessionLocation?.uuid,
     drugUuid,
   );
@@ -124,16 +76,11 @@ const CreateOrderBillForm: React.FC<Workspace2DefinitionProps<CreateOrderBillFor
     sessionLocation?.sessionLocation?.uuid,
   );
   const [switchDrug, setSwitchDrug] = useState(false);
-  const { claimVisit, isLoading: isLoadingClaimVisits } = useProviderClaimPreview(
-    getConsentToken(activeVisit),
-    sessionLocation?.sessionLocation?.uuid,
-  );
   const patientUuid = order?.patient?.uuid;
   const conceptUuid = order?.concept?.uuid;
   const {
     nonSHAPaymentModes,
     consultationBillableServiceNames,
-    subBenefitCodesWithHiddenClaimWidget,
     startClaimVisitLocationAttributeUuid,
     shaPaymentModes,
   } = useConfig<ConfigObject>();
@@ -190,7 +137,6 @@ const CreateOrderBillForm: React.FC<Workspace2DefinitionProps<CreateOrderBillFor
   });
 
   const selectedServicePrice = watch('unitPrice');
-  const selectedBatchNumber = watch('batchNumber');
   const selectedSwitchedDrug = watch('switchedDrug');
 
   const hasAppliedDefaultBillableItem = useRef(false);
@@ -341,16 +287,6 @@ const CreateOrderBillForm: React.FC<Workspace2DefinitionProps<CreateOrderBillFor
     }
   }, [initialUnitPriceUuid, selectedServicePrice, setValue]);
 
-  const showClaimWidget = useMemo(() => {
-    if (!isLoadingClaimVisits && claimVisit) {
-      if ('error' in claimVisit) {
-        return false;
-      }
-      return claimVisit.interventions.some((i) => !subBenefitCodesWithHiddenClaimWidget.includes(i.sub_benefit_code));
-    }
-    return false;
-  }, [claimVisit, isLoadingClaimVisits]);
-
   const visitType: VisitType = useMemo(() => {
     if (activeVisit) {
       const visitTypeUuid = activeVisit?.visitType?.uuid;
@@ -383,7 +319,6 @@ const CreateOrderBillForm: React.FC<Workspace2DefinitionProps<CreateOrderBillFor
 
   const handleFormSubmit = async (data) => {
     const unitPriceTxt = data?.unitPrice;
-    const serviceUuid = unitPriceTxt?.split('#')[0];
     const servicePriceUuid = unitPriceTxt?.split('#')[1];
     const cashPointUuid = data?.cashPoint;
     const price = servicePrices?.find((service) => service.uuid === servicePriceUuid)?.price || 0;

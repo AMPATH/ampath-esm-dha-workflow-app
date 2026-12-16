@@ -1,23 +1,7 @@
-import { type Encounter, fhirBaseUrl, FHIRResource, openmrsFetch, restBaseUrl } from '@openmrs/esm-framework';
+import { type Encounter, fhirBaseUrl, openmrsFetch, restBaseUrl } from '@openmrs/esm-framework';
 import { useMemo } from 'react';
 import useSWR from 'swr';
-import {
-  type AdmitPatientDto,
-  type AdmittedListData,
-  type AssignBedToPatientDto,
-  type BedLayout,
-  type BedSwapDto,
-  type CancelAdmissionDto,
-  type DischargePatientDto,
-  type Disposition,
-  type FacilityBillsEncounterResponse,
-  type FacilityEncounterBill,
-  type FhirEncounterBundle,
-  type TransferPatientDto,
-  type UnAssignBedDto,
-  type AdmissionLocationData,
-  type AwaitingDischargePatientList,
-} from './types';
+import { type AdmitPatientDto, type AssignBedToPatientDto, type BedLayout, type CancelAdmissionDto, type DischargePatientDto, type FacilityBillsEncounterResponse, type FacilityEncounterBill, type FhirEncounterBundle, type UnAssignBedDto, type AdmissionLocationData, type AwaitingDischargePatientList } from './types';
 import { getEtlBaseUrl } from '../shared/utils/get-base-url';
 
 const customRep =
@@ -103,21 +87,6 @@ export async function getAdmissionLoactionData(locationUuid: string): Promise<Ad
   return result ?? null;
 }
 
-export async function getAdmissionRequests(locationUuid: string): Promise<Disposition[]> {
-  const admissionRep =
-    'custom:(dispositionLocation,dispositionType,disposition,dispositionEncounter:full,patient:(uuid,identifiers,voided,person:(uuid,display,gender,age,birthdate,birthtime,preferredName,preferredAddress,dead,deathDate)),dispositionObsGroup,visit)';
-  const params = {
-    v: admissionRep,
-    dispositionLocation: locationUuid,
-    dispositionType: 'ADMIT,TRANSFER',
-  };
-  const queryString = new URLSearchParams(params).toString();
-  const admissionRequestUrl = `${restBaseUrl}/emrapi/inpatient/request?${queryString}`;
-  const response = await openmrsFetch(admissionRequestUrl);
-  const result = await response.json();
-  return result.results ?? null;
-}
-
 export async function fetchFacilityAdmissionRequests(locationUuid: string): Promise<[]> {
   const etlBaseUrl = await getEtlBaseUrl();
   const admissionRequestsUrl = `${etlBaseUrl}/admissions/requests?locationUuid=${locationUuid}`;
@@ -161,11 +130,6 @@ export async function cancelAdmissionRequest(cancelAdmissionDto: CancelAdmission
   return postRequest(cancelAdmissionUrl, cancelAdmissionDto);
 }
 
-export async function bedSwapRequest(bedSwapDto: BedSwapDto) {
-  const cancelAdmissionUrl = `${restBaseUrl}/encounter`;
-  return postRequest(cancelAdmissionUrl, bedSwapDto);
-}
-
 export async function dischargePatientFromWard(dischargePatientDto: DischargePatientDto) {
   const cancelAdmissionUrl = `${restBaseUrl}/encounter`;
   return postRequest(cancelAdmissionUrl, dischargePatientDto);
@@ -181,10 +145,6 @@ export async function unassignBed(unAssignBedDto: UnAssignBedDto) {
     method: 'DELETE',
   });
   return true;
-}
-export async function admitPatientElseWhere(transferPatientDto: TransferPatientDto) {
-  const transferUrl = `${restBaseUrl}/encounter`;
-  return postRequest(transferUrl, transferPatientDto);
 }
 /** `encounterTypeUuid` and `locationUuid` may be comma-separated lists: FHIR matches any of them. */
 export async function getDichargedEncounters(
@@ -223,14 +183,6 @@ export async function fetchLocationDetails(locationUuid: string) {
   const resp = await openmrsFetch(locationDetailsUrl);
   const data = await resp.json();
   return data ?? [];
-}
-
-export async function fetchAdmittedPatients(locationUuid: string): Promise<AdmittedListData[]> {
-  const etlBaseUrl = await getEtlBaseUrl();
-  const admittedListUrl = `${etlBaseUrl}/admissions/admitted?locationUuid=${locationUuid}`;
-  const resp = await openmrsFetch(admittedListUrl);
-  const data = await resp.json();
-  return data.results ?? [];
 }
 
 export async function fetchPatientsAwaitingDischarge(locationUuid: string): Promise<AwaitingDischargePatientList[]> {

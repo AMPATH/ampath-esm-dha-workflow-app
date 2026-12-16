@@ -1,4 +1,4 @@
-import { Modal, ModalBody, SelectItem, Select, TextInput, Button } from '@carbon/react';
+import { Modal, ModalBody, SelectItem, Select, TextInput } from '@carbon/react';
 import React, { useState } from 'react';
 import styles from './create-queue.modal.scss';
 import { useSession, showSnackbar } from '@openmrs/esm-framework';

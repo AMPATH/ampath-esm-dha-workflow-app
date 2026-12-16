@@ -3,20 +3,7 @@ import { type PatientPayment, type PatientFacilityBillDetails, type ClaimsVisit 
 import styles from './bill-details.scss';
 import SectionHeading from '../../shared/section-heading.component';
 import { formatKes, humanize, payerTagType } from '../../../v2/shared/table-format';
-import {
-  Button,
-  OverflowMenu,
-  OverflowMenuItem,
-  RadioButton,
-  RadioButtonGroup,
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-  Tag,
-} from '@carbon/react';
+import { Button, Table, TableBody, TableCell, TableHead, TableHeader, TableRow, Tag } from '@carbon/react';
 import { ExtensionSlot, formatDate, parseDate, showSnackbar, useConfig } from '@openmrs/esm-framework';
 import BillItemPaymentModal from '../modals/bill-item-payment/bill-item-payment.modal';
 import AddClaimLineModal from '../modals/add-claim-line/add-claim-line.modal';
@@ -49,8 +36,6 @@ interface billDetailsProps {
   alreadyBilledServiceNames?: string[];
   onBillItemsAdded?: () => void;
 }
-
-type BillingScope = 'OPD' | 'INPATIENT';
 const BillDetails: React.FC<billDetailsProps> = ({
   patientBillDetails,
   patientPayments,

@@ -155,46 +155,6 @@ export async function sendClaimsOTP(patientId: string, locationUuid: string, int
   return data;
 }
 
-/**
- * Pre-visit OTP authorize (elective). Kept for v2 Raise workspace imports.
- * Prefer `authorizeElectivePreauthWithOtp` from elective-authorize.resource for new code.
- */
-export async function authorizeClaimsWithOtp(params: {
-  patientId: string;
-  otp: string;
-  interventions: string[];
-  serviceType: string;
-  locationUuid: string;
-  beneficiaryContactId?: string;
-}): Promise<{ token?: string; guid?: string; status?: string; [key: string]: unknown }> {
-  const hieBaseUrl = await getHieBaseUrl();
-  const url = `${hieBaseUrl}/claims-authorize`;
-  const body: Record<string, unknown> = {
-    patient_id: params.patientId,
-    otp: params.otp,
-    interventions: params.interventions,
-    service_type: params.serviceType,
-    locationUuid: params.locationUuid,
-  };
-  if (params.beneficiaryContactId) {
-    body.beneficiary_contact_id = params.beneficiaryContactId;
-  }
-  const response = await openmrsFetch(url, {
-    method: 'POST',
-    headers: {
-      Accept: 'application/json',
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify(body),
-  });
-  const data = await response.json();
-  if (!response.ok) {
-    const errorText = data?.message || 'Failed to authorize';
-    throw new Error(`Request failed with ${response.status}: ${errorText}`);
-  }
-  return data ?? {};
-}
-
 export async function getBiometrictsRequestUrl(
   patient: HieClient,
   locationUuid: string,
@@ -256,20 +216,6 @@ export async function getWorkstationId(): Promise<BiometricsStatus> {
     return await response.json();
   } finally {
     clearTimeout(timeout);
-  }
-}
-
-/**
- * Probe whether the biometric workstation agent is set up on this machine.
- * Returns true only if the local agent (localhost:18065) responds in time.
- * Never throws — safe to call to decide whether to offer biometric capture.
- */
-export async function isBiometricWorkstationAvailable(): Promise<boolean> {
-  try {
-    const workstation = await getWorkstationId();
-    return Boolean(workstation?.workstationID);
-  } catch {
-    return false;
   }
 }
 

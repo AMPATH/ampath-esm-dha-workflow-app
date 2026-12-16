@@ -3,23 +3,6 @@ export type FacilityBillsDto = {
   billingDate: string;
 };
 
-export type FacilityBillsResponse = {
-  results: FacilityBill[];
-};
-export type FacilityBill = {
-  patient_name: string;
-  cash_point: string;
-  bill_date: string;
-  paid_status: string;
-  patient_uuid: string;
-};
-
-export type PatientFacilityBillsDto = {
-  locationUuid: string;
-  billingDate: string;
-  patientUuid: string;
-};
-
 export type PatientFacilityBillDetails = {
   bill_uuid: string;
   receipt_number: string;
@@ -60,15 +43,6 @@ export type PatientFacilityBillDetails = {
   requires_optical_preauth?: boolean | number | string;
   protocal_code?: string;
 };
-
-export type PatientFacilityBillDetailsResponse = {
-  results: PatientFacilityBillDetails[];
-};
-
-export enum BillingView {
-  Bills = 'BILLS',
-  BillDetails = 'Details',
-}
 
 export type ClaimVisitsDto = {
   locationUuid?: string;
@@ -235,11 +209,6 @@ export type ClaimVisitReponse = {
   visitResponse: ClaimsVisit;
 };
 
-export type ProviderClaimPreviewDto = {
-  consentToken: string;
-  locationUuid: string;
-};
-
 export type PatientPaymentsDto = {
   billingDate: string;
   patientUuid: string;
@@ -257,32 +226,6 @@ export type PatientPayment = {
   amount_tendered: number;
   payment_time: string;
   payment_mode: string;
-};
-
-export type PatientPaymentReponse = {
-  results: PatientPayment[];
-};
-
-export type BillPaymentDto = {
-  instanceType: string; // paymentModeUuid
-  amountTendered: number;
-  amount: number;
-};
-
-export type BillPaymentResponse = {
-  uuid: string;
-  instanceType: {
-    uuid: string;
-    name: string;
-    description: string;
-    retired: boolean;
-  };
-  attributes: [];
-  amount: number;
-  amountTendered: number;
-  dateCreated: number;
-  voided: boolean;
-  resourceVersion: string;
 };
 
 export type AddClaimLineDto = {
@@ -305,12 +248,6 @@ export type AddProtocalDto = {
   protocolCode: string;
   /** Best-effort; hie-saf may not forward yet */
   preauthCode?: string;
-};
-
-export type RemoveClaimLineDto = {
-  consentToken: string;
-  lineGuid: string;
-  locationUuid: string;
 };
 
 export type CloseClaimDto = {
@@ -376,29 +313,6 @@ export type AddClaimDiagnosisDto = {
   practitionerRegulationBody: string;
 };
 
-// Switch the claim's current intervention to another eligible one (not
-// restricted to the same sub-benefit). `retainBillItems` aligns with
-// VisitIntervention.switched_lines_retained; `billFrom` / `billTo` are the
-// bill-period date range (ISO `YYYY-MM-DD`) used only when bill items are
-// retained (empty strings otherwise).
-// TODO(backend): `billedAmount` is not yet confirmed against the
-// `/interventions/switch` contract (that route itself is still a backend
-// TODO — see switchClaimIntervention). It's the selected service type's
-// SHA-tariff price. Confirm the field name/acceptance with the backend
-// before this ships. The OpenMRS order for the switch is created only
-// *after* this call succeeds (see switch-intervention.workspace.tsx), so
-// there is no order number to attach to this DTO at submit time.
-export type SwitchInterventionDto = {
-  consentToken: string;
-  existingInterventionCode: string;
-  newInterventionCode: string;
-  retainBillItems: boolean;
-  billFrom: string;
-  billTo: string;
-  locationUuid: string;
-  billedAmount: string;
-};
-
 export type PatientBillVisit = {
   visit_id: string;
   patient_id: string;
@@ -407,22 +321,6 @@ export type PatientBillVisit = {
   visit_uuid: string;
   visit_type: string;
   consent_token: string;
-};
-
-export type ClaimsDashboardStatsDataResp = {
-  result: ClaimsDashboardStatsData;
-};
-
-export type ClaimsDashboardStatsData = {
-  draft: number | null;
-  submitted: number | null;
-  failed_to_submmit: number | null;
-  closed: number | null;
-  approved: number | null;
-  rejected: number | null;
-  in_review: number | null;
-  sent_back: number | null;
-  paid: number | null;
 };
 
 export enum ClaimProviderStatus {

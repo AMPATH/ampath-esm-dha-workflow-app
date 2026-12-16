@@ -4,22 +4,11 @@ import styles from './emergency.scss';
 import { ComboBox, Dropdown, InlineLoading, TextArea } from '@carbon/react';
 import EmergencyOtpComponent from './otp-component';
 import { type HieClient } from '../types';
-import {
-  fetchEmergencyInterventions,
-  fetchEmergencyProtocals,
-  fetchProviders,
-  sendEmergencyClaimIdentified,
-} from './emergency.resource';
+import { fetchEmergencyInterventions, fetchEmergencyProtocals, fetchProviders } from './emergency.resource';
 import { type Intervention } from 'src/claims';
 import { showSnackbar, useSession } from '@openmrs/esm-framework';
-import {
-  type EmergencyProtocol,
-  generateReferenceNumber,
-  getAbbreviation,
-  type EmergencyFormData,
-  type Provider,
-} from './type';
-import { type ServicePrice, type CashPoint, type BillableService, type PayableBillableService } from 'src/shared/types';
+import { type EmergencyProtocol, getAbbreviation, type EmergencyFormData, type Provider } from './type';
+import { type ServicePrice, type CashPoint, type BillableService } from 'src/shared/types';
 import { type Bill } from 'src/billing/types';
 
 import { fetchCashPoints } from '../../shared/services/billing.resource';
@@ -50,7 +39,7 @@ const EmergencySlotComponent: React.FC<EmergencySlotComponentProps> = ({
   const BROUGHT_BY = ['RELATIVE', 'UNKNOWN', 'SAMARITAN', 'PARAMEDICS'];
   const [otpVerified, setOtpVerified] = useState(false);
   const [otp, setOtp] = useState('');
-  const [errors, setErrors] = useState({
+  const [errors] = useState({
     modeOfArrival: false,
     broughtBy: false,
     intervention: false,
@@ -66,7 +55,7 @@ const EmergencySlotComponent: React.FC<EmergencySlotComponentProps> = ({
   const [servicePrices, setServicePrices] = useState<ServicePrice[]>([]);
   const [selectedServicePrice, setSelectedServicePrice] = useState<ServicePrice | null>(null);
   const userPickedService = useRef(false);
-  const [patientBills, setPatientBills] = useState<Bill[]>([]);
+  const [patientBills] = useState<Bill[]>([]);
   const [protocals, setProtocols] = useState<EmergencyProtocol[]>([]);
   const [protocolsLoading, setProtocolsLoading] = useState(false);
   const [selectedProtocol, setSelectedProtocol] = useState<EmergencyProtocol | null>(null);
@@ -237,14 +226,6 @@ const EmergencySlotComponent: React.FC<EmergencySlotComponentProps> = ({
     setProviders(res?.results ?? []);
   };
 
-  const getProtocols = async () => {
-    if (selectedIntervention?.code && locationUuid) {
-      const res = await fetchEmergencyProtocals(selectedIntervention.code, locationUuid);
-      setProtocols(res?.results ?? []);
-      setSelectedProtocol(null);
-    }
-  };
-
   const handleInterventionChange = (item: any) => {
     if (item) {
       setSelectedIntervention(item.selectedItem);
@@ -285,19 +266,6 @@ const EmergencySlotComponent: React.FC<EmergencySlotComponentProps> = ({
     setSelectedServicePrice(null);
     setFilteredBillableServices(outpatientServices);
     setServicePrices(outpatientServicePrices);
-  }
-
-  function generateServiceTypesList(billableServices: BillableService[]) {
-    const sp: ServicePrice[] = [];
-    for (let bs of billableServices) {
-      if (bs.servicePrices) {
-        const servicePrices = bs.servicePrices;
-        for (let servicePrice of servicePrices) {
-          sp.push(servicePrice);
-        }
-      }
-    }
-    setServicePrices(sp);
   }
 
   const selectInputText = (e: React.FocusEvent<HTMLElement>) => {

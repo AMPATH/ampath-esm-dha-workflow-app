@@ -18,7 +18,6 @@ import {
   type SummarySources,
   type SummaryVisit,
 } from './discharge-summary.model';
-import dayjs from 'dayjs';
 
 const VISIT_REP =
   'custom:(uuid,startDatetime,stopDatetime,visitType:(uuid),encounters:(uuid,encounterDatetime,voided,' +

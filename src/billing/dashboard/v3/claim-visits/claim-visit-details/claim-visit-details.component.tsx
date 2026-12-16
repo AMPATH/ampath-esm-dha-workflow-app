@@ -1,19 +1,13 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import styles from './claim-visit-details.component.scss';
 import SectionHeading from '../../shared/section-heading.component';
-import {
-  type PatientFacilityBillDetails,
-  type ClaimsVisit,
-  ApplicableDocumentType,
-  type ClaimVisitReponse,
-  type ClaimVisitsDto,
-} from '../../types';
+import { type PatientFacilityBillDetails, type ClaimsVisit, type ClaimVisitReponse, type ClaimVisitsDto } from '../../types';
 import ClaimInvoiceDetails from '../claim-invoice-details/claim-invoice-details.component';
 import ClaimInterventionDetails from '../claim-intervention-details/claim-intervention-details.component';
 import ClaimDiagnosisDetails from '../claim-diagnosis-details/claim-diagnosis-details.component';
 import { formatDate, launchWorkspace2, parseDate, showSnackbar, useVisit } from '@openmrs/esm-framework';
 import { useTranslation } from 'react-i18next';
-import { Button, InlineLoading, InlineNotification } from '@carbon/react';
+import { Button, InlineNotification } from '@carbon/react';
 import CloseClaimModal from '../modal/close-claim/close-claim.modal';
 import SubmitClaimModal from '../modal/submit-claim/submit-claim.modal';
 import {
@@ -76,7 +70,7 @@ const ClaimVisitDetails: React.FC<claimVisitDetailsProps> = ({
   const [principalContributor, setPrincipalContributor] = useState<HieClient | null>(null);
   const [claimPatient, setClaimPatient] = useState<HieClient | null>(null);
   const [claimVisits, setClaimVisits] = useState<ClaimVisitReponse[]>();
-  const [loading, setLoading] = useState<boolean>(false);
+  const [, setLoading] = useState<boolean>(false);
 
   async function getFacilityClaimVisits() {
     setLoading(true);
@@ -223,30 +217,9 @@ const ClaimVisitDetails: React.FC<claimVisitDetailsProps> = ({
     handleCloseClaimModal();
     invalidateProviderClaimPreview();
   }
-  function handleAddDoctor() {
-    setShowAddDoctorModal(true);
-  }
   function handleCloseAddDoctorModal() {
     setShowAddDoctorModal(false);
   }
-
-  const handleAddAttachment = () => {
-    launchWorkspace2('upload-intervention-attachments-workspace', {
-      consentToken: claimsVisit.authorization_code,
-      patientUuid: '10',
-      claimInterventions: claimsVisit.interventions,
-      bill: patientBillDetails,
-    });
-  };
-
-  const handleGenerateAttachment = () => {
-    launchWorkspace2('generate-intervention-attachments-workspace', {
-      consentToken: claimsVisit.authorization_code,
-      patientUuid: '10',
-      claimInterventions: claimsVisit.interventions,
-      bill: patientBillDetails,
-    });
-  };
 
   // Same gates as v2: content edits only while claim is DRAFT / DRAFT_RESUBMIT and not refreshing.
   const canSwitchIntervention = canEditClaimContent(claimsVisit.workflow_state) && !claimRefreshing;
