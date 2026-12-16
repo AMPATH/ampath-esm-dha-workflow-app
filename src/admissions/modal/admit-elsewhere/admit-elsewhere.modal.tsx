@@ -1,9 +1,9 @@
 import { ComboBox, Modal, ModalBody, Select, SelectItem, TextArea } from '@carbon/react';
 import React, { useMemo, useRef, useState } from 'react';
 import styles from './admit-elsewhere.modal.scss';
-import { Location, Patient, showSnackbar, useLocations, useSession, Visit } from '@openmrs/esm-framework';
+import { Location, Patient, showSnackbar, useConfig, useLocations, useSession, Visit } from '@openmrs/esm-framework';
 import { AdmitPatientDto } from '../../types';
-import { AdmissionConcepts, AdmissionEncounterTypeUuids } from '../../constants';
+import { type ConfigObject } from '../../../config-schema';
 import { admitPatientElseWhere } from '../../admissions.resource';
 interface AdmitElsewhereModalProps {
   open: boolean;
@@ -22,6 +22,7 @@ const AdmitElsewhereModal: React.FC<AdmitElsewhereModalProps> = ({
   const [transferLocation, setTransferLocation] = useState<string>();
   const locations = useLocations();
   const session = useSession();
+  const { adt } = useConfig<ConfigObject>();
   const userLocation = session.sessionLocation;
   const reasonRef = useRef<string>();
   const locationsOptions = useMemo(() => generateLocationOption(), [locations]);
@@ -86,23 +87,23 @@ const AdmitElsewhereModal: React.FC<AdmitElsewhereModalProps> = ({
     return {
       patient: patient.uuid,
       encounterType: {
-        uuid: AdmissionEncounterTypeUuids.TRANSFER_REQUEST_ENCOUNTER_TYPE_UUID,
+        uuid: adt.encounterTypes.transferRequest,
       },
       location: userLocation.uuid,
       obs: [
         {
-          concept: AdmissionConcepts.INPATIENT_DISPOSITION_CONSTRUCT_UUID,
+          concept: adt.concepts.dispositionConstruct,
           groupMembers: [
             {
-              concept: AdmissionConcepts.INTERNAL_TRANSFER_LOCATION_UUID,
+              concept: adt.concepts.internalTransferLocation,
               value: transferLocation,
             },
             {
-              concept: AdmissionConcepts.INPATIENT_PATIENT_DISPOSITION_UUID,
-              value: AdmissionConcepts.TRANSFER_OUT_UUID,
+              concept: adt.concepts.patientDisposition,
+              value: adt.concepts.transferOut,
             },
             {
-              concept: AdmissionConcepts.CLINICAL_NOTES_UUID,
+              concept: adt.concepts.clinicalNotes,
               value: reasonRef.current,
             },
           ],

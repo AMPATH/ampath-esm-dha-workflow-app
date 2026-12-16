@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState, useCallback } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import styles from './admissions-dashboard.component.scss';
 import StatCard from '../shared/ui/stat-card/stat-card.component';
 import AgregateStatCard from '../shared/ui/aggregate-stat-card/aggregate-stat-card';
@@ -11,7 +11,9 @@ import {
   getAdmittedPatientsData,
   getDichargedEncounters,
   fetchFacilityAdmissionRequests,
-  useActiveVisitEncounterUuids,
+  fetchPatientsAwaitingDischarge,
+  acrossLocations,
+  useAdmissionLocationScope,
 } from './admissions.resource';
 import {
   type Disposition,
@@ -21,10 +23,10 @@ import {
   type FhirEncounterBundle,
   type FacilityEncounterBill,
   type FacilityAdmissionRequest,
+  type AwaitingDischargePatientList,
 } from './types';
 import AdmittedPatientsList from './admitted-list/admitted-patients-list';
 import AdmissionsRequestList from './admission-request-list/admission-request-list';
-import { AdmissionEncounterTypeUuids } from './constants';
 import DischargedList from './discharged-list/discharged-list';
 import AwaitingDischargeList from './awaiting-discharge-list/awaiting-discharge-list';
 import { type ConfigObject } from '../config-schema';
@@ -33,6 +35,7 @@ import FacilityAndWorkerSlot from '../shared/ui/facility-worker-slot/facility-wo
 import LiveStatus from '../shared/ui/live-status/live-status.component';
 import AdmittedList from './bed-assigment-request/bed-assignment-request-list';
 import BedAssignmentRequestList from './bed-assigment-request/bed-assignment-request-list';
+import ConfiguredUuidWarning from './config/configured-uuid-warning.component';
 
 /** Index of the Admitted tab, opened from the Beds tile's "View admitted" link. */
 const TAB_ADMITTED = 1;
@@ -44,15 +47,17 @@ const AdmissionsDashboard: React.FC = () => {
   const [admittedPatientsData, setAdmittedPatientsData] = useState<BedLayout[]>([]);
   const [facilityBills, setFacilityBills] = useState<FacilityEncounterBill[]>([]);
   const [dischargeEncounterBundle, setDischargeEncounterBundle] = useState<FhirEncounterBundle>();
-  const [awaitingDischargeEncounterBundle, setAwaitingDischargeEncounterBundle] = useState<FhirEncounterBundle>();
+  const [awaitingDischargePatients, setAwaitingDischargePatients] = useState<AwaitingDischargePatientList[]>([]);
   const [loading, setLoading] = useState<boolean>(false);
   const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
   const [refreshFailed, setRefreshFailed] = useState(false);
   const [selectedTab, setSelectedTab] = useState(0);
   const session = useSession();
   const locationUuid = session.sessionLocation.uuid;
-  const { maternityDischargeEncounterTypeUuid } = useConfig<ConfigObject>();
-  const { activeVisitEncounterUuids } = useActiveVisitEncounterUuids(locationUuid);
+  const { maternityDischargeEncounterTypeUuid, adt } = useConfig<ConfigObject>();
+  // The login location is the hospital; patients are admitted to its wards (child locations). Every count covers both.
+  const { locationUuids } = useAdmissionLocationScope(locationUuid, adt.includeChildLocations, adt.childLocationDepth);
+  const scopeKey = locationUuids.join(',');
   const sortedDischargeEncounters = useMemo(() => generateDischargeEncounters(), [dischargeEncounterBundle]);
 
   const getPatient = (patients: Patient[]) => {
@@ -61,45 +66,20 @@ const AdmissionsDashboard: React.FC = () => {
     }
   };
 
-  const { awaiting, admitted } = useMemo(() => {
-    if (admittedPatientsData && awaitingDischargeEncounterBundle) {
-      const fhirEntries = awaitingDischargeEncounterBundle.entry;
-      let patientUuids = [];
-      if (fhirEntries) {
-        fhirEntries.forEach((fe) => {
-          const resource = fe.resource;
-          if (resource && resource.resourceType === 'Encounter') {
-            const subject = resource.subject.reference.split('/');
-            const patientUuid = subject[1];
-            patientUuids.push(patientUuid);
-          }
-        });
-      }
-
-      const awaiting = admittedPatientsData.filter((p) => patientUuids.includes(getPatient(p.patients)?.uuid));
-      const admitted = admittedPatientsData.filter((p) => !patientUuids.includes(getPatient(p.patients)?.uuid));
-
-      return {
-        awaiting,
-        admitted,
-      };
-    }
+  // A patient is awaiting discharge exactly when they are on the Awaiting Discharge list (same source as that tab),
+  // so every admitted patient shows in one tab only.
+  const { admitted } = useMemo(() => {
+    const awaitingPatientUuids = new Set(awaitingDischargePatients.map((p) => p.person_uuid));
     return {
-      awaiting: [],
-      admitted: [],
+      admitted: (admittedPatientsData ?? []).filter((p) => !awaitingPatientUuids.has(getPatient(p.patients)?.uuid)),
     };
-  }, [admittedPatientsData, awaitingDischargeEncounterBundle]);
+  }, [admittedPatientsData, awaitingDischargePatients]);
 
   useEffect(() => {
-    fetchData();
-  }, [locationUuid]);
-
-  useEffect(() => {
-    if (activeVisitEncounterUuids.length > 0) {
-      getAwaitingDischargeEncounters();
-      getDisachargedEncounters();
+    if (scopeKey) {
+      fetchData();
     }
-  }, [activeVisitEncounterUuids]);
+  }, [scopeKey]);
 
   const fetchData = async () => {
     setLoading(true);
@@ -108,7 +88,7 @@ const AdmissionsDashboard: React.FC = () => {
       getDashboardData(),
       getAdmissionRequests(),
       getFacilityEncounterBills(),
-      getAwaitingDischargeEncounters(),
+      getAwaitingDischargePatients(),
       getAdmittedPatients(),
       getDisachargedEncounters(),
     ]);
@@ -133,28 +113,15 @@ const AdmissionsDashboard: React.FC = () => {
     setAdmittedPatientsData(res);
     setLoading(false);
   };
-  const getAwaitingDischargeEncounters = useCallback(async () => {
-    const res = await getDichargedEncounters(maternityDischargeEncounterTypeUuid, locationUuid);
+  const getAwaitingDischargePatients = async () => {
+    const rows = await acrossLocations(locationUuids, fetchPatientsAwaitingDischarge, (r) => r.person_uuid);
+    setAwaitingDischargePatients(rows);
+  };
 
-    if (res && res.entry) {
-      const filteredEntries = res.entry.filter((entry) => {
-        const resource = entry.resource;
-        return resource && resource.resourceType === 'Encounter' && activeVisitEncounterUuids.includes(resource.id);
-      });
-      setAwaitingDischargeEncounterBundle({
-        ...res,
-        entry: filteredEntries,
-        total: filteredEntries.length,
-      });
-    } else {
-      setAwaitingDischargeEncounterBundle(res);
-    }
-  }, [maternityDischargeEncounterTypeUuid, locationUuid, activeVisitEncounterUuids]);
-
-  const getDisachargedEncounters = useCallback(async () => {
-    const res = await getDichargedEncounters(AdmissionEncounterTypeUuids.DISCHARGE_ENCOUNTER_TYPE_UUID, locationUuid);
+  const getDisachargedEncounters = async () => {
+    const res = await getDichargedEncounters(adt.encounterTypes.discharge, scopeKey);
     setDischargeEncounterBundle(res);
-  }, [locationUuid, activeVisitEncounterUuids]);
+  };
   function generateDischargeEncounters(): FhirEncounter[] {
     if (dischargeEncounterBundle && dischargeEncounterBundle.entry) {
       const fhirEntries = dischargeEncounterBundle.entry ?? [];
@@ -176,12 +143,20 @@ const AdmissionsDashboard: React.FC = () => {
   }
   const getFacilityEncounterBills = async () => {
     const billingFrom = dayjs().subtract(1, 'day').format('YYYY-MM-DD');
-    const res = await fetchFacilityEncounterBills(locationUuid, maternityDischargeEncounterTypeUuid, billingFrom);
+    const res = await acrossLocations(
+      locationUuids,
+      (uuid) => fetchFacilityEncounterBills(uuid, maternityDischargeEncounterTypeUuid, billingFrom),
+      (b) => `${b.bill_uuid}|${b.patient_uuid}`,
+    );
     setFacilityBills(res);
     setLoading(false);
   };
   const getAdmissionRequests = async () => {
-    const admissionRequests = await fetchFacilityAdmissionRequests(locationUuid);
+    const admissionRequests = await acrossLocations<FacilityAdmissionRequest>(
+      locationUuids,
+      fetchFacilityAdmissionRequests,
+      (r) => `${r.patient_uuid}|${r.location_uuid}|${r.visit_uuid}`,
+    );
     if (admissionRequests) {
       setAdmissionRequests(admissionRequests);
     } else {
@@ -213,10 +188,14 @@ const AdmissionsDashboard: React.FC = () => {
       content: <AdmittedPatientsList admittedPatientsData={admitted} refresh={handleRefresh} />,
     },
     {
-      // This list loads its own patients, so there's no count to show on the tab.
       label: 'Awaiting Discharge',
+      count: awaitingDischargePatients.length,
       content: (
-        <AwaitingDischargeList locationUuid={locationUuid} refresh={handleRefresh} facilityBills={facilityBills} />
+        <AwaitingDischargeList
+          patients={awaitingDischargePatients}
+          refresh={handleRefresh}
+          facilityBills={facilityBills}
+        />
       ),
     },
     {
@@ -229,6 +208,7 @@ const AdmissionsDashboard: React.FC = () => {
   return (
     <div className={styles.admissionsLayout}>
       <FacilityAndWorkerSlot title="Admissions" illustration={<InPatientPictogram />} />
+      <ConfiguredUuidWarning />
 
       <div className={styles.overview}>
         {/* ---------- Overview bar (same as Triage's "Queue overview") ---------- */}

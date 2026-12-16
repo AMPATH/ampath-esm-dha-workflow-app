@@ -565,6 +565,11 @@
       "window": "admissions-form-window"
     },
     {
+      "name": "ward-discharge-form",
+      "component": "wardDischargeWorkspace",
+      "window": "admissions-form-window"
+    },
+    {
       "name": "elective-preauth-request-workspace",
       "component": "electivePreauthRequestWorkspace",
       "window": "elective-preauth-request-window"
@@ -832,6 +837,10 @@
     }
   ],
   "modals": [
+    {
+      "name": "ward-discharge-summary-modal",
+      "component": "wardDischargeSummaryModal"
+    },
     {
       "name": "sign-off-queue-entry-modal",
       "component": "signOffModal"

@@ -1,20 +1,15 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Table, TableHead, TableRow, TableHeader, TableBody, TableCell } from '@carbon/react';
 import { getPatientEncounters } from '../../../shared/services/encounters.resource';
-import { type Encounter, formatDate, parseDate } from '@openmrs/esm-framework';
-import { AdmissionEncounterTypeUuids } from '../../constants';
+import { type Encounter, formatDate, parseDate, useConfig } from '@openmrs/esm-framework';
+import { type ConfigObject } from '../../../config-schema';
 interface PatientAdmissionHistoryProps {
   patientUuid: string;
 }
 const PatientAdmissionHistory: React.FC<PatientAdmissionHistoryProps> = ({ patientUuid }) => {
   const [encounters, setEncounters] = useState<Encounter[]>([]);
-  const admissionEncounterTypes = useMemo(
-    () =>
-      Object.keys(AdmissionEncounterTypeUuids).map((k) => {
-        return AdmissionEncounterTypeUuids[k];
-      }),
-    [patientUuid],
-  );
+  const { adt } = useConfig<ConfigObject>();
+  const admissionEncounterTypes = useMemo(() => Object.values(adt.encounterTypes), [adt.encounterTypes]);
   const admissionEncounters = useMemo(() => generateAdmissionEncounters(), [encounters, patientUuid]);
 
   useEffect(() => {

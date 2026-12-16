@@ -334,7 +334,12 @@ export type PreauthInterventionProps = {
   applicableDocumentTypes?: string[];
 };
 
-export const GENERATABLE_DOC_TYPES = new Set(['DISCHARGE_SUMMARY', 'INVOICE', 'FINAL_BILL']);
+export const GENERATABLE_DOC_TYPES = new Set([
+  'DISCHARGE_SUMMARY',
+  'GENERAL_DISCHARGE_SUMMARY',
+  'INVOICE',
+  'FINAL_BILL',
+]);
 
 export type OpenMrsProviderHit = {
   uuid: string;

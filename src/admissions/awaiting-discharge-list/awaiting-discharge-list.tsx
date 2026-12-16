@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   Link,
   OverflowMenu,
@@ -18,27 +18,25 @@ import {
   type AwaitingDischargePatientList,
 } from '../types';
 import DischargeModal from '../modal/discharge/discharge-patient.modal';
-import { fetchPatientsAwaitingDischarge } from '../admissions.resource';
 import { type FacilityBill } from '../../billing/dashboard/v3/types';
 import AddBillItemsModal from '../modal/add-bill-items/add-bill-items.modal';
 import EmptyState from '../../shared/ui/empty-state/empty-state.component';
 import { Hospital } from '@carbon/react/icons';
 import Paginated from '../../shared/ui/paginated/paginated.component';
+import { openDischargeSummary } from '../ward-discharge/open-discharge-summary';
 
 interface AwaitingDischargeListProps {
-  locationUuid: string;
+  /** Loaded by the dashboard across the login location and its wards, so the tab count and the Admitted tab agree. */
+  patients: AwaitingDischargePatientList[];
   facilityBills: FacilityEncounterBill[];
   refresh: () => void;
 }
 
-const AwaitingDischargeList: React.FC<AwaitingDischargeListProps> = ({ locationUuid, facilityBills, refresh }) => {
+const AwaitingDischargeList: React.FC<AwaitingDischargeListProps> = ({ patients, facilityBills, refresh }) => {
   const [showDischargeModal, setShowDischargeModal] = useState<boolean>(false);
   const [selectedDischargePatient, setSelectedDischargePatient] = useState<AwaitingDischargePatientList & {}>();
-  const [awaitingDischargePatientList, setAwaitingDischargePatientList] = useState<AwaitingDischargePatientList[]>([]);
+  const awaitingDischargePatientList = patients;
   const [showAddBillItemsModal, setShowBillItemsModal] = useState<boolean>(false);
-  useEffect(() => {
-    getPatientsAwaitingDischarge();
-  }, []);
   const rows = useMemo(() => {
     return awaitingDischargePatientList?.map((p) => {
       return {
@@ -48,9 +46,6 @@ const AwaitingDischargeList: React.FC<AwaitingDischargeListProps> = ({ locationU
       };
     });
   }, [awaitingDischargePatientList, facilityBills]);
-  if (!locationUuid) {
-    return <EmptyState icon={<Hospital size={20} />} title="No patients awaiting discharge" />;
-  }
   const handleDischargeRequest = (dischargePatient: AwaitingDischargePatientList) => {
     setSelectedDischargePatient(dischargePatient);
     setShowDischargeModal(true);
@@ -59,6 +54,7 @@ const AwaitingDischargeList: React.FC<AwaitingDischargeListProps> = ({ locationU
     setShowDischargeModal(false);
   };
   const handleSuccessfullDischarge = () => {
+    setShowDischargeModal(false);
     refresh();
   };
   function getBillStatus(billStatus: string): BillStatus {
@@ -83,12 +79,6 @@ const AwaitingDischargeList: React.FC<AwaitingDischargeListProps> = ({ locationU
     );
   }
 
-  async function getPatientsAwaitingDischarge() {
-    const resp = await fetchPatientsAwaitingDischarge(locationUuid);
-    if (resp) {
-      setAwaitingDischargePatientList(resp);
-    }
-  }
 
   function handleAddBillItems(data: any) {
     setSelectedDischargePatient(data);
@@ -151,6 +141,10 @@ const AwaitingDischargeList: React.FC<AwaitingDischargeListProps> = ({ locationU
                           direction="top"
                           menuOptionsClass="admissions-action-menu"
                         >
+                          <OverflowMenuItem
+                            itemText="View discharge summary"
+                            onClick={() => openDischargeSummary({ patientUuid: row.person_uuid })}
+                          />
                           <OverflowMenuItem itemText="Discharge" onClick={() => handleDischargeRequest(row as any)} />
                         </OverflowMenu>
                       ) : (
@@ -163,7 +157,11 @@ const AwaitingDischargeList: React.FC<AwaitingDischargeListProps> = ({ locationU
                             direction="top"
                             menuOptionsClass="admissions-action-menu"
                           >
-                            <OverflowMenuItem itemText="Discharge" onClick={() => handleDischargeRequest(row as any)} />
+                            <OverflowMenuItem
+                            itemText="View discharge summary"
+                            onClick={() => openDischargeSummary({ patientUuid: row.person_uuid })}
+                          />
+                          <OverflowMenuItem itemText="Discharge" onClick={() => handleDischargeRequest(row as any)} />
                             <OverflowMenuItem
                               itemText="Add Bill Items"
                               onClick={() => handleAddBillItems(row as any)}

@@ -2,8 +2,8 @@ import { Modal, ModalBody, Select, SelectItem } from '@carbon/react';
 import React, { useState } from 'react';
 import { AssignBedToPatientDto, BedLayout, BedSwapDto, Disposition } from '../../types';
 import styles from './bed-swap.modal.scss';
-import { AdmissionEncounterTypeUuids } from '../../constants';
-import { Encounter, Person, showSnackbar, useSession } from '@openmrs/esm-framework';
+import { type ConfigObject } from '../../../config-schema';
+import { Encounter, Person, showSnackbar, useConfig, useSession } from '@openmrs/esm-framework';
 import { assignBedToPatient, bedSwapRequest } from '../../admissions.resource';
 interface BedSwapModalProps {
   open: boolean;
@@ -23,6 +23,7 @@ const BedSwapModal: React.FC<BedSwapModalProps> = ({
 }) => {
   const [selectedBedId, setSelectedBedId] = useState<number>();
   const session = useSession();
+  const { adt } = useConfig<ConfigObject>();
   const location = session.sessionLocation;
 
   const swapBed = async () => {
@@ -61,7 +62,7 @@ const BedSwapModal: React.FC<BedSwapModalProps> = ({
     return {
       patient: person.uuid,
       encounterType: {
-        uuid: AdmissionEncounterTypeUuids.BED_ASSIGNMENT_ENCOUNTER_TYPE_UUID,
+        uuid: adt.encounterTypes.bedAssignment,
       },
       location: location.uuid,
       obs: [],

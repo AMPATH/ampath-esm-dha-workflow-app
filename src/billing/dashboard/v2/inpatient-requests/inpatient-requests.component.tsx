@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { type Encounter, formatDate, showSnackbar, type Visit } from '@openmrs/esm-framework';
+import { type Encounter, formatDate, showSnackbar, useConfig, type Visit } from '@openmrs/esm-framework';
+import { type ConfigObject } from '../../../../config-schema';
 import {
   CLAIM_VISIT_START_SERVICE_POINTS_UUID,
   type LocationAttribute,
@@ -39,7 +40,6 @@ import { fetchFacilityBedOccupancy } from '../../../billing-claims.resource';
 import { type BedOccupancy } from '../../../types';
 import styles from './inpatient-requests.component.scss';
 import DashboardCard from '../shared/dash-board-card/dash-board-card.component';
-import { AdmissionEncounterTypeUuids } from '../../../../admissions/constants';
 import { formatToTitleCase } from '../../../../shared/utils/format-title-case';
 
 interface inpatientRequestsProps {
@@ -47,6 +47,7 @@ interface inpatientRequestsProps {
   requestDate: string;
 }
 const InpatientRequests: React.FC<inpatientRequestsProps> = ({ locationUuid, requestDate }) => {
+  const { adt } = useConfig<ConfigObject>();
   const [selectedAdmissionRequest, setSelectedAdmissionRequest] = useState<FacilityAdmissionRequest>();
   const [showAdmitModal, setShowAdmitModal] = useState<boolean>(false);
   const [showCancelAdmissionModal, setShowCancelAdmissionModal] = useState<boolean>(false);
@@ -252,7 +253,7 @@ const InpatientRequests: React.FC<inpatientRequestsProps> = ({ locationUuid, req
     return {
       patient: selectedAdmissionRequest?.patient_uuid ?? '',
       encounterType: {
-        uuid: AdmissionEncounterTypeUuids.ADMIT_ENCOUNTER_TYPE_UUID,
+        uuid: adt.encounterTypes.admit,
       },
       location: locationUuid ?? '',
       obs: [],

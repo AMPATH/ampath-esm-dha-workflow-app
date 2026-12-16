@@ -14,14 +14,17 @@ import { useTranslation } from 'react-i18next';
 import { type GeneratedDocument } from './type';
 import { DocumentPdf, TrashCan, View } from '@carbon/react/icons';
 import InvoiceComponent from './invoice.component';
-import DischargeSummaryComponent from './discharge-summary/discharge-summary';
 import jsPDF from 'jspdf';
 import html2canvas from 'html2canvas';
 import { sendClaimAttachment } from '../../../../../registry/hie.resource';
 import FinalBillComponent from './final-bill.component';
 import CaseSummary from './case-summary/case-summary';
 import DialysisChart from './dialysis/dialysis-chart';
-import GeneralDischargeSummary from './general-discharge-summary/general-discharge-summary';
+// The ward discharge summary (admissions) replaces the old general discharge summary attachment.
+import GeneralDischargeSummary, {
+  PAGED_PDF_LAYOUT,
+} from '../../../../../admissions/ward-discharge/discharge-summary-attachment.component';
+import { renderElementToPdf } from '../../../../../shared/utils/download-element-as-pdf';
 import LabOrdersComponent from './lab-results/lab-orders.component';
 import ProformaInvoiceComponent from './proforma-invoice/proforma-invoice.component';
 import UltrasoundReport from './ultrasound-report/utlrasound-report.component';
@@ -78,7 +81,6 @@ const GenerateAttachments: React.FC<GenerateAttachmentsProps> = ({
   const locationUuid = session?.sessionLocation?.uuid;
 
   const invoiceRef = useRef<HTMLDivElement>(null);
-  const dischargeRef = useRef<HTMLDivElement>(null);
   const finalBillRef = useRef<HTMLDivElement>(null);
   const dialysisRef = useRef<HTMLDivElement>(null);
   const caseSummaryRef = useRef<HTMLDivElement>(null);
@@ -146,10 +148,6 @@ const GenerateAttachments: React.FC<GenerateAttachmentsProps> = ({
     return pdf.output('blob');
   };
 
-  const docTypes = claimInterventions.applicable_document_types;
-  const shouldUseBirthNotificationDischargeSummary = (docTypes ?? []).includes(
-    ApplicableDocumentType.BIRTH_NOTIFICATION,
-  );
 
   const handleSubmit = async (document: GeneratedDocument) => {
     if (!document.file) {
@@ -228,7 +226,8 @@ const GenerateAttachments: React.FC<GenerateAttachmentsProps> = ({
         break;
 
       case 'DISCHARGE_SUMMARY':
-        element = shouldUseBirthNotificationDischargeSummary ? dischargeRef.current : generalDischargeSummary.current;
+        // Birth claims too: the summary covers the ward and maternity discharge forms.
+        element = generalDischargeSummary.current;
         break;
 
       case 'MEDICAL_REPORT':
@@ -270,10 +269,23 @@ const GenerateAttachments: React.FC<GenerateAttachmentsProps> = ({
 
     if (!element) {
       console.error('PDF element not found');
+      setGeneratingDocumentId(null);
       return;
     }
 
-    const pdfBlob = await generatePdf(element);
+    // A document can say it has nothing to attach (e.g. no discharge summary saved yet).
+    const unavailable = element.dataset.pdfUnavailable;
+    if (unavailable) {
+      showSnackbar({ kind: 'error', title: `Cannot generate ${document.name}`, subtitle: unavailable });
+      setGeneratingDocumentId(null);
+      return;
+    }
+
+    // Documents marked for it get page breaks between sections, a repeated patient strip and page numbers.
+    const pdfBlob =
+      element.dataset.pdfLayout === PAGED_PDF_LAYOUT
+        ? (await renderElementToPdf(element)).output('blob')
+        : await generatePdf(element);
 
     const url = URL.createObjectURL(pdfBlob);
 
@@ -426,12 +438,10 @@ const GenerateAttachments: React.FC<GenerateAttachmentsProps> = ({
       >
         <InvoiceComponent ref={invoiceRef} bill={bill} patientUuid={patientUuid} />
 
-        <DischargeSummaryComponent ref={dischargeRef} claimIntervention={claimInterventions} bill={bill} />
-
         <FinalBillComponent ref={finalBillRef} bill={bill} />
         <CaseSummary ref={caseSummaryRef} patientUuid={patientUuid} billingDate={billingDate} />
         <DialysisChart ref={dialysisRef} patientUuid={patientUuid} />
-        <GeneralDischargeSummary ref={generalDischargeSummary} patientUuid={patientUuid} />
+        <GeneralDischargeSummary ref={generalDischargeSummary} patientUuid={patientUuid} visitDate={billingDate} />
         <LabOrdersComponent ref={labResultsRef} patientUuid={patientUuid} billingDate={billingDate} />
         <ProformaInvoiceComponent ref={proformaInvoiceRef} patientUuid={patientUuid} />
         <UltrasoundReport ref={ultrasoundReportRef} patientUuid={patientUuid} />

@@ -1,10 +1,11 @@
-import { Link, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@carbon/react';
+import { Button, Link, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@carbon/react';
 import React from 'react';
-import { FhirEncounter } from '../types';
+import { type FhirEncounter } from '../types';
 import { formatDate } from '@openmrs/esm-framework';
 import EmptyState from '../../shared/ui/empty-state/empty-state.component';
 import { Hospital } from '@carbon/react/icons';
 import Paginated from '../../shared/ui/paginated/paginated.component';
+import { openDischargeSummary } from '../ward-discharge/open-discharge-summary';
 interface DischargedListProps {
   dischargedEncounters: FhirEncounter[];
   refresh: () => void;
@@ -47,6 +48,7 @@ const DischargedList: React.FC<DischargedListProps> = ({ dischargedEncounters, r
                 <TableHeader>Discharge Date</TableHeader>
                 <TableHeader>Name</TableHeader>
                 <TableHeader>Identifier</TableHeader>
+                <TableHeader>Action</TableHeader>
               </TableRow>
             </TableHead>
 
@@ -67,6 +69,22 @@ const DischargedList: React.FC<DischargedListProps> = ({ dischargedEncounters, r
                         )}
                       </TableCell>
                       <TableCell>{getPatientIdentifier(val.subject.display ?? '')}</TableCell>
+                      <TableCell>
+                        {val.subject.reference && (
+                          <Button
+                            kind="ghost"
+                            size="sm"
+                            onClick={() =>
+                              openDischargeSummary({
+                                patientUuid: val.subject.reference.split('/').pop(),
+                                before: val.period.start,
+                              })
+                            }
+                          >
+                            View summary
+                          </Button>
+                        )}
+                      </TableCell>
                     </TableRow>
                   </>
                 );

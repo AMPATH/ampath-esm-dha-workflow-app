@@ -2,8 +2,8 @@ import React, { useRef } from 'react';
 import styles from './cancel-admission-request.scss';
 import { Modal, ModalBody, TextArea } from '@carbon/react';
 import { type FacilityAdmissionRequest, type CancelAdmissionDto, type Disposition } from '../../types';
-import { showSnackbar, useSession } from '@openmrs/esm-framework';
-import { AdmissionConcepts, AdmissionEncounterTypeUuids } from '../../constants';
+import { showSnackbar, useConfig, useSession } from '@openmrs/esm-framework';
+import { type ConfigObject } from '../../../config-schema';
 import { cancelAdmissionRequest } from '../../admissions.resource';
 
 interface CancelAdmissionRequestModalProps {
@@ -20,6 +20,7 @@ const CancelAdmissionRequestModal: React.FC<CancelAdmissionRequestModalProps> = 
 }) => {
   const reasonRef = useRef<string>();
   const session = useSession();
+  const { adt } = useConfig<ConfigObject>();
   const location = session.sessionLocation;
   const handleReasonText = (reason: string) => {
     reasonRef.current = reason;
@@ -48,18 +49,18 @@ const CancelAdmissionRequestModal: React.FC<CancelAdmissionRequestModalProps> = 
     return {
       patient: facilityAdmissionRequest.patient_uuid,
       encounterType: {
-        uuid: AdmissionEncounterTypeUuids.CANCEL_ADT_ENCOUNTER_TYPE_UUID,
+        uuid: adt.encounterTypes.cancelAdmission,
       },
       location: facilityAdmissionRequest.location_uuid,
       obs: [
         {
-          concept: AdmissionConcepts.CLINICAL_NOTES_UUID,
+          concept: adt.concepts.clinicalNotes,
           value: reasonRef.current,
         },
         {
-          concept: AdmissionConcepts.ADMISSION_TO_HOSPITAL_DECISION_UUID,
+          concept: adt.concepts.admissionToHospitalDecision,
           value: {
-            uuid: AdmissionConcepts.ADMISSION_DENIED_UUID,
+            uuid: adt.concepts.admissionDenied,
           },
         },
       ],

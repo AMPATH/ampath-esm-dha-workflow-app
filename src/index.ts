@@ -200,6 +200,19 @@ export const formEntryWorkspace = getAsyncLifecycle(
   },
 );
 
+export const wardDischargeSummaryModal = getAsyncLifecycle(
+  () => import('./admissions/ward-discharge/discharge-summary.modal'),
+  options,
+);
+
+export const wardDischargeWorkspace = getAsyncLifecycle(
+  () => import('./admissions/ward-discharge/ward-discharge.workspace'),
+  {
+    featureName: 'ward-discharge-form',
+    moduleName,
+  },
+);
+
 export const uploadInterventionAttachmentsWorkspace = getAsyncLifecycle(
   () => import('./billing/dashboard/v2/patient-bill-details/attachments/add-attachments.component'),
   options,
