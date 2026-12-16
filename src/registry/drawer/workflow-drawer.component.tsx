@@ -24,7 +24,6 @@ import {
   CheckboxCheckedFilled,
   CheckmarkOutline,
   CloudUpload,
-  Close,
   // FingerprintRecognition,
   Information,
   PendingFilled,
@@ -181,7 +180,7 @@ const phaseToIndex: Record<Phase, number> = {
   visit: 1,
 };
 
-interface WorkflowDrawerProps {
+export interface WorkflowDrawerProps {
   open: boolean;
   client?: HieClient;
   clientType?: string;
@@ -834,14 +833,8 @@ const WorkflowDrawer: React.FC<WorkflowDrawerProps> = ({
 
   return (
     <>
-      {/* Overlay does NOT close on click — the user must use Close or Cancel */}
-      <div className={styles.overlay} />
-      <aside className={styles.drawer} role="dialog" aria-label="Registration workflow">
-        <header className={styles.header}>
-          <h4 className={styles.title}>Patient registration</h4>
-          <Button kind="ghost" size="sm" hasIconOnly iconDescription="Close" renderIcon={Close} onClick={onClose} />
-        </header>
-
+      {/* Rendered inside the standard OpenMRS workspace, which gives it its title bar and ✕ */}
+      <div className={styles.drawer} aria-label="Registration workflow">
         <div className={styles.body}>
           {/* The stepper scrolls with the content */}
           <div className={styles.stepper}>
@@ -1530,7 +1523,7 @@ const WorkflowDrawer: React.FC<WorkflowDrawerProps> = ({
             )}
           </div>
         </footer>
-      </aside>
+      </div>
     </>
   );
 };

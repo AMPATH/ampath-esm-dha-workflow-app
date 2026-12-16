@@ -51,7 +51,7 @@ import { type Patient, showSnackbar, useConfig, useSession, RegistrationPictogra
 import { maskCrNumber, maskExceptFirstAndLast } from './utils/mask-data';
 import { searchPatientByCrNumber } from '../resources/patient-search.resource';
 import SendToTriageModal from './modal/send-to-triage/send-to-triage.modal';
-import WorkflowDrawer from './drawer/workflow-drawer.component';
+import { RegistrationWorkflowLauncher } from './drawer/registration-workflow.workspace';
 import { registerHieClientInAmrs } from '../resources/hie-amrs-automatic-registration.service';
 import { getErrorMessages, getReadableErrorMessage } from './utils/error-handler';
 import { IdentifierTypesUuids } from '../resources/identifier-types';
@@ -892,7 +892,7 @@ const RegistryComponent: React.FC<RegistryComponentProps> = () => {
                       </div>
                     </div>
 
-                    <WorkflowDrawer
+                    <RegistrationWorkflowLauncher
                       open={displayDrawer}
                       client={getPatient()}
                       clientType={
