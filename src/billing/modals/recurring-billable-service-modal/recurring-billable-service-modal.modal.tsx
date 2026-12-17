@@ -136,11 +136,11 @@ const RecurringBillableServiceModal: React.FC<RecurringBillableServiceModalProps
         }
         setIsSubmitting(true);
         try {
-            await Promise.all(
-                selectedServices.map(({ priceUuid, quantity }) =>
-                    addRecurringBillableServiceToBill(billUuid, priceUuid, quantity),
-                ),
-            );
+            // The billing endpoint assigns lineItemOrder as each line item is created.
+            // Add sequentially so concurrent requests cannot calculate the same order.
+            for (const { priceUuid, quantity } of selectedServices) {
+                await addRecurringBillableServiceToBill(billUuid, priceUuid, quantity);
+            }
             showSnackbar({
                 title: t('recurringBillableServicesAdded', 'Recurring services added to bill'),
                 kind: 'success',
