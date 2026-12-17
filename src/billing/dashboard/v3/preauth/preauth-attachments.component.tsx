@@ -1,6 +1,6 @@
 import React, { useRef, useState } from 'react';
-import { Button, Dropdown, InlineLoading, Modal, Tag } from '@carbon/react';
-import { DocumentPdf, TrashCan, View } from '@carbon/react/icons';
+import { Button, Dropdown, InlineLoading, Tag } from '@carbon/react';
+import { DocumentPdf, Launch, TrashCan, View } from '@carbon/react/icons';
 import { showSnackbar } from '@openmrs/esm-framework';
 import html2canvas from 'html2canvas';
 import jsPDF from 'jspdf';
@@ -13,6 +13,7 @@ import WardDischargeSummary, {
 import { renderElementToPdf } from '../../../../shared/utils/download-element-as-pdf';
 import { billingDateToVisitDate, GENERATABLE_DOC_TYPES, type PreauthInterventionProps } from './preauth.resource';
 import styles from './preauth.workspace.scss';
+import DetailsModal from '../shared/details-modal.component';
 
 export type PreauthAttachmentRow = {
   id: string;
@@ -80,6 +81,7 @@ const PreauthAttachments: React.FC<Props> = ({
 }) => {
   const [previewUrl, setPreviewUrl] = useState<string>();
   const [previewOpen, setPreviewOpen] = useState(false);
+  const [previewTitle, setPreviewTitle] = useState('');
   const [docTypeToAdd, setDocTypeToAdd] = useState<string | null>(null);
   const fileInputRefs = useRef<Record<string, HTMLInputElement | null>>({});
 
@@ -311,6 +313,7 @@ const PreauthAttachments: React.FC<Props> = ({
                     disabled={disabled}
                     onClick={() => {
                       setPreviewUrl(row.previewUrl);
+                      setPreviewTitle(row.document_title || row.document_type);
                       setPreviewOpen(true);
                     }}
                   >
@@ -361,21 +364,29 @@ const PreauthAttachments: React.FC<Props> = ({
         )}
       </section>
 
-      <Modal
+      <DetailsModal
         open={previewOpen}
-        passiveModal
-        modalHeading="Document preview"
-        onRequestClose={() => setPreviewOpen(false)}
-        size="lg"
+        label="Document preview"
+        title={previewTitle || 'Document'}
+        documentPreview
+        onClose={() => setPreviewOpen(false)}
+        actions={
+          previewUrl ? (
+            <Button
+              kind="tertiary"
+              size="sm"
+              href={previewUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              renderIcon={Launch}
+            >
+              Open in new tab
+            </Button>
+          ) : null
+        }
       >
-        {previewUrl ? (
-          <iframe
-            src={previewUrl}
-            title="Document preview"
-            style={{ width: '100%', height: '80vh', border: 'none' }}
-          />
-        ) : null}
-      </Modal>
+        {previewUrl ? <iframe src={previewUrl} title="Document preview" className={styles.previewFrame} /> : null}
+      </DetailsModal>
 
       <div className={styles.offscreenTemplates} aria-hidden>
         <InvoiceComponent ref={invoiceRef} bill={billItem} />

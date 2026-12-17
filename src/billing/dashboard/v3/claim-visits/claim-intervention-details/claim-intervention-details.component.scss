@@ -66,3 +66,9 @@
     margin: 0;
   }
 }
+
+/* Same width whichever label it shows, and the label stays on one line */
+.attachMenu {
+  min-inline-size: 10rem;
+  white-space: nowrap;
+}

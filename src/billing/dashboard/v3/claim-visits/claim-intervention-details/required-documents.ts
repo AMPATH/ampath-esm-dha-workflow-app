@@ -12,6 +12,42 @@ export interface RequiredDocumentStatus {
 
 const normalise = (value?: string | null): string => (value ?? '').trim().toUpperCase();
 
+/**
+ * Documents the system makes from the patient record (the Generate panel has a template for each).
+ * A wrong one is fixed by regenerating it, not by uploading a different file.
+ */
+export const EMR_GENERATED_DOC_TYPES: ReadonlySet<string> = new Set([
+  'INVOICE',
+  'FINAL_BILL',
+  'DISCHARGE_SUMMARY',
+  'GENERAL_DISCHARGE_SUMMARY',
+  'MEDICAL_REPORT',
+  'CASE_SUMMARY',
+  'DIALYSIS_CHART',
+  'LAB_RESULTS',
+  'PROFORMA_INVOICE',
+  'ULTRASOUND_REPORT',
+  ApplicableDocumentType.DEATH_NOTICE,
+]);
+
+export const isGeneratedFromEmr = (docType: string): boolean => EMR_GENERATED_DOC_TYPES.has(normalise(docType));
+
+/**
+ * The claim's copy of one document for one intervention. When a document was changed while the
+ * claim was a draft the claim can hold more than one copy: the last one added is the current one.
+ */
+export function latestClaimAttachment(
+  claimAttachments: ClaimAttachment[] = [],
+  interventionCode: string,
+  docType: string,
+): ClaimAttachment | undefined {
+  const code = normalise(interventionCode);
+  const type = normalise(docType);
+  return [...claimAttachments]
+    .reverse()
+    .find((a) => normalise(a.intervention_code) === code && normalise(a.attachment_type) === type);
+}
+
 /** "DISCHARGE_SUMMARY" -> "Discharge summary". */
 export const humanizeDocType = (docType: string): string => {
   const spaced = docType.replace(/_/g, ' ').trim().toLowerCase();
@@ -37,11 +73,8 @@ export function requiredDocumentsFor(
     docTypes.push(ApplicableDocumentType.DEATH_NOTICE);
   }
 
-  const code = normalise(intervention.intervention_code);
   return docTypes.map((docType) => {
-    const attachment = claimAttachments.find(
-      (a) => normalise(a.intervention_code) === code && normalise(a.attachment_type) === docType,
-    );
+    const attachment = latestClaimAttachment(claimAttachments, intervention.intervention_code, docType);
     return { docType, label: humanizeDocType(docType), attached: Boolean(attachment), attachment };
   });
 }

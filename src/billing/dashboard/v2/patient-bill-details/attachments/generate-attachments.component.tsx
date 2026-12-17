@@ -1,8 +1,13 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
-
-import { showSnackbar, useConfig, useSession, Workspace2, type Workspace2DefinitionProps } from '@openmrs/esm-framework';
-import { ApplicableDocumentType, type VisitIntervention } from '../../types';
+import {
+  showSnackbar,
+  useConfig,
+  useSession,
+  Workspace2,
+  type Workspace2DefinitionProps,
+} from '@openmrs/esm-framework';
+import { ApplicableDocumentType, type ClaimAttachment, type VisitIntervention } from '../../types';
+import { latestClaimAttachment } from '../../../v3/claim-visits/claim-intervention-details/required-documents';
 import { useDeathNotification } from './death-notification.resource';
 
 import styles from './generate-attachments.scss';
@@ -65,13 +70,15 @@ interface GenerateAttachmentsProps {
   billingDate: string;
   /** Called after each document the claim accepts, so the caller can refresh. */
   onAttached?: () => void;
+  /** What the claim already holds, so those documents show as attached and can be changed. */
+  claimAttachments?: ClaimAttachment[];
 }
 
 const GenerateAttachments: React.FC<Workspace2DefinitionProps<GenerateAttachmentsProps>> = ({
   closeWorkspace,
   workspaceProps,
 }) => {
-  const { claimInterventions, bill, consentToken, patientUuid, billingDate, onAttached } =
+  const { claimInterventions, bill, consentToken, patientUuid, billingDate, onAttached, claimAttachments } =
     workspaceProps ?? ({} as GenerateAttachmentsProps);
   const { t } = useTranslation();
   const {
@@ -107,6 +114,15 @@ const GenerateAttachments: React.FC<Workspace2DefinitionProps<GenerateAttachment
   const session = useSession();
   const { wardDischarge } = useConfig<ConfigObject>();
   const locationUuid = session?.sessionLocation?.uuid;
+
+  // Documents sent from this drawer: on the claim now, though the claim data is from when it opened.
+  const [sentHere, setSentHere] = useState<Set<string>>(() => new Set());
+  /** The copy the claim holds now; uploading a new one changes (replaces) it. */
+  const onClaim = (name: string) =>
+    claimInterventions
+      ? latestClaimAttachment(claimAttachments, claimInterventions.intervention_code, name)
+      : undefined;
+  const alreadyOnClaim = (name: string) => Boolean(onClaim(name)) || sentHere.has(name);
 
   // Why a document could not be generated, by document id, shown under its name.
   const [blockedReasons, setBlockedReasons] = useState<Record<string, string>>({});
@@ -228,7 +244,6 @@ const GenerateAttachments: React.FC<Workspace2DefinitionProps<GenerateAttachment
     return pdf.output('blob');
   };
 
-
   const handleSubmit = async (document: GeneratedDocument) => {
     if (!document.file) {
       return;
@@ -253,6 +268,13 @@ const GenerateAttachments: React.FC<Workspace2DefinitionProps<GenerateAttachment
         return;
       }
 
+      const replaced = alreadyOnClaim(document.name);
+      setSentHere((previous) => new Set(previous).add(document.name));
+      showSnackbar({
+        kind: 'success',
+        title: `${humanizeDocName(document.name)} ${replaced ? 'changed' : 'uploaded'}`,
+        subtitle: replaced ? 'The claim now has the new copy.' : 'It is now attached to the claim.',
+      });
       onAttached?.();
       setDocuments((prev) =>
         prev.map((d) =>
@@ -260,6 +282,7 @@ const GenerateAttachments: React.FC<Workspace2DefinitionProps<GenerateAttachment
             ? {
                 ...d,
                 uploaded: true,
+                replaced,
               }
             : d,
         ),
@@ -454,7 +477,7 @@ const GenerateAttachments: React.FC<Workspace2DefinitionProps<GenerateAttachment
     }
   };
 
-  const uploadedCount = documents.filter((d) => d.uploaded).length;
+  const uploadedCount = documents.filter((d) => d.uploaded || alreadyOnClaim(d.name)).length;
   const isDeathNoticeUnavailable = (document: GeneratedDocument) =>
     document.name === ApplicableDocumentType.DEATH_NOTICE &&
     (isLoadingDeathNotification || !deathNotificationPatient || !deathNotificationEncounter);
@@ -466,13 +489,26 @@ const GenerateAttachments: React.FC<Workspace2DefinitionProps<GenerateAttachment
    */
   const statusOf = (document: GeneratedDocument): { tone: Tone; tag: string; hint: string } => {
     if (document.uploaded) {
-      return { tone: 'done', tag: 'Uploaded', hint: 'Attached to the claim.' };
+      return document.replaced
+        ? { tone: 'done', tag: 'Changed', hint: 'The new copy replaced the earlier one on the claim.' }
+        : { tone: 'done', tag: 'Uploaded', hint: 'Attached to the claim.' };
     }
     if (document.generated) {
-      return { tone: 'ready', tag: 'Ready', hint: 'Check it with Preview, then upload it to the claim.' };
+      return alreadyOnClaim(document.name)
+        ? {
+            tone: 'ready',
+            tag: 'Ready',
+            hint: 'Check it with Preview, then click Replace to swap it for the copy on the claim.',
+          }
+        : { tone: 'ready', tag: 'Ready', hint: 'Check it with Preview, then upload it to the claim.' };
     }
     if (blockedReasons[document.id]) {
       return { tone: 'error', tag: 'Not filled', hint: blockedReasons[document.id] };
+    }
+    if (alreadyOnClaim(document.name)) {
+      return elementFor(document.name.trim().toUpperCase()) === undefined
+        ? { tone: 'done', tag: 'Attached', hint: 'Uploaded file. To change it, use Change uploaded file.' }
+        : { tone: 'done', tag: 'Attached', hint: 'On the claim. Wrong or outdated? Regenerate it to replace it.' };
     }
     if (elementFor(document.name.trim().toUpperCase()) === undefined) {
       return { tone: 'neutral', tag: 'Upload only', hint: 'This one is not made from the EMR. Upload a copy instead.' };
@@ -508,7 +544,7 @@ const GenerateAttachments: React.FC<Workspace2DefinitionProps<GenerateAttachment
             <div className={styles.listHeader}>
               <span className={styles.eyebrow}>Documents from the EMR</span>
               <Tag size="sm" type={documents.length > 0 && uploadedCount === documents.length ? 'green' : 'gray'}>
-                {uploadedCount}/{documents.length} uploaded
+                {uploadedCount}/{documents.length} attached
               </Tag>
             </div>
 
@@ -583,9 +619,24 @@ const GenerateAttachments: React.FC<Workspace2DefinitionProps<GenerateAttachment
                               disabled={uploading}
                               onClick={() => uploadDocument(document)}
                             >
-                              {uploading ? 'Uploading…' : 'Upload'}
+                              {uploading ? 'Uploading…' : alreadyOnClaim(document.name) ? 'Replace' : 'Upload'}
                             </Button>
                           </>
+                        ) : null}
+                        {!document.generated && !document.uploaded && onClaim(document.name)?.data ? (
+                          <Button
+                            kind="ghost"
+                            size="xs"
+                            renderIcon={View}
+                            className={`${styles.btnCompact} ${styles.btnPreview}`}
+                            onClick={() => {
+                              setPreviewUrl(onClaim(document.name)?.data);
+                              setPreviewTitle(`${humanizeDocName(document.name)} (on the claim)`);
+                              setPreviewOpen(true);
+                            }}
+                          >
+                            View
+                          </Button>
                         ) : null}
                         {!document.generated && canGenerate ? (
                           <Button
@@ -601,7 +652,9 @@ const GenerateAttachments: React.FC<Workspace2DefinitionProps<GenerateAttachment
                                 ? 'Checking…'
                                 : status.tone === 'error'
                                   ? 'Try again'
-                                  : 'Generate'}
+                                  : alreadyOnClaim(document.name)
+                                    ? 'Regenerate'
+                                    : 'Generate'}
                           </Button>
                         ) : null}
                       </div>
@@ -612,35 +665,29 @@ const GenerateAttachments: React.FC<Workspace2DefinitionProps<GenerateAttachment
             )}
           </div>
         </WorkspaceFrame>
-        {/* Rendered on <body>: inside the workspace it sits in a lower stacking layer than the
-            nav bar, so it could never cover it. Full screen, the PDF gets the whole window. */}
-        {createPortal(
-          <DetailsModal
-            open={previewOpen}
-            label="Document preview"
-            title={previewTitle || 'Document'}
-            className={styles.previewModal}
-            bodyClassName={styles.previewBody}
-            onClose={() => setPreviewOpen(false)}
-            actions={
-              previewUrl ? (
-                <Button
-                  kind="tertiary"
-                  size="sm"
-                  href={previewUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  renderIcon={Launch}
-                >
-                  Open in new tab
-                </Button>
-              ) : null
-            }
-          >
-            {previewUrl && <iframe src={previewUrl} title="Document preview" className={styles.previewFrame} />}
-          </DetailsModal>,
-          document.body,
-        )}
+        <DetailsModal
+          open={previewOpen}
+          label="Document preview"
+          title={previewTitle || 'Document'}
+          documentPreview
+          onClose={() => setPreviewOpen(false)}
+          actions={
+            previewUrl ? (
+              <Button
+                kind="tertiary"
+                size="sm"
+                href={previewUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                renderIcon={Launch}
+              >
+                Open in new tab
+              </Button>
+            ) : null
+          }
+        >
+          {previewUrl && <iframe src={previewUrl} title="Document preview" className={styles.previewFrame} />}
+        </DetailsModal>
         <div
           key={sourceKey}
           style={{
@@ -653,7 +700,6 @@ const GenerateAttachments: React.FC<Workspace2DefinitionProps<GenerateAttachment
           }}
         >
           <InvoiceComponent ref={invoiceRef} bill={bill} patientUuid={patientUuid} />
-
 
           <FinalBillComponent ref={finalBillRef} bill={bill} />
           <CaseSummary ref={caseSummaryRef} patientUuid={patientUuid} billingDate={billingDate} />
