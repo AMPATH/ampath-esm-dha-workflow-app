@@ -216,15 +216,38 @@
   color: #6f6f6f;
 }
 
-/* Document preview popup: the viewer fills the space between the header and the Close bar. */
-.previewBody {
+/* Document preview popup: as tall as the window, so the PDF gets the most height (it needs it
+   far more than the other bill popups, and small laptops / browser zoom leave little of it). The
+   component renders it on <body>, so it covers the nav bar too. Two classes so these win over
+   the shared details-modal sizes. */
+.previewModal:global(.cds--modal) {
+  z-index: 9500;
+}
+
+.previewModal :global(.cds--modal-container) {
+  /* Nearly full height, but not full width: the dimmed EMR stays visible at the sides and edges
+     so the user can tell they are still in it. */
+  inline-size: min(90rem, 90vw);
+  max-inline-size: min(90rem, 90vw);
+  block-size: calc(100vh - 2rem);
+  max-block-size: calc(100vh - 2rem);
+  margin-block-start: 1rem;
+}
+
+.previewModal :global(.cds--modal-header) {
+  margin-block-end: layout.$spacing-02;
+  padding-block-start: layout.$spacing-04;
+}
+
+.previewModal .previewBody {
   overflow: hidden;
+  padding-block: 0 layout.$spacing-03;
 }
 
 .previewFrame {
   flex: 1;
   width: 100%;
-  min-height: 20rem;
+  min-height: 12rem;
   border: 1px solid var(--cds-border-subtle-01, #e0e0e0);
   background: #ffffff;
 }

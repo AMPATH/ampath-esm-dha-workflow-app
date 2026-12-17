@@ -80,6 +80,7 @@ import {
   type PreauthFormFieldKey,
   type PreauthInterventionProps,
 } from './preauth.resource';
+import { getOtpSendFailure, readableOtpRequestError } from '../../../../shared/utils/otp-response';
 import styles from './preauth.workspace.scss';
 
 export type { PreauthInterventionProps };
@@ -1150,22 +1151,28 @@ const PreauthForm: React.FC<PreauthFormProps> = ({
           interventionCode: intervention.code,
           beneficiaryContactId: selectedContactId || undefined,
         });
-        if ((response as any)?.message?.includes('OTP') || response) {
-          setOtpSent(true);
-          setConsentDone(false);
-          showSnackbar({ kind: 'success', title: 'OTP sent' });
+        const failure = getOtpSendFailure(response);
+        if (failure) {
+          showSnackbar({ kind: 'error', title: 'Failed to send OTP', subtitle: failure });
+          return;
         }
+        setOtpSent(true);
+        setConsentDone(false);
+        showSnackbar({ kind: 'success', title: 'OTP sent' });
       } else {
         // Do not cancelAllPendingAuthorizations — that can wipe in-flight consent for this CR.
         const response = await sendClaimsOTP(crNo, locationUuid, intervention.code);
-        if (response?.message?.includes('OTP') || response) {
-          setOtpSent(true);
-          setConsentDone(false);
-          showSnackbar({ kind: 'success', title: 'OTP sent' });
+        const failure = getOtpSendFailure(response);
+        if (failure) {
+          showSnackbar({ kind: 'error', title: 'Failed to send OTP', subtitle: failure });
+          return;
         }
+        setOtpSent(true);
+        setConsentDone(false);
+        showSnackbar({ kind: 'success', title: 'OTP sent' });
       }
     } catch (e: any) {
-      showSnackbar({ kind: 'error', title: 'Failed to send OTP', subtitle: String(e?.message ?? e) });
+      showSnackbar({ kind: 'error', title: 'Failed to send OTP', subtitle: readableOtpRequestError(e) });
     } finally {
       setSendingOtp(false);
     }

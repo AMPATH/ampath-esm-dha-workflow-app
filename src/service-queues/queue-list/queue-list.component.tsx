@@ -18,7 +18,7 @@ import {
 } from '@carbon/react';
 import { ArrowRight, Bullhorn, CheckmarkOutline, Location, Time, TrashCan, WarningAlt } from '@carbon/react/icons';
 import { type QueueEntryResult } from '../../registry/types';
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import styles from './queue-list.component.scss';
 import { QueueEntryPriority, QueueEntryStatus, type TagColor } from '../../types/types';
 import { getTagClassByPriority } from '../../shared/utils/get-tag-type';
@@ -55,6 +55,10 @@ interface QueueActionCellProps {
   handleServePatient: (queueEntryResult: QueueEntryResult) => void;
   handleSignOff: (queueEntryResult: QueueEntryResult) => void;
   handleRemovePatient: (queueEntryResult: QueueEntryResult) => void;
+  /** Whether the user can check in (their account is linked to a provider). */
+  canCheckIn: boolean;
+  /** Takes the user to the Check in button (or, without a provider, to the reason they can't). */
+  onGoToCheckIn: () => void;
 }
 
 /** "32 min", "2 h 05 min", "1 d 3 h" */
@@ -111,6 +115,8 @@ const QueueActionCell: React.FC<QueueActionCellProps> = ({
   handleServePatient,
   handleSignOff,
   handleRemovePatient,
+  canCheckIn,
+  onGoToCheckIn,
 }) => {
   const { message: actionMessage, showQueueActions, isLoading, error } = usePatientBill(queueEntry.patient_uuid);
 
@@ -167,9 +173,30 @@ const QueueActionCell: React.FC<QueueActionCellProps> = ({
         {checkIn ? (
           callButton
         ) : (
-          // Disabled buttons swallow hover, so the tooltip sits on a focusable wrapper.
-          <Tooltip align="left" label="Check in to call patients">
-            <span className={styles.callTooltipTrigger} tabIndex={0} aria-label="Call — check in to call patients">
+          // Disabled buttons swallow hover and clicks, so the tooltip and the "take me to Check in"
+          // action sit on a focusable wrapper. It never checks in by itself: that stays a
+          // deliberate click on the Check in button.
+          <Tooltip
+            align="left"
+            label={
+              canCheckIn
+                ? 'Check in to call patients. Click to go to Check in.'
+                : 'Your account is not linked to a provider, so you cannot check in.'
+            }
+          >
+            <span
+              className={styles.callTooltipTrigger}
+              role="button"
+              tabIndex={0}
+              aria-label={canCheckIn ? 'Call: check in first. Go to Check in' : 'Call: you cannot check in'}
+              onClick={onGoToCheckIn}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  onGoToCheckIn();
+                }
+              }}
+            >
               {callButton}
             </span>
           </Tooltip>
@@ -370,6 +397,31 @@ const QueueList: React.FC<QueueListProps> = ({
     }
     checkInRoom(provider.uuid, queueRoom); // the sync effect updates every room's list
   };
+  // Clicking a disabled Call takes the user to the Check in button: scroll it into view, focus it
+  // (so Enter checks in) and briefly highlight it. Without a provider, highlight the reason instead.
+  const checkInButtonRef = useRef<HTMLButtonElement>(null);
+  const checkInHintRef = useRef<HTMLSpanElement>(null);
+  const highlightTimer = useRef<ReturnType<typeof setTimeout>>();
+  const [highlightCheckIn, setHighlightCheckIn] = useState(false);
+
+  useEffect(() => () => clearTimeout(highlightTimer.current), []);
+
+  const goToCheckIn = () => {
+    const target = provider ? checkInButtonRef.current : checkInHintRef.current;
+    if (!target) {
+      return;
+    }
+    target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    if (provider) {
+      checkInButtonRef.current?.focus({ preventScroll: true });
+    }
+    // Restart the highlight if it is already showing (repeated clicks).
+    clearTimeout(highlightTimer.current);
+    setHighlightCheckIn(false);
+    requestAnimationFrame(() => setHighlightCheckIn(true));
+    highlightTimer.current = setTimeout(() => setHighlightCheckIn(false), 1600);
+  };
+
   const handleCheckout = () => {
     checkOutRoom();
   };
@@ -468,12 +520,22 @@ const QueueList: React.FC<QueueListProps> = ({
               </>
             ) : (
               <>
-                <span className={styles.checkInHint}>
+                <span
+                  ref={checkInHintRef}
+                  className={`${styles.checkInHint} ${highlightCheckIn && !provider ? styles.checkInHintAttention : ''}`}
+                >
                   {provider
                     ? 'Check in to call patients'
                     : 'Your account is not linked to a provider — cannot check in'}
                 </span>
-                <Button kind="primary" size="sm" onClick={handleCheckin} disabled={!provider}>
+                <Button
+                  ref={checkInButtonRef}
+                  kind="primary"
+                  size="sm"
+                  onClick={handleCheckin}
+                  disabled={!provider}
+                  className={highlightCheckIn && provider ? styles.checkInAttention : undefined}
+                >
                   Check in
                 </Button>
               </>
@@ -595,6 +657,8 @@ const QueueList: React.FC<QueueListProps> = ({
                       handleServePatient={handleServePatient}
                       handleSignOff={handleSignOff}
                       handleRemovePatient={handleRemovePatient}
+                      canCheckIn={!!provider}
+                      onGoToCheckIn={goToCheckIn}
                     />
                   ) : (
                     <TableCell />

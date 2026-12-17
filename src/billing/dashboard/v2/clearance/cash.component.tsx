@@ -16,6 +16,12 @@ interface CashPatientsProps {
   onLoadingChange: (loading: boolean) => void;
 }
 
+const arrivalTime = (row: ActiveCashVisit | PendingBillLineItems): number => {
+  const raw = ('date_started' in row && row.date_started) || row.line_item_date;
+  const time = raw ? new Date(raw).getTime() : NaN;
+  return Number.isNaN(time) ? Number.MAX_SAFE_INTEGER : time;
+};
+
 const CashPatients: React.FC<CashPatientsProps> = ({ billingDate, onCountChange, onLoadingChange }) => {
   const [cashPatients, setCashPatients] = useState<ActiveCashVisit[]>([]);
   const [pendingBillItems] = useState<PendingBillLineItems[]>([]);
@@ -66,7 +72,7 @@ const CashPatients: React.FC<CashPatientsProps> = ({ billingDate, onCountChange,
       }
     });
 
-    return result;
+    return result.sort((a, b) => arrivalTime(a) - arrivalTime(b));
   })();
 
   const handleGenerateBill = (
