@@ -305,8 +305,8 @@ describe('buildDischargeSummaryModel', () => {
     ]);
   });
 
-  it('keeps answers from older form versions and drops voided ones', () => {
-    expect(m.otherAnswers).toEqual([{ label: 'FREETEXT GENERAL', value: 'Old free text' }]);
+  it('leaves out answers no section shows, and voided ones', () => {
+    expect(JSON.stringify(m)).not.toContain('Old free text');
     expect(m.examination.findings).toBe('');
     expect(m.courseOfManagement).toBe('IV antibiotics');
   });

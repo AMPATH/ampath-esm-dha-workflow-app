@@ -213,8 +213,6 @@ export interface DischargeSummaryModel {
   instructions: string;
   followUp: { tcaDate: string; clinic: string; purpose: string };
   authentication: { clinician: string; designation: string; registrationNumber: string; dateTime: string };
-  /** Answers saved by older versions of the form that no section shows. */
-  otherAnswers: Array<{ label: string; value: string }>;
 }
 
 const DATE = 'DD MMM YYYY';
@@ -378,7 +376,7 @@ export function buildDischargeSummaryModel(sources: SummarySources, config: Summ
   const { wardDischarge, adt, concepts } = config;
   const { fields, summary } = wardDischarge;
 
-  // Discharge form answers, one per configured field; the rest become "other answers".
+  // Discharge form answers, one per configured field; answers no section shows are left out.
   const formObs = notVoided(encounter.obs).filter((o) => o.concept?.uuid);
   const used = new Set<string>();
   const raw: Partial<Record<DischargeFieldKey, unknown>> = {};
@@ -528,11 +526,6 @@ export function buildDischargeSummaryModel(sources: SummarySources, config: Summ
     answer('referredTo') && `, referred to ${join([answer('referredTo'), answer('referralFacility')], ': ')}`,
   ]).replace(' ,', ',');
 
-  const otherAnswers = formObs
-    .filter((o) => !used.has(o.uuid))
-    .map((o) => ({ label: o.concept.display ?? '', value: obsValue(o) }))
-    .filter((row) => row.value);
-
   const person = patient?.person;
   const recordedAt = encounter.encounterDatetime;
   const doctorLabel = answer('doctor') || encounter.encounterProviders?.[0]?.provider?.display || '';
@@ -642,6 +635,5 @@ export function buildDischargeSummaryModel(sources: SummarySources, config: Summ
       registrationNumber: doctor.registrationNumber,
       dateTime: fmt(recordedAt, DATE_TIME),
     },
-    otherAnswers,
   };
 }
