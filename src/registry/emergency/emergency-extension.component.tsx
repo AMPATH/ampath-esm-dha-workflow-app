@@ -197,9 +197,17 @@ const EmergencySlotComponent: React.FC<EmergencySlotComponentProps> = ({
   ]);
 
   const getInterventions = async () => {
-    const res = await fetchEmergencyInterventions();
-
-    setInterventions(res?.results ?? []);
+    try {
+      const res = await fetchEmergencyInterventions();
+      setInterventions(res?.results ?? []);
+    } catch (error) {
+      setInterventions([]);
+      showAlert(
+        'error',
+        'Error loading emergency interventions',
+        error instanceof Error ? error.message : String(error),
+      );
+    }
   };
 
   useEffect(() => {
@@ -222,8 +230,13 @@ const EmergencySlotComponent: React.FC<EmergencySlotComponentProps> = ({
   };
 
   const getProviders = async () => {
-    const res = await fetchProviders();
-    setProviders(res?.results ?? []);
+    try {
+      const res = await fetchProviders();
+      setProviders(res?.results ?? []);
+    } catch (error) {
+      setProviders([]);
+      showAlert('error', 'Error loading providers', error instanceof Error ? error.message : String(error));
+    }
   };
 
   const handleInterventionChange = (item: any) => {
@@ -249,23 +262,38 @@ const EmergencySlotComponent: React.FC<EmergencySlotComponentProps> = ({
   };
 
   async function getCashPoints() {
-    const cp = await fetchCashPoints();
-    setCashPoints(cp);
-    const firstFacilityCashPoint = cp.find((cashPoint) => cashPoint?.location?.uuid === locationUuid);
-    setSelectedCashPoint(firstFacilityCashPoint ?? null);
+    try {
+      const cp = await fetchCashPoints();
+      setCashPoints(cp);
+      const firstFacilityCashPoint = cp.find((cashPoint) => cashPoint?.location?.uuid === locationUuid);
+      setSelectedCashPoint(firstFacilityCashPoint ?? null);
+    } catch (error) {
+      setCashPoints([]);
+      setSelectedCashPoint(null);
+      showAlert('error', 'Error loading cash points', error instanceof Error ? error.message : String(error));
+    }
   }
 
   async function getBillableServices() {
-    const billableServices = await fetchBillableServicePage<BillableService>();
-    const outpatientServices = billableServices.filter((bs) => {
-      return bs?.shortName?.toLowerCase();
-    });
-    const outpatientServicePrices = outpatientServices.flatMap((bs) => bs.servicePrices ?? []);
-    setAllBillableServices(outpatientServices);
-    setSelectedBillableService(null);
-    setSelectedServicePrice(null);
-    setFilteredBillableServices(outpatientServices);
-    setServicePrices(outpatientServicePrices);
+    try {
+      const billableServices = await fetchBillableServicePage<BillableService>();
+      const outpatientServices = billableServices.filter((bs) => {
+        return bs?.shortName?.toLowerCase();
+      });
+      const outpatientServicePrices = outpatientServices.flatMap((bs) => bs.servicePrices ?? []);
+      setAllBillableServices(outpatientServices);
+      setSelectedBillableService(null);
+      setSelectedServicePrice(null);
+      setFilteredBillableServices(outpatientServices);
+      setServicePrices(outpatientServicePrices);
+    } catch (error) {
+      setAllBillableServices([]);
+      setSelectedBillableService(null);
+      setSelectedServicePrice(null);
+      setFilteredBillableServices([]);
+      setServicePrices([]);
+      showAlert('error', 'Error loading billable services', error instanceof Error ? error.message : String(error));
+    }
   }
 
   const selectInputText = (e: React.FocusEvent<HTMLElement>) => {
