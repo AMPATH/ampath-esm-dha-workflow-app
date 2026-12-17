@@ -13,7 +13,7 @@ const formatCountdown = (secs: number) => `0:${String(Math.max(0, secs)).padStar
 
 interface EmergencyOtpComponentProps {
   client?: HieClient;
-  interventionCode: string;
+  interventionCode?: string;
   onOtpChange?: (otp: string) => void;
   onOtpVerificationStatusChange?: (verified: boolean) => void;
 }
