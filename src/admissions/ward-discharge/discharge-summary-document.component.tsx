@@ -1,4 +1,5 @@
 import React, { forwardRef } from 'react';
+import { type LabComponent } from './lab-panel';
 import { type DischargeSummaryModel, type MedicationRow, PENDING_RESULT } from './discharge-summary.model';
 import styles from './discharge-summary.scss';
 
@@ -33,14 +34,44 @@ const Section: React.FC<{ number?: number; title: string; children: React.ReactN
 
 const Grid: React.FC<{ children: React.ReactNode }> = ({ children }) => <div className={styles.grid}>{children}</div>;
 
+/** A panel's parameters, three name/value pairs per line, read left to right. */
+function LabPanel({ components }: { components: Array<LabComponent> }) {
+  const perLine = 3;
+  const lines = Array.from({ length: Math.ceil(components.length / perLine) }, (_, i) =>
+    components.slice(i * perLine, i * perLine + perLine),
+  );
+  return (
+    <table className={styles.labPanel} aria-label="Panel results">
+      <tbody>
+        {lines.map((line, i) => (
+          <tr key={i}>
+            {Array.from({ length: perLine }, (_, j) => {
+              const c = line[j];
+              return (
+                <React.Fragment key={j}>
+                  <th scope="row">{c?.name ?? ''}</th>
+                  <td>{c?.value ?? ''}</td>
+                </React.Fragment>
+              );
+            })}
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
 function Table<T>({
   columns,
   rows,
   empty = 'None recorded',
+  detail,
 }: {
   columns: Array<{ header: string; width?: string; cell: (row: T) => React.ReactNode }>;
   rows: Array<T>;
   empty?: string;
+  /** Optional full-width row under a row, e.g. a lab panel's parameters. */
+  detail?: (row: T) => React.ReactNode;
 }) {
   return (
     <table className={styles.table}>
@@ -58,13 +89,23 @@ function Table<T>({
       </thead>
       <tbody>
         {rows.length ? (
-          rows.map((row, i) => (
-            <tr key={i}>
-              {columns.map((c) => (
-                <td key={c.header}>{c.cell(row)}</td>
-              ))}
-            </tr>
-          ))
+          rows.map((row, i) => {
+            const extra = detail?.(row);
+            return (
+              <React.Fragment key={i}>
+                <tr className={extra ? styles.hasDetail : undefined}>
+                  {columns.map((c) => (
+                    <td key={c.header}>{c.cell(row)}</td>
+                  ))}
+                </tr>
+                {extra ? (
+                  <tr className={styles.detailRow}>
+                    <td colSpan={columns.length}>{extra}</td>
+                  </tr>
+                ) : null}
+              </React.Fragment>
+            );
+          })
         ) : (
           <tr>
             <td colSpan={columns.length} className={styles.muted}>
@@ -220,10 +261,17 @@ const DischargeSummaryDocument = forwardRef<HTMLDivElement, DischargeSummaryDocu
               {
                 header: 'Results / findings',
                 cell: (r) =>
-                  r.result === PENDING_RESULT ? <span className={styles.muted}>{r.result}</span> : r.result,
+                  r.result === PENDING_RESULT ? (
+                    <span className={styles.muted}>{r.result}</span>
+                  ) : r.components ? (
+                    <span className={styles.muted}>{r.components.length} parameters below</span>
+                  ) : (
+                    r.result
+                  ),
               },
             ]}
             rows={model.investigations}
+            detail={(r) => (r.components ? <LabPanel components={r.components} /> : null)}
             empty="No investigations ordered in this visit"
           />
           {model.investigationsSummary && (

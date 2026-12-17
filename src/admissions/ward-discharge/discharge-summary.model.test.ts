@@ -250,6 +250,47 @@ describe('buildDischargeSummaryModel', () => {
     expect(m.condition.outcome).toBe('Deceased');
   });
 
+  it('breaks a panel result (e.g. CBC) into parameters in clinical order', () => {
+    const triage = sources.visit!.encounters[0];
+    const cbcVisit = {
+      ...sources.visit!,
+      encounters: [
+        {
+          ...triage,
+          obs: [
+            ...(triage.obs ?? []),
+            obs('cbc', 'cbc-panel', null, {
+              order: { uuid: 'cbc-order' },
+              groupMembers: [
+                obs('p', 'plt', 14, { display: 'PLATELETS' }),
+                obs('h', 'hb', 10, { display: 'HEMOGLOBIN' }),
+                obs('w', 'wbc', 17, { display: 'SERUM WHITE BLOOD CELLS COUNT' }),
+              ],
+            }),
+          ],
+          orders: [
+            ...(triage.orders ?? []),
+            {
+              uuid: 'cbc-order',
+              type: 'testorder',
+              dateActivated: '2026-12-11T09:00:00.000+0300',
+              concept: { uuid: 'cbc-panel', display: 'Complete blood count' },
+            },
+          ],
+        },
+        ...sources.visit!.encounters.slice(1),
+      ],
+    };
+    const model = buildDischargeSummaryModel({ ...sources, visit: cbcVisit }, config);
+    const cbc = model.investigations.find((i) => i.test === 'Complete blood count');
+    expect(cbc?.components).toEqual([
+      { name: 'WBC', value: '17' },
+      { name: 'Hb', value: '10' },
+      { name: 'Platelets', value: '14' },
+    ]);
+    expect(model.investigations.find((i) => i.test === 'Haemoglobin')?.components).toBeUndefined();
+  });
+
   it('splits inpatient from discharge medications at the time the summary was saved', () => {
     expect(m.medicationsAdministered.map((r) => r.drug)).toEqual(['Ceftriaxone']);
     expect(m.dischargeMedications).toEqual([

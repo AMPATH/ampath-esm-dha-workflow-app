@@ -1,4 +1,5 @@
 import dayjs from 'dayjs';
+import { type LabComponent, orderLabComponents } from './lab-panel';
 import { type CaseSummaryVitals } from '../../case-summary/types/case-summary.types';
 import { type AdtConfig, type ConfigObject, type WardDischargeConfig } from '../../config-schema';
 import { DISCHARGE_FIELD_KEYS, type DischargeFieldKey } from '../config/adt-config.defaults';
@@ -201,7 +202,8 @@ export interface DischargeSummaryModel {
     vitals: { bp: string; pulse: string; respiratoryRate: string; temperature: string; spo2: string; weight: string };
     findings: string;
   };
-  investigations: Array<{ date: string; test: string; result: string }>;
+  /** `components` is set for a panel (e.g. CBC): one row per parameter, laid out as a table. */
+  investigations: Array<{ date: string; test: string; result: string; components?: Array<LabComponent> }>;
   investigationsSummary: string;
   courseOfManagement: string;
   procedures: Array<{ date: string; procedure: string; indication: string; outcome: string }>;
@@ -485,12 +487,24 @@ export function buildDischargeSummaryModel(sources: SummarySources, config: Summ
     if (o.order?.uuid) resultsByOrder.set(o.order.uuid, [...(resultsByOrder.get(o.order.uuid) ?? []), o]);
   });
   const resultOf = (o: SummaryOrder) => (resultsByOrder.get(o.uuid) ?? []).map(obsValue).filter(Boolean).join('; ');
+  // A panel's parameters, whether recorded as one obs group or as separate obs on the same order
+  const componentsOf = (o: SummaryOrder) => {
+    const parts = (resultsByOrder.get(o.uuid) ?? []).flatMap((r) => {
+      const members = notVoided(r.groupMembers);
+      return members.length ? members : [r];
+    });
+    const rows = parts
+      .map((m) => ({ display: m.concept?.display ?? '', value: codedDisplay(m.value) }))
+      .filter((m) => m.display && m.value);
+    return rows.length > 1 ? orderLabComponents(rows) : undefined;
+  };
   const investigations = orders
     .filter((o) => o.type === TEST_ORDER)
     .map((o) => ({
       date: fmt(o.dateActivated),
       test: o.concept?.display ?? o.display ?? '',
       result: resultOf(o) || PENDING_RESULT,
+      components: componentsOf(o),
     }));
   const pendingTests = investigations.filter((i) => i.result === PENDING_RESULT).map((i) => i.test);
 
