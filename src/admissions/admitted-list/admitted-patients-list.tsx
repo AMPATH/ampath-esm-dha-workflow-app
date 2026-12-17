@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React from 'react';
 import {
   Link,
   OverflowMenu,
@@ -19,29 +19,60 @@ import { Hospital } from '@carbon/react/icons';
 import Paginated from '../../shared/ui/paginated/paginated.component';
 import { followUpFormsForEncounter } from '../ward-discharge/discharge-form.logic';
 
+/** What a row's actions need from the table row. */
+interface AdmittedRow {
+  patientUuid: string;
+  name: string;
+  bedNumber: string;
+  /** Location of the patient's bed; unset when the beds were not tagged with their location. */
+  bedLocationUuid?: string;
+}
+
 interface AdmittedPatientsListProps {
   admittedPatientsData: BedLayout[];
+  /** The ward being viewed, or the facility in its "all wards" view. */
+  wardLocationUuid: string;
   refresh: () => void;
 }
 
-const AdmittedPatientsList: React.FC<AdmittedPatientsListProps> = ({ admittedPatientsData, refresh }) => {
-  const [, setShowBedSwapModal] = useState<boolean>(false);
-  const [, setSelectedLayout] = useState<any>();
+const AdmittedPatientsList: React.FC<AdmittedPatientsListProps> = ({ admittedPatientsData, wardLocationUuid, refresh }) => {
   const { wardDischarge } = useConfig<ConfigObject>();
   const session = useSession();
 
   if (!admittedPatientsData) {
     return <EmptyState icon={<Hospital size={20} />} title="No admitted patients" />;
   }
-  const handleTransferRequest = (layout: BedLayout) => {
-    setSelectedLayout(layout);
+  const handleTransferRequest = (row: AdmittedRow) => {
+    void launchWorkspace2(
+      'admissions-transfer',
+      {
+        patientUuid: row.patientUuid,
+        patientName: row.name,
+        currentBedNumber: row.bedNumber,
+        wardLocationUuid: row.bedLocationUuid ?? wardLocationUuid,
+        onSaved: refresh,
+      },
+      { patientUuid: row.patientUuid },
+    );
   };
-  const handleBedSwapRequest = (layout: BedLayout) => {
-    setSelectedLayout(layout);
-    setShowBedSwapModal(true);
+  const handleBedSwapRequest = (row: AdmittedRow) => {
+    void launchWorkspace2(
+      'admissions-bed-swap',
+      {
+        patientUuid: row.patientUuid,
+        patientName: row.name,
+        currentBedNumber: row.bedNumber,
+        wardLocationUuid: row.bedLocationUuid ?? wardLocationUuid,
+        // A swap stays within the patient's ward; moving to another ward is a transfer.
+        bedLayouts: row.bedLocationUuid
+          ? admittedPatientsData.filter((bed) => bed.locationUuid === row.bedLocationUuid)
+          : admittedPatientsData,
+        onSaved: refresh,
+      },
+      { patientUuid: row.patientUuid },
+    );
   };
   const handleGeneralDischargeRequest = async (layout: any) => {
-    setSelectedLayout(layout);
 
     if (!layout) {
       console.error('Layout is null');
@@ -128,6 +159,7 @@ const AdmittedPatientsList: React.FC<AdmittedPatientsListProps> = ({ admittedPat
         bedId: layout.bedId,
         status: layout.status,
         location: layout.location,
+        bedLocationUuid: layout.locationUuid,
         name: patient.person.display,
         gender: patient.person.gender,
         age: patient.person.age,
@@ -193,8 +225,8 @@ const AdmittedPatientsList: React.FC<AdmittedPatientsListProps> = ({ admittedPat
                         direction="top"
                         menuOptionsClass="admissions-action-menu"
                       >
-                        <OverflowMenuItem itemText="Transfer" onClick={() => handleTransferRequest(row as any)} />
-                        <OverflowMenuItem itemText="Bed Swap" onClick={() => handleBedSwapRequest(row as any)} />
+                        <OverflowMenuItem itemText="Transfer" onClick={() => handleTransferRequest(row)} />
+                        <OverflowMenuItem itemText="Bed Swap" onClick={() => handleBedSwapRequest(row)} />
                         <OverflowMenuItem
                           itemText="Fill General Discharge Form"
                           onClick={() => handleGeneralDischargeRequest(row as any)}
@@ -212,24 +244,5 @@ const AdmittedPatientsList: React.FC<AdmittedPatientsListProps> = ({ admittedPat
   );
 };
 
-/*
-
- {showBedSwapModal && selectedLayout ? (
-        <>
-          <BedSwapModal
-            open={showBedSwapModal}
-            onModalClose={handleBedSwapModalClose}
-            onSuccessfullBedSwap={handleBedSwapModalClose}
-            disposition={null}
-            person={selectedLayout.person}
-            bedLayouts={admittedPatientsData}
-          />
-        </>
-      ) : (
-        <></>
-      )}
-
-
-*/
 
 export default AdmittedPatientsList;

@@ -490,6 +490,20 @@ export const configSchema = {
         'On the admissions dashboard, check once per session that every configured encounter type, concept and form exists, and show a warning if not.',
       _default: true,
     },
+    discharged: {
+      defaultDays: {
+        _type: Type.Number,
+        _description:
+          'The Discharged tab shows discharges from this many days back (today included) until another range is picked. Keeps the list small as discharges build up.',
+        _default: 7,
+      },
+      maxEncounters: {
+        _type: Type.Number,
+        _description:
+          'Most discharge encounters loaded for one date range. Past it the tab says the list is incomplete and asks for a shorter range.',
+        _default: 1000,
+      },
+    },
   },
   wardDischarge: {
     form: {
@@ -810,7 +824,7 @@ export const configSchema = {
     _type: Type.UUID,
     _description: 'Recurring billable service type',
     _default: '72554264-e455-49c7-b2be-04cec26c1c1a',
-  }
+  },
 };
 
 /** One SHR record-viewer category: a FHIR resource type plus its clinician-facing tab label. */
@@ -957,6 +971,10 @@ export interface AdtConfig {
   inpatientVisitTypeUuid: string;
   wardLocationTag: string;
   checkConfiguredUuids: boolean;
+  discharged: {
+    defaultDays: number;
+    maxEncounters: number;
+  };
 }
 
 export interface WardDischargeConfig {

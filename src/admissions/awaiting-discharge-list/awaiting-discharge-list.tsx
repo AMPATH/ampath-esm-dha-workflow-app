@@ -13,11 +13,11 @@ import {
 } from '@carbon/react';
 import { type BillStatus, type FacilityEncounterBill, type AwaitingDischargePatientList } from '../types';
 import DischargeModal from '../modal/discharge/discharge-patient.modal';
-import AddBillItemsModal from '../modal/add-bill-items/add-bill-items.modal';
 import EmptyState from '../../shared/ui/empty-state/empty-state.component';
 import { Hospital } from '@carbon/react/icons';
 import Paginated from '../../shared/ui/paginated/paginated.component';
 import { openDischargeSummary } from '../ward-discharge/open-discharge-summary';
+import { launchWorkspace2 } from '@openmrs/esm-framework';
 
 interface AwaitingDischargeListProps {
   /** Loaded by the dashboard across the login location and its wards, so the tab count and the Admitted tab agree. */
@@ -30,7 +30,6 @@ const AwaitingDischargeList: React.FC<AwaitingDischargeListProps> = ({ patients,
   const [showDischargeModal, setShowDischargeModal] = useState<boolean>(false);
   const [selectedDischargePatient, setSelectedDischargePatient] = useState<AwaitingDischargePatientList & {}>();
   const awaitingDischargePatientList = patients;
-  const [showAddBillItemsModal, setShowBillItemsModal] = useState<boolean>(false);
   const rows = useMemo(() => {
     return awaitingDischargePatientList?.map((p) => {
       return {
@@ -74,15 +73,17 @@ const AwaitingDischargeList: React.FC<AwaitingDischargeListProps> = ({ patients,
   }
 
 
-  function handleAddBillItems(data: any) {
-    setSelectedDischargePatient(data);
-    setShowBillItemsModal(true);
-  }
-  function handleSuccessFullAddBillItems() {
-    setShowBillItemsModal(false);
-  }
-  function handleAddBillItemsClose() {
-    setShowBillItemsModal(false);
+  function handleAddBillItems(patient: AwaitingDischargePatientList) {
+    void launchWorkspace2(
+      'admissions-add-charge-items',
+      {
+        patientUuid: patient.person_uuid,
+        patientName: patient.patient_name,
+        locationDisplay: patient.location,
+        onSaved: refresh,
+      },
+      { patientUuid: patient.person_uuid },
+    );
   }
 
   return (
@@ -158,7 +159,7 @@ const AwaitingDischargeList: React.FC<AwaitingDischargeListProps> = ({ patients,
                           <OverflowMenuItem itemText="Discharge" onClick={() => handleDischargeRequest(row as any)} />
                             <OverflowMenuItem
                               itemText="Add Bill Items"
-                              onClick={() => handleAddBillItems(row as any)}
+                              onClick={() => handleAddBillItems(row)}
                             />
                           </OverflowMenu>
                         </>
@@ -172,19 +173,6 @@ const AwaitingDischargeList: React.FC<AwaitingDischargeListProps> = ({ patients,
         )}
       </Paginated>
 
-      {showAddBillItemsModal && selectedDischargePatient ? (
-        <>
-          <AddBillItemsModal
-            crId={selectedDischargePatient.cr_id ?? ''}
-            patientUuid={selectedDischargePatient.person_uuid}
-            onModalClose={handleAddBillItemsClose}
-            onAddBillItems={handleSuccessFullAddBillItems}
-            open={showAddBillItemsModal}
-          />
-        </>
-      ) : (
-        <></>
-      )}
       {showDischargeModal && selectedDischargePatient ? (
         <>
           <DischargeModal

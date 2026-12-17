@@ -1,21 +1,100 @@
-.admissionsHomeLayout{
-    display: flex;
-    flex-direction: column;
-    width: 100%;
-    padding: 10px 10px;
+@use '@carbon/layout';
+@use '@carbon/type';
+@use '@openmrs/esm-styleguide/src/vars' as *;
+@use '../shared/styles/page-layout' as page;
+@use '../shared/styles/tabbed-section';
+
+/* Same frame as the ward page: header, overview bar + tiles, then the list */
+.admissionsHomeLayout {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  padding: page.$page-padding;
 }
-.wardListRow{
-    display: flex;
-    flex-direction: column;
-    width: 100%;
+
+.overview {
+  display: flex;
+  flex-direction: column;
+  row-gap: layout.$spacing-05;
+  margin-bottom: layout.$spacing-05;
 }
-.admissionHomeHeader{
-    display: flex;
-    flex-direction: column;
-    width: 100%;
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: layout.$spacing-03 layout.$spacing-04;
 }
-.admissionHomeContent{
-    display: flex;
-    flex-direction: column;
-    width: 100%;
+
+.sectionTitle {
+  @include type.type-style('heading-compact-01');
+  margin: 0;
+  color: $text-02;
+}
+
+/* Same tile grid as the ward page: beds breakdown takes half, occupancy and requests share the rest */
+.statsSection {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr);
+  gap: layout.$spacing-05;
+}
+
+.aggregate {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+@media (max-width: 56rem) {
+  .statsSection {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .aggregate {
+    grid-column: 1 / -1;
+  }
+}
+
+.contentSection {
+  @include tabbed-section.section;
+  @include tabbed-section.full-bleed;
+  padding-top: layout.$spacing-05;
+}
+
+.listHeader {
+  margin: 0 page.$page-gutter;
+}
+
+/* Bordered and scrollable like the ward page's lists */
+.tablePanel {
+  margin: layout.$spacing-04 page.$page-gutter 0;
+  overflow-x: auto;
+  border: 1px solid $ui-03;
+}
+
+.tablePanel :global(.cds--data-table-container) {
+  padding-top: 0;
+}
+
+.wardName {
+  font-weight: 600;
+}
+
+.facilityRow td {
+  background-color: $ui-01;
+}
+
+.numeric {
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 42rem) {
+  .tablePanel :global(.cds--data-table) {
+    th,
+    td {
+      white-space: nowrap;
+    }
+  }
 }

@@ -1,0 +1,73 @@
+@use '@carbon/layout';
+@use '@carbon/type';
+@use '@openmrs/esm-styleguide/src/vars' as *;
+/* Line items as a table-like grid: service, price, amount, remove. minmax(0, …) lets long
+   service names truncate instead of pushing the panel wider. */
+.items {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid $ui-03;
+}
+
+.itemsHeader,
+.itemRow {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr) minmax(7rem, auto) 2.5rem;
+  align-items: center;
+  column-gap: layout.$spacing-04;
+  padding: layout.$spacing-03 layout.$spacing-04;
+}
+
+.itemsHeader {
+  @include type.type-style('heading-compact-01');
+  color: $text-02;
+  background-color: $ui-01;
+  border-bottom: 1px solid $ui-03;
+}
+
+.itemRow {
+  border-bottom: 1px solid $ui-03;
+}
+
+.amountHeading,
+.amount {
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+
+.amount {
+  @include type.type-style('body-compact-01');
+}
+
+.itemsFooter {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: layout.$spacing-03 layout.$spacing-04;
+}
+
+.total {
+  @include type.type-style('body-compact-01');
+  font-variant-numeric: tabular-nums;
+
+  strong {
+    margin-inline-start: layout.$spacing-03;
+    @include type.type-style('heading-compact-02');
+  }
+}
+
+/* Narrow (minimised) panel or phone: stack each item */
+@media (max-width: 42rem) {
+  .itemsHeader {
+    display: none;
+  }
+
+  .itemRow {
+    grid-template-columns: minmax(0, 1fr) 2.5rem;
+    row-gap: layout.$spacing-03;
+  }
+
+  .amount {
+    text-align: start;
+  }
+}
