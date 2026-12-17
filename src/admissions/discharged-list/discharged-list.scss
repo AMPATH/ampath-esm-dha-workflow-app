@@ -1,0 +1,23 @@
+@use '@carbon/layout';
+@use '@carbon/type';
+@use '@openmrs/esm-styleguide/src/vars' as *;
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: layout.$spacing-04 layout.$spacing-05;
+  padding: layout.$spacing-04 0;
+}
+
+.presets {
+  width: auto;
+  min-width: 26rem;
+}
+
+.rangeText {
+  @include type.type-style('body-compact-01');
+  color: $text-02;
+  margin-inline-start: auto;
+  align-self: center;
+}

@@ -35,6 +35,8 @@ export interface BedLayout {
   patients: Patient[];
   bedTagMaps: BedTagMap[];
   resourceVersion: string;
+  /** Uuid of the location the bed belongs to. Set by the app when it merges beds from several locations. */
+  locationUuid?: string;
 }
 
 export interface AdmissionLocationData {
@@ -65,6 +67,7 @@ export interface CancelAdmissionDto extends EncounterDto {}
 
 export interface DischargePatientDto extends EncounterDto {}
 export interface TransferPatientDto extends EncounterDto {}
+export interface BedSwapDto extends EncounterDto {}
 export type UnAssignBedDto = {
   patientUuid: string;
   bedId: number;
@@ -229,4 +232,19 @@ export type AwaitingDischargePatientList = {
 export enum AdmissionsView {
   WardList = 'WARD LIST',
   Ward = 'Ward'
+};
+
+/** A ward under the login location that a patient can be transferred to. */
+export type TransferWard = {
+  uuid: string;
+  display: string;
+  /** Numeric OpenMRS location_id: the ADMISSION LOCATION obs stores it as text, and the ETL requests list joins on it. */
+  locationId: number;
+};
+
+/** Bed counts and layouts merged across the locations a dashboard covers. */
+export type ScopedBedData = {
+  totalBeds: number;
+  occupiedBeds: number;
+  bedLayouts: BedLayout[];
 };

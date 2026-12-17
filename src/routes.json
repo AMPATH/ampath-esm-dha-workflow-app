@@ -575,6 +575,21 @@
       "window": "admissions-form-window"
     },
     {
+      "name": "admissions-bed-swap",
+      "component": "bedSwapWorkspace",
+      "window": "admissions-adt-window"
+    },
+    {
+      "name": "admissions-transfer",
+      "component": "transferWorkspace",
+      "window": "admissions-adt-window"
+    },
+    {
+      "name": "admissions-add-charge-items",
+      "component": "addChargeItemsWorkspace",
+      "window": "admissions-form-window"
+    },
+    {
       "name": "elective-preauth-request-workspace",
       "component": "electivePreauthRequestWorkspace",
       "window": "elective-preauth-request-window"
@@ -699,6 +714,12 @@
       "group": "admissions-form-group",
       "canMaximize": true,
       "width": "extra-wide"
+    },
+    {
+      "name": "admissions-adt-window",
+      "group": "admissions-form-group",
+      "canMaximize": true,
+      "width": "narrow"
     },
     {
       "name": "elective-preauth-request-window",

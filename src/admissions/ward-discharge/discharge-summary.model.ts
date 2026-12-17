@@ -1,4 +1,6 @@
 import dayjs from 'dayjs';
+import { type LabComponent, orderLabComponents } from './lab-panel';
+import { type CaseSummaryVitals } from '../../case-summary/types/case-summary.types';
 import { type AdtConfig, type ConfigObject, type WardDischargeConfig } from '../../config-schema';
 import { DISCHARGE_FIELD_KEYS, type DischargeFieldKey } from '../config/adt-config.defaults';
 import { dateOnly, DISCHARGE_FIELD_KINDS } from './discharge-form.logic';
@@ -130,6 +132,8 @@ export interface SummarySources {
   /** Licensed doctors' labels, by national ID. */
   doctorLabels: Map<string, string>;
   facility: { name?: string; code?: string; kephLevel?: string };
+  /** The visit's vitals as the case summary (hie-saf) reports them; null when it could not be loaded. */
+  caseSummaryVitals?: CaseSummaryVitals | null;
 }
 
 export type SummaryConfig = Pick<ConfigObject, 'concepts' | 'logo'> & {
@@ -198,7 +202,8 @@ export interface DischargeSummaryModel {
     vitals: { bp: string; pulse: string; respiratoryRate: string; temperature: string; spo2: string; weight: string };
     findings: string;
   };
-  investigations: Array<{ date: string; test: string; result: string }>;
+  /** `components` is set for a panel (e.g. CBC): one row per parameter, laid out as a table. */
+  investigations: Array<{ date: string; test: string; result: string; components?: Array<LabComponent> }>;
   investigationsSummary: string;
   courseOfManagement: string;
   procedures: Array<{ date: string; procedure: string; indication: string; outcome: string }>;
@@ -369,7 +374,7 @@ const byDatetime = (a: { encounterDatetime: string }, b: { encounterDatetime: st
  * blank box (to fill in by hand) or "None recorded", never a guess.
  */
 export function buildDischargeSummaryModel(sources: SummarySources, config: SummaryConfig): DischargeSummaryModel {
-  const { encounter, visit, patient, allergies, doctorLabels, facility } = sources;
+  const { encounter, visit, patient, allergies, doctorLabels, facility, caseSummaryVitals } = sources;
   const { wardDischarge, adt, concepts } = config;
   const { fields, summary } = wardDischarge;
 
@@ -457,6 +462,10 @@ export function buildDischargeSummaryModel(sources: SummarySources, config: Summ
     const value = firstReading(conceptUuid);
     return value === undefined ? '' : `${codedDisplay(value)}${unit}`;
   };
+  const caseVital = (key: keyof CaseSummaryVitals): string => {
+    const value = caseSummaryVitals?.[key]?.trim();
+    return value && value !== '--' ? value : '';
+  };
   const systolic = firstReading(concepts.systolicBloodPressureUuid);
   const diastolic = firstReading(concepts.diastolicBloodPressureUuid);
 
@@ -478,12 +487,24 @@ export function buildDischargeSummaryModel(sources: SummarySources, config: Summ
     if (o.order?.uuid) resultsByOrder.set(o.order.uuid, [...(resultsByOrder.get(o.order.uuid) ?? []), o]);
   });
   const resultOf = (o: SummaryOrder) => (resultsByOrder.get(o.uuid) ?? []).map(obsValue).filter(Boolean).join('; ');
+  // A panel's parameters, whether recorded as one obs group or as separate obs on the same order
+  const componentsOf = (o: SummaryOrder) => {
+    const parts = (resultsByOrder.get(o.uuid) ?? []).flatMap((r) => {
+      const members = notVoided(r.groupMembers);
+      return members.length ? members : [r];
+    });
+    const rows = parts
+      .map((m) => ({ display: m.concept?.display ?? '', value: codedDisplay(m.value) }))
+      .filter((m) => m.display && m.value);
+    return rows.length > 1 ? orderLabComponents(rows) : undefined;
+  };
   const investigations = orders
     .filter((o) => o.type === TEST_ORDER)
     .map((o) => ({
       date: fmt(o.dateActivated),
       test: o.concept?.display ?? o.display ?? '',
       result: resultOf(o) || PENDING_RESULT,
+      components: componentsOf(o),
     }));
   const pendingTests = investigations.filter((i) => i.result === PENDING_RESULT).map((i) => i.test);
 
@@ -587,16 +608,18 @@ export function buildDischargeSummaryModel(sources: SummarySources, config: Summ
     },
     history: answer('clinicalNotes'),
     examination: {
+      // The case summary's vitals first (the same values the case summary prints); the visit's own obs fill gaps
       vitals: {
         bp:
-          systolic !== undefined && diastolic !== undefined
+          caseVital('bloodPressure') ||
+          (systolic !== undefined && diastolic !== undefined
             ? `${codedDisplay(systolic)}/${codedDisplay(diastolic)} mmHg`
-            : '',
-        pulse: reading(concepts.pulseUuid, ' bpm'),
-        respiratoryRate: reading(concepts.respiratoryRateUuid, ' /min'),
-        temperature: reading(concepts.temperatureUuid, ' °C'),
-        spo2: reading(concepts.oxygenSaturationUuid, ' %'),
-        weight: reading(concepts.weightUuid, ' kg'),
+            : ''),
+        pulse: caseVital('pulse') || reading(concepts.pulseUuid, ' bpm'),
+        respiratoryRate: caseVital('respiratoryRate') || reading(concepts.respiratoryRateUuid, ' /min'),
+        temperature: caseVital('temperature') || reading(concepts.temperatureUuid, ' °C'),
+        spo2: caseVital('spo2') || reading(concepts.oxygenSaturationUuid, ' %'),
+        weight: caseVital('weight') || reading(concepts.weightUuid, ' kg'),
       },
       findings: answer('examinationFindings'),
     },

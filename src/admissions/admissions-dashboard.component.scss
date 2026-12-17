@@ -27,6 +27,13 @@
   gap: layout.$spacing-03 layout.$spacing-04;
 }
 
+.titleGroup {
+  display: flex;
+  align-items: center;
+  gap: layout.$spacing-03;
+  min-width: 0;
+}
+
 .sectionTitle {
   @include type.type-style('heading-compact-01');
   margin: 0;

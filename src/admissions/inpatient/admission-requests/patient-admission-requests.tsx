@@ -51,10 +51,10 @@ const PatientAdmisssionRequests: React.FC<PatientAdmisssionRequestsProps> = ({ p
                   return (
                     <TableRow>
                       <TableCell>{index + 1}</TableCell>
-                      <TableCell>{encounter.form.display}</TableCell>
+                      <TableCell>{encounter.form?.display ?? '-'}</TableCell>
                       <TableCell>{encounter.display}</TableCell>
                       <TableCell>{formatDate(parseDate(encounter.encounterDatetime))}</TableCell>
-                      <TableCell>{encounter.location.display}</TableCell>
+                      <TableCell>{encounter.location?.display ?? '-'}</TableCell>
                     </TableRow>
                   );
                 })

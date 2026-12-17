@@ -195,6 +195,55 @@ $muted: #8a8a8a;
   margin-bottom: 1rem;
 }
 
+/* A lab panel under its test row: name/value pairs, three per line */
+.table tr.hasDetail td {
+  border-bottom: none;
+}
+
+.table tr.detailRow > td {
+  padding-top: 0;
+}
+
+.table .labPanel {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  font-variant-numeric: tabular-nums;
+
+  th,
+  td {
+    height: auto;
+    padding: 2px 6px;
+    border: 1px solid $rule;
+    font-size: 0.6875rem;
+    text-align: start;
+    background: none;
+    color: inherit;
+  }
+
+  th {
+    width: 20%;
+    font-weight: 400;
+    background: #f4f6f8;
+  }
+
+  td {
+    width: 13.33%;
+    font-weight: 600;
+  }
+}
+
+@media print {
+  .labPanel {
+    break-inside: avoid;
+  }
+
+  .table .labPanel th {
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+}
+
 @media print {
   .document {
     max-width: none;

@@ -112,7 +112,12 @@ const AdmitPatientModal: React.FC<AdmitPatientModalProps> = ({
                   {bedLayouts &&
                     bedLayouts
                       .filter((bl) => {
-                        return bl.status === 'AVAILABLE';
+                        // In the facility view beds from every ward are loaded: offer only the requested ward's.
+                        const inRequestedWard =
+                          !bl.locationUuid ||
+                          !facilityAdmissionRequest.location_uuid ||
+                          bl.locationUuid === facilityAdmissionRequest.location_uuid;
+                        return bl.status === 'AVAILABLE' && inRequestedWard;
                       })
                       .map((bl) => {
                         return <SelectItem value={bl.bedId} text={`${bl.bedNumber} (${bl.status})`} />;

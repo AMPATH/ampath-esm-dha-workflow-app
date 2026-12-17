@@ -214,6 +214,21 @@ export const wardDischargeSummaryModal = getAsyncLifecycle(
   options,
 );
 
+export const bedSwapWorkspace = getAsyncLifecycle(() => import('./admissions/adt-workspaces/bed-swap.workspace'), {
+  featureName: 'admissions-bed-swap',
+  moduleName,
+});
+
+export const addChargeItemsWorkspace = getAsyncLifecycle(
+  () => import('./admissions/adt-workspaces/add-charge-items.workspace'),
+  { featureName: 'admissions-add-charge-items', moduleName },
+);
+
+export const transferWorkspace = getAsyncLifecycle(() => import('./admissions/adt-workspaces/transfer.workspace'), {
+  featureName: 'admissions-transfer',
+  moduleName,
+});
+
 export const wardDischargeWorkspace = getAsyncLifecycle(
   () => import('./admissions/ward-discharge/ward-discharge.workspace'),
   {

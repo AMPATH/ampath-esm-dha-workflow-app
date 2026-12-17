@@ -1,7 +1,24 @@
 import { type Encounter, fhirBaseUrl, openmrsFetch, restBaseUrl } from '@openmrs/esm-framework';
 import { useMemo } from 'react';
 import useSWR from 'swr';
-import { type AdmitPatientDto, type AssignBedToPatientDto, type TransferPatientDto, type BedLayout, type CancelAdmissionDto, type DischargePatientDto, type FacilityBillsEncounterResponse, type FacilityEncounterBill, type FhirEncounterBundle, type UnAssignBedDto, type AdmissionLocationData, type AwaitingDischargePatientList } from './types';
+import {
+  type AdmitPatientDto,
+  type AssignBedToPatientDto,
+  type TransferPatientDto,
+  type BedSwapDto,
+  type TransferWard,
+  type ScopedBedData,
+  type BedLayout,
+  type CancelAdmissionDto,
+  type DischargePatientDto,
+  type FacilityBillsEncounterResponse,
+  type FacilityEncounterBill,
+  type FhirEncounter,
+  type FhirEncounterBundle,
+  type UnAssignBedDto,
+  type AdmissionLocationData,
+  type AwaitingDischargePatientList,
+} from './types';
 import { getEtlBaseUrl } from '../shared/utils/get-base-url';
 
 const customRep =
@@ -105,6 +122,23 @@ export async function getAdmittedPatientsData(locationUuid: string): Promise<Bed
   }
 }
 
+/**
+ * Beds across every location in scope (a ward, or the whole facility and its wards), each tagged with the
+ * location it belongs to. A location with no beds, or one whose bed data fails to load, adds nothing.
+ */
+export async function getScopedBedData(locationUuids: string[]): Promise<ScopedBedData> {
+  const results = await Promise.allSettled(locationUuids.map((uuid) => getAdmissionLoactionData(uuid)));
+  const merged: ScopedBedData = { totalBeds: 0, occupiedBeds: 0, bedLayouts: [] };
+  results.forEach((result, i) => {
+    if (result.status !== 'fulfilled' || !result.value) return;
+    const { totalBeds, occupiedBeds, bedLayouts } = result.value;
+    merged.totalBeds += totalBeds ?? 0;
+    merged.occupiedBeds += occupiedBeds ?? 0;
+    (bedLayouts ?? []).forEach((bed) => merged.bedLayouts.push({ ...bed, locationUuid: locationUuids[i] }));
+  });
+  return merged;
+}
+
 export async function postRequest(url: string, dto: any) {
   const resp = await openmrsFetch(url, {
     method: 'POST',
@@ -123,6 +157,26 @@ export async function admitPatientToWard(admitPatientDto: AdmitPatientDto): Prom
 export async function assignBedToPatient(bedId: number, assignBedToPatientDto: AssignBedToPatientDto) {
   const assignBedUrl = `${restBaseUrl}/beds/${bedId}`;
   return postRequest(assignBedUrl, assignBedToPatientDto);
+}
+
+/**
+ * The wards under `parentLocationUuid` (the login location) that carry `wardTag`, with their numeric location ids.
+ * A transfer request must store the destination's location id, not its uuid, for the ETL requests list to find it.
+ */
+export async function fetchTransferWards(parentLocationUuid: string, wardTag: string): Promise<TransferWard[]> {
+  const rep = 'custom:(uuid,childLocations:(uuid,display,locationId,retired,tags:(display)))';
+  const response = await openmrsFetch(`${restBaseUrl}/location/${parentLocationUuid}?v=${rep}`);
+  const children: Array<TransferWard & { retired?: boolean; tags?: Array<{ display: string }> }> =
+    response.data?.childLocations ?? [];
+  return children
+    .filter((l) => !l.retired && l.locationId != null && (l.tags ?? []).some((t) => t.display === wardTag))
+    .map(({ uuid, display, locationId }) => ({ uuid, display, locationId }));
+}
+
+/** Creates the bed-assignment encounter that a bed swap's new bed assignment is recorded against. */
+export async function bedSwapRequest(bedSwapDto: BedSwapDto): Promise<Encounter> {
+  const bedAssignmentUrl = `${restBaseUrl}/encounter`;
+  return postRequest(bedAssignmentUrl, bedSwapDto);
 }
 
 export async function cancelAdmissionRequest(cancelAdmissionDto: CancelAdmissionDto) {
@@ -150,23 +204,47 @@ export async function admitPatientElseWhere(transferPatientDto: TransferPatientD
   const transferUrl = `${restBaseUrl}/encounter`;
   return postRequest(transferUrl, transferPatientDto);
 }
-/** `encounterTypeUuid` and `locationUuid` may be comma-separated lists: FHIR matches any of them. */
-export async function getDichargedEncounters(
-  encounterTypeUuid: string,
-  locationUuid: string,
-): Promise<FhirEncounterBundle> {
-  const params = {
-    _summary: 'data',
-    type: encounterTypeUuid,
-    location: locationUuid,
-    _count: '100',
-    _getpagesoffset: '0',
-  };
-  const queryString = new URLSearchParams(params).toString();
-  const encountersUrl = `${fhirBaseUrl}/Encounter?${queryString}`;
-  const resp = await openmrsFetch(encountersUrl);
-  const result = await resp.json();
-  return result;
+export interface DischargeEncounterPage {
+  encounters: FhirEncounter[];
+  /** More encounters matched than `maxEncounters`: the list is incomplete. */
+  truncated: boolean;
+}
+
+/**
+ * Discharge encounters dated within [from, to] (whole days, inclusive), every page of them up to `maxEncounters`.
+ * `encounterTypeUuids` and `locationUuids` are comma-separated lists: FHIR matches any of them.
+ */
+export async function fetchDischargeEncountersInRange(
+  encounterTypeUuids: string,
+  locationUuids: string,
+  from: string,
+  to: string,
+  maxEncounters = 1000,
+): Promise<DischargeEncounterPage> {
+  const pageSize = 100;
+  const encounters: FhirEncounter[] = [];
+  let total = 0;
+  for (let offset = 0; offset < maxEncounters; offset += pageSize) {
+    const params = new URLSearchParams({
+      _summary: 'data',
+      type: encounterTypeUuids,
+      location: locationUuids,
+      _count: String(pageSize),
+      _getpagesoffset: String(offset),
+    });
+    params.append('date', `ge${from}`);
+    params.append('date', `le${to}`);
+    const { data } = await openmrsFetch<FhirEncounterBundle>(`${fhirBaseUrl}/Encounter?${params.toString()}`);
+    const page = (data?.entry ?? [])
+      .map((e) => e.resource)
+      .filter((r): r is FhirEncounter => r?.resourceType === 'Encounter');
+    total = data?.total ?? 0;
+    encounters.push(...page);
+    if (page.length < pageSize || encounters.length >= total) {
+      break;
+    }
+  }
+  return { encounters, truncated: total > encounters.length };
 }
 
 export async function fetchFacilityEncounterBills(
