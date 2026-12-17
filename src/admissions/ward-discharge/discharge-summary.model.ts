@@ -1,4 +1,5 @@
 import dayjs from 'dayjs';
+import { type CaseSummaryVitals } from '../../case-summary/types/case-summary.types';
 import { type AdtConfig, type ConfigObject, type WardDischargeConfig } from '../../config-schema';
 import { DISCHARGE_FIELD_KEYS, type DischargeFieldKey } from '../config/adt-config.defaults';
 import { dateOnly, DISCHARGE_FIELD_KINDS } from './discharge-form.logic';
@@ -130,6 +131,8 @@ export interface SummarySources {
   /** Licensed doctors' labels, by national ID. */
   doctorLabels: Map<string, string>;
   facility: { name?: string; code?: string; kephLevel?: string };
+  /** The visit's vitals as the case summary (hie-saf) reports them; null when it could not be loaded. */
+  caseSummaryVitals?: CaseSummaryVitals | null;
 }
 
 export type SummaryConfig = Pick<ConfigObject, 'concepts' | 'logo'> & {
@@ -369,7 +372,7 @@ const byDatetime = (a: { encounterDatetime: string }, b: { encounterDatetime: st
  * blank box (to fill in by hand) or "None recorded", never a guess.
  */
 export function buildDischargeSummaryModel(sources: SummarySources, config: SummaryConfig): DischargeSummaryModel {
-  const { encounter, visit, patient, allergies, doctorLabels, facility } = sources;
+  const { encounter, visit, patient, allergies, doctorLabels, facility, caseSummaryVitals } = sources;
   const { wardDischarge, adt, concepts } = config;
   const { fields, summary } = wardDischarge;
 
@@ -456,6 +459,10 @@ export function buildDischargeSummaryModel(sources: SummarySources, config: Summ
   const reading = (conceptUuid: string, unit: string) => {
     const value = firstReading(conceptUuid);
     return value === undefined ? '' : `${codedDisplay(value)}${unit}`;
+  };
+  const caseVital = (key: keyof CaseSummaryVitals): string => {
+    const value = caseSummaryVitals?.[key]?.trim();
+    return value && value !== '--' ? value : '';
   };
   const systolic = firstReading(concepts.systolicBloodPressureUuid);
   const diastolic = firstReading(concepts.diastolicBloodPressureUuid);
@@ -587,16 +594,18 @@ export function buildDischargeSummaryModel(sources: SummarySources, config: Summ
     },
     history: answer('clinicalNotes'),
     examination: {
+      // The case summary's vitals first (the same values the case summary prints); the visit's own obs fill gaps
       vitals: {
         bp:
-          systolic !== undefined && diastolic !== undefined
+          caseVital('bloodPressure') ||
+          (systolic !== undefined && diastolic !== undefined
             ? `${codedDisplay(systolic)}/${codedDisplay(diastolic)} mmHg`
-            : '',
-        pulse: reading(concepts.pulseUuid, ' bpm'),
-        respiratoryRate: reading(concepts.respiratoryRateUuid, ' /min'),
-        temperature: reading(concepts.temperatureUuid, ' °C'),
-        spo2: reading(concepts.oxygenSaturationUuid, ' %'),
-        weight: reading(concepts.weightUuid, ' kg'),
+            : ''),
+        pulse: caseVital('pulse') || reading(concepts.pulseUuid, ' bpm'),
+        respiratoryRate: caseVital('respiratoryRate') || reading(concepts.respiratoryRateUuid, ' /min'),
+        temperature: caseVital('temperature') || reading(concepts.temperatureUuid, ' °C'),
+        spo2: caseVital('spo2') || reading(concepts.oxygenSaturationUuid, ' %'),
+        weight: caseVital('weight') || reading(concepts.weightUuid, ' kg'),
       },
       findings: answer('examinationFindings'),
     },

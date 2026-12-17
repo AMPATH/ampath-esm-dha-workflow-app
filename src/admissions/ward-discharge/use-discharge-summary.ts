@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import useSWR from 'swr';
-import { useConfig } from '@openmrs/esm-framework';
+import { useConfig, useSession } from '@openmrs/esm-framework';
 import { type ConfigObject } from '../../config-schema';
 import { useFacilityStatus } from '../../shared/ui/page-header/facility-status.resource';
 import { buildDischargeSummaryModel, type DischargeSummaryModel } from './discharge-summary.model';
@@ -18,14 +18,17 @@ export function useDischargeSummary(
 ) {
   const config = useConfig<ConfigObject>();
   const { facility, sessionLocationName } = useFacilityStatus();
+  const locationUuid = useSession()?.sessionLocation?.uuid;
 
   const {
     data: sources,
     error,
     isLoading,
   } = useSWR(
-    patientUuid ? ['ward-discharge-summary', patientUuid, encounterUuid ?? '', before ?? '', visitDate ?? ''] : null,
-    () => loadDischargeSummarySources(patientUuid, config, { encounterUuid, before, visitDate }),
+    patientUuid
+      ? ['ward-discharge-summary', patientUuid, encounterUuid ?? '', before ?? '', visitDate ?? '', locationUuid ?? '']
+      : null,
+    () => loadDischargeSummarySources(patientUuid, config, { encounterUuid, before, visitDate, locationUuid }),
     { revalidateOnFocus: false, refreshInterval: (latest) => (pollWhileMissing && latest === null ? 15000 : 0) },
   );
 

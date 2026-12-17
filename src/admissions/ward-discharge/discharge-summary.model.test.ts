@@ -229,6 +229,18 @@ describe('buildDischargeSummaryModel', () => {
     expect(m.examination.vitals).toMatchObject({ bp: '90/60 mmHg', pulse: '110 bpm', temperature: '' });
   });
 
+  it('prefers the case summary vitals and fills gaps from the visit', () => {
+    const withCase = buildDischargeSummaryModel(
+      { ...sources, caseSummaryVitals: { temperature: '36.5 °C', bloodPressure: '140/95 mmHg', pulse: '--' } },
+      config,
+    );
+    expect(withCase.examination.vitals).toMatchObject({
+      bp: '140/95 mmHg',
+      temperature: '36.5 °C',
+      pulse: '110 bpm',
+    });
+  });
+
   it('lists investigations with results, and pending ones under pending results', () => {
     expect(m.investigations).toEqual([
       { date: '10 Dec 2026', test: 'Haemoglobin', result: '9.8' },
