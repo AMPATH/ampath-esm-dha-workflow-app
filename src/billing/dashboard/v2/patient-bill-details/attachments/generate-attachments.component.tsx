@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 
 import { showSnackbar, useConfig, useSession, Workspace2, type Workspace2DefinitionProps } from '@openmrs/esm-framework';
 import { ApplicableDocumentType, type VisitIntervention } from '../../types';
@@ -6,6 +7,7 @@ import { useDeathNotification } from './death-notification.resource';
 
 import styles from './generate-attachments.scss';
 import { Button, Tag } from '@carbon/react';
+import { Launch } from '@carbon/react/icons';
 import { useTranslation } from 'react-i18next';
 import { type GeneratedDocument } from './type';
 import { type VisitSummaryResponse } from '../../../v3/patient-bill-details/attachments/type';
@@ -610,15 +612,35 @@ const GenerateAttachments: React.FC<Workspace2DefinitionProps<GenerateAttachment
             )}
           </div>
         </WorkspaceFrame>
-        <DetailsModal
-          open={previewOpen}
-          label="Document preview"
-          title={previewTitle || 'Document'}
-          bodyClassName={styles.previewBody}
-          onClose={() => setPreviewOpen(false)}
-        >
-          {previewUrl && <iframe src={previewUrl} title="Document preview" className={styles.previewFrame} />}
-        </DetailsModal>
+        {/* Rendered on <body>: inside the workspace it sits in a lower stacking layer than the
+            nav bar, so it could never cover it. Full screen, the PDF gets the whole window. */}
+        {createPortal(
+          <DetailsModal
+            open={previewOpen}
+            label="Document preview"
+            title={previewTitle || 'Document'}
+            className={styles.previewModal}
+            bodyClassName={styles.previewBody}
+            onClose={() => setPreviewOpen(false)}
+            actions={
+              previewUrl ? (
+                <Button
+                  kind="tertiary"
+                  size="sm"
+                  href={previewUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  renderIcon={Launch}
+                >
+                  Open in new tab
+                </Button>
+              ) : null
+            }
+          >
+            {previewUrl && <iframe src={previewUrl} title="Document preview" className={styles.previewFrame} />}
+          </DetailsModal>,
+          document.body,
+        )}
         <div
           key={sourceKey}
           style={{

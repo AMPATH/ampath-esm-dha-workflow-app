@@ -55,6 +55,37 @@
   color: $text-02;
 }
 
+/* Brief pulse on Check in (or, without a provider, on the reason) after a disabled Call is clicked */
+@keyframes checkInPulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgba(36, 161, 72, 0);
+  }
+  30%,
+  70% {
+    box-shadow: 0 0 0 4px rgba(36, 161, 72, 0.45);
+  }
+}
+
+.checkInAttention {
+  animation: checkInPulse 0.8s ease-in-out 2;
+}
+
+.checkInHintAttention {
+  color: var(--cds-text-primary, #161616);
+  font-weight: 600;
+  animation: checkInPulse 0.8s ease-in-out 2;
+  border-radius: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .checkInAttention,
+  .checkInHintAttention {
+    animation: none;
+    box-shadow: 0 0 0 3px rgba(36, 161, 72, 0.45);
+  }
+}
+
 .checkedIn {
   @include type.type-style('label-01');
   display: inline-flex;
@@ -250,10 +281,11 @@
   color: $ui-05;
 }
 
-/* Wrapper that carries the "Check in to call patients" tooltip while Call is disabled */
+/* Wrapper that carries the "Check in to call patients" tooltip while Call is disabled.
+   Clicking it takes the user to the Check in button, so it looks clickable. */
 .callTooltipTrigger {
   display: inline-flex;
-  cursor: not-allowed;
+  cursor: pointer;
 
   button {
     pointer-events: none; /* let hover reach the wrapper */

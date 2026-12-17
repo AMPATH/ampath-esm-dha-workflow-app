@@ -4,11 +4,17 @@ import { useTranslation } from 'react-i18next';
 import { type Intervention, type VisitType } from '../../../../claims';
 import ClaimsConsentModal from '../claims-consent';
 import { showSnackbar, useSession } from '@openmrs/esm-framework';
-import { cancelAllPendingAuthorizations, createOTPWhitelisting, sendClaimsOTP, sendDischargeOTP } from '../../../hie.resource';
+import {
+  cancelAllPendingAuthorizations,
+  createOTPWhitelisting,
+  sendClaimsOTP,
+  sendDischargeOTP,
+} from '../../../hie.resource';
 import { type OTPWhitelistRequest } from '../../../hie.types';
 import { getServiceType } from '../../../../shared/services/claims.resource';
 import { PatientProvider } from '../../../../context/patient-context';
 import { type HieClient } from '../../../types';
+import { getOtpSendFailure, readableOtpRequestError } from '../../../../shared/utils/otp-response';
 
 interface ClaimsConsentExtensionProps {
   patient: HieClient;
@@ -84,20 +90,34 @@ const ClaimsConsentExtension: React.FC<ClaimsConsentExtensionProps> = ({
 
       let response = null;
 
-      if(isDischarge) {
+      if (isDischarge) {
         response = await sendDischargeOTP(consentToken, crIdentifierId, sessionLocation?.sessionLocation?.uuid);
       } else {
         response = await sendClaimsOTP(crIdentifierId, sessionLocation?.sessionLocation?.uuid, intervention?.code);
       }
 
-      if (response?.message?.includes('OTP')) {
-        setOtpSent(true);
-
+      const failure = getOtpSendFailure(response);
+      if (failure) {
         showSnackbar({
-          kind: 'success',
-          title: 'OTP Sent',
+          kind: 'error',
+          title: 'OTP not sent',
+          subtitle: failure,
         });
+        return;
       }
+
+      setOtpSent(true);
+
+      showSnackbar({
+        kind: 'success',
+        title: 'OTP Sent',
+      });
+    } catch (err) {
+      showSnackbar({
+        kind: 'error',
+        title: 'OTP not sent',
+        subtitle: readableOtpRequestError(err),
+      });
     } finally {
       setSubmitting(false);
     }

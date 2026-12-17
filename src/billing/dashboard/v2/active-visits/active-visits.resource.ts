@@ -50,7 +50,8 @@ export const usePendingClearanceVisits = (date?: string) => {
   const visits = (activeVisits ?? [])
     .filter((visit) => !dayFilter || dayjs(visit.startDatetime).isSame(dayFilter, 'day'))
     .filter((visit) => isShaPaymentModeUuid(readPaymentModeUuid(visit), shaPaymentModes))
-    .filter((visit) => !getConsentToken(visit));
+    .filter((visit) => !getConsentToken(visit))
+    .sort((a, b) => dayjs(a.startDatetime).valueOf() - dayjs(b.startDatetime).valueOf());
 
   return { visits, count: visits.length, isLoading, error };
 };
