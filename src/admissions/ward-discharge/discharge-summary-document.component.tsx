@@ -340,18 +340,6 @@ const DischargeSummaryDocument = forwardRef<HTMLDivElement, DischargeSummaryDocu
           </Grid>
         </Section>
 
-        {model.otherAnswers.length > 0 && (
-          <Section title="Other Recorded Details">
-            <Table
-              columns={[
-                { header: 'Item', width: '35%', cell: (r) => r.label },
-                { header: 'Value', cell: (r) => r.value },
-              ]}
-              rows={model.otherAnswers}
-            />
-          </Section>
-        )}
-
         <Section number={next()} title="Clinician Authentication">
           <Grid>
             <Field
