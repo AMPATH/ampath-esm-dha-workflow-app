@@ -1,11 +1,8 @@
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import {
     Button,
     Checkbox,
     InlineNotification,
-    ModalBody,
-    ModalFooter,
-    ModalHeader,
     NumberInput,
     Select,
     SelectItem,
@@ -32,8 +29,7 @@ import { type RecurringIntervention } from './recurring-billable-service.types';
 import { isShaPaymentModeUuid } from '../../../registry/insurance-payment-mode.util';
 import styles from './recurring-billable-service-modal.scss';
 
-interface RecurringBillableServiceModalProps {
-    closeModal: () => void;
+export interface RecurringBillableServiceProps {
     billUuid: string;
     patientUuid: string;
     visitUuid: string;
@@ -46,6 +42,11 @@ interface RecurringBillableServiceModalProps {
     defaultPaymentModeName?: string;
     alreadyBilledServiceNames?: string[];
     onSuccess?: () => void;
+}
+
+interface RecurringBillableServiceModalProps extends RecurringBillableServiceProps {
+    closeModal: (saved?: boolean) => void;
+    onDirtyChange?: (dirty: boolean) => void;
 }
 
 const RecurringBillableServiceModal: React.FC<RecurringBillableServiceModalProps> = ({
@@ -62,12 +63,16 @@ const RecurringBillableServiceModal: React.FC<RecurringBillableServiceModalProps
     defaultPaymentModeName,
     alreadyBilledServiceNames = [],
     onSuccess,
+    onDirtyChange,
 }) => {
     const { t } = useTranslation();
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [submissionError, setSubmissionError] = useState('');
     const [selectedInterventionId, setSelectedInterventionId] = useState('');
     const [selections, setSelections] = useState<Record<string, { priceUuid: string; quantity: number; selected: boolean }>>({});
+    useEffect(() => {
+        onDirtyChange?.(isSubmitting || Object.values(selections).some((selection) => selection.selected));
+    }, [isSubmitting, selections, onDirtyChange]);
     const {
         recurringBillableServiceTypeUuid,
         orderEncounterTypeUuid,
@@ -277,7 +282,7 @@ const RecurringBillableServiceModal: React.FC<RecurringBillableServiceModalProps
                 kind: 'success',
             });
             onSuccess?.();
-            closeModal();
+            closeModal(true);
         } catch (error) {
             const message = t(
                 'recurringBillingPartialFailure',
@@ -303,9 +308,8 @@ const RecurringBillableServiceModal: React.FC<RecurringBillableServiceModalProps
     };
 
     return (
-        <>
-            <ModalHeader closeModal={() => { if (!isSubmitting) closeModal(); }} title={t('addItemsToBill', 'Add items to bill')} />
-            <ModalBody className={styles.modalBody}>
+        <div className={styles.workspaceContent}>
+            <div className={styles.workspaceBody}>
                 {submissionError && <InlineNotification kind="error" title={t('recurringBillableServicesAddError', 'Unable to add recurring services')} subtitle={submissionError} hideCloseButton />}
                 {interventionsLoading && <p>{t('loadingInterventions', 'Loading claim interventions…')}</p>}
                 {!interventionsLoading && (!consentToken?.trim() || interventionLoadError) && (
@@ -413,9 +417,9 @@ const RecurringBillableServiceModal: React.FC<RecurringBillableServiceModalProps
                             : t('noRecurringBillableServices', 'No recurring billable services are available.')}
                     </p>
                 )}
-            </ModalBody>
-            <ModalFooter>
-                <Button kind="secondary" onClick={closeModal} disabled={isSubmitting}>
+            </div>
+            <div className={styles.workspaceFooter}>
+                <Button kind="secondary" onClick={() => closeModal()} disabled={isSubmitting}>
                     {t('discard', 'Discard')}
                 </Button>
                 <Button
@@ -425,8 +429,8 @@ const RecurringBillableServiceModal: React.FC<RecurringBillableServiceModalProps
                 >
                     {t('addBillItems', 'Add bill items')}
                 </Button>
-            </ModalFooter>
-        </>
+            </div>
+        </div>
     )
 }
 

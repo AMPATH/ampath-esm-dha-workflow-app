@@ -489,16 +489,17 @@
       "order": 0
     },
     {
-      "name": "recurring-billable-service-modal",
-      "component": "recurringBillableServiceModal"
-    },
-    {
       "name": "add-bill-item-button-slot",
       "slot": "add-bill-item-button-slot",
       "component": "addBillItemButton"
     }
   ],
   "workspaces2": [
+    {
+      "name": "recurring-billable-service-workspace",
+      "component": "recurringBillableServiceWorkspace",
+      "window": "recurring-billable-service-window"
+    },
     {
       "name": "upload-intervention-attachments-workspace",
       "component": "uploadInterventionAttachmentsWorkspace",
@@ -631,6 +632,12 @@
     }
   ],
   "workspaceWindows2": [
+    {
+      "name": "recurring-billable-service-window",
+      "group": "patient-bill-group",
+      "canMaximize": true,
+      "width": "extra-wide"
+    },
     {
       "name": "upload-intervention-attachments-window",
       "group": "upload-intervention-attachments-group",

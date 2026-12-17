@@ -337,8 +337,8 @@ export const finalizeBillConfirmationModal = getAsyncLifecycle(
   options,
 );
 
-export const recurringBillableServiceModal = getAsyncLifecycle(
-  () => import('./billing/modals/recurring-billable-service-modal/recurring-billable-service-modal.modal'),
+export const recurringBillableServiceWorkspace = getAsyncLifecycle(
+  () => import('./billing/workspaces/recurring-billable-service/recurring-billable-service.workspace'),
   options,
 );
 
