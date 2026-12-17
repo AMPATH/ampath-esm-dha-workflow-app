@@ -87,6 +87,9 @@ const RegistrationWorkflowWorkspace: React.FC<Workspace2DefinitionProps> = ({ cl
       <div ref={frameRef} style={{ minHeight: '100%', display: 'flex', flexDirection: 'column' }}>
         {props ? (
           <WorkflowDrawer
+            // A different client starts the workflow over (OTP consent first), so a
+            // verification done for one patient can never carry over to another.
+            key={props.client?.id ?? 'no-client'}
             {...props}
             open
             onClose={() => {

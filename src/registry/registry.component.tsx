@@ -71,6 +71,9 @@ const RegistryComponent: React.FC<RegistryComponentProps> = () => {
   const [amrsLookupFailed, setAmrsLookupFailed] = useState<boolean>(false);
   // Ignores a lookup that comes back after a newer one started (e.g. a different patient picked)
   const amrsLookupId = useRef(0);
+  // Bumped on every search and whenever the results are cleared, so a reply that
+  // arrives after the worker cleared the field can't bring the old results back.
+  const searchRequestId = useRef(0);
   const [selectedPatient, setSelectedPatient] = useState<string>('principal');
   const [, setDisplayOtpModal] = useState<boolean>(false);
   const [, setDisplayClientDetailsModal] = useState<boolean>(false);
@@ -141,7 +144,7 @@ const RegistryComponent: React.FC<RegistryComponentProps> = () => {
   const validateForm = (): string => {
     const value = identifierValue.trim();
     if (!value) {
-      return `${identifierType} value is required`;
+      return `${identifierType} number is required`;
     }
     if (value.length < 4) {
       return `Enter a valid ${identifierType.toLowerCase()} (minimum 4 characters)`;
@@ -165,12 +168,17 @@ const RegistryComponent: React.FC<RegistryComponentProps> = () => {
     setNotFound(false);
     setFetchError('');
     setLoading(true);
+    const requestId = ++searchRequestId.current;
+    const isStale = () => requestId !== searchRequestId.current;
     try {
       const searchClientPayload = getSearchClientDto();
 
       if (!isValidSeatchClientPayload(searchClientPayload)) return false;
 
       const result = await fetchClientRegistryData(searchClientPayload);
+      if (isStale()) {
+        return;
+      }
       const patients = Array.isArray(result) ? result : [];
 
       if (patients.length === 0) {
@@ -185,12 +193,17 @@ const RegistryComponent: React.FC<RegistryComponentProps> = () => {
       // Auto-select the principal by default so the worker can proceed immediately.
       setSelectedPatient('principal');
     } catch (err: any) {
+      if (isStale()) {
+        return;
+      }
       // Communicate the failure on the page (keep the worker's input so they can retry).
       const errorMessage = getReadableErrorMessage(err, 'We couldn’t reach the Client Registry.');
       setPrincipal(null);
       setFetchError(errorMessage);
     } finally {
-      setLoading(false);
+      if (!isStale()) {
+        setLoading(false);
+      }
     }
   };
 
@@ -260,7 +273,21 @@ const RegistryComponent: React.FC<RegistryComponentProps> = () => {
     });
   };
   const handleSelectedPatient = (sp: string) => {
+    if (sp === selectedPatient) {
+      return;
+    }
     setSelectedPatient(sp);
+    if (displayDrawer) {
+      // OTP consent and the EMR match belong to the patient the workflow was opened for.
+      // Close it so the newly selected patient has to go through verification again,
+      // and drop the EMR lookup so the old patient's record can't be used for the visit.
+      setDisplayDrawer(false);
+      amrsLookupId.current++;
+      setAmrsPatients([]);
+      setAmrsChecked(false);
+      setAmrsLookupFailed(false);
+      showAlert('info', 'Patient changed. Click Confirm to verify them before starting a visit.', '');
+    }
   };
   // Open the registration workflow drawer, which handles biometric + OTP verification,
   // consent and starting the visit inline (replacing the old OTP/client-details modals).
@@ -284,10 +311,22 @@ const RegistryComponent: React.FC<RegistryComponentProps> = () => {
       searchAmrsPatient(client.id).catch(() => undefined);
     }
   };
+  // Drop the displayed search results (principal & dependants, not-found and error
+  // messages) and ignore any search still in flight.
+  const clearSearchResults = () => {
+    searchRequestId.current++;
+    setLoading(false);
+    setPrincipal(null);
+    setSelectedPatient('principal');
+    setAmrsPatients([]);
+    setNotFound(false);
+    setFetchError('');
+  };
+
   const handleClearIdentifier = () => {
     setIdentifierValue('');
     setValidationError('');
-    setNotFound(false);
+    clearSearchResults();
   };
   const onClientDetailsModalClose = () => {
     onClientDetailsModalClose();
@@ -429,7 +468,7 @@ const RegistryComponent: React.FC<RegistryComponentProps> = () => {
     emergencyCashPointUuid?: string;
     emergencyIntervention?: Intervention;
     protocolCode?: string;
-  }) => {
+  }): Promise<boolean> => {
     const paymentModeUuid =
       details.method === 'cash'
         ? cashPaymentModeUuid
@@ -444,7 +483,7 @@ const RegistryComponent: React.FC<RegistryComponentProps> = () => {
         'Could not determine a payment mode for the selected scheme',
         'Configure the SHA, PHC/UHC, SHIF, and POMSF UUIDs in shaPaymentModes.',
       );
-      return;
+      return false;
     }
 
     // Ensure the client exists in AMRS before starting a visit.
@@ -454,11 +493,11 @@ const RegistryComponent: React.FC<RegistryComponentProps> = () => {
     }
     if (!amrsPatient?.uuid) {
       showAlert('error', 'No patient available to start a visit for', '');
-      return;
+      return false;
     }
     if (!details.roomUuid) {
       showAlert('error', 'Selected triage room could not be resolved to a queue', '');
-      return;
+      return false;
     }
     const visitType =
       details.visitType === 'Inpatient'
@@ -480,12 +519,16 @@ const RegistryComponent: React.FC<RegistryComponentProps> = () => {
     if (visitAttributes.length > 0) {
       visitDto['attributes'] = visitAttributes;
     }
+    // Once the visit exists, starting again would create a duplicate visit, so the
+    // caller clears the client even if a later step (queue entry, emergency bill) fails.
+    let visitCreated = false;
     try {
       const visit = await createVisit(visitDto);
       if (!visit?.uuid) {
         showAlert('error', 'Error creating visit', '');
-        return;
+        return false;
       }
+      visitCreated = true;
 
       // Place the patient in the selected triage queue (Waiting / Normal priority).
       const queueEntryDto: QueueEntryDto = {
@@ -608,6 +651,7 @@ const RegistryComponent: React.FC<RegistryComponentProps> = () => {
       showAlert('success', 'Patient sent to the triage queue, awaiting clearance', '');
       // Land on the accounting Pending clearance section so the new patient can be cleared.
       // window.location.href = `${window.spaBase}/home/billing`;
+      return true;
     } catch (e) {
       const errorResp = e['responseBody'] ?? e.message;
       showAlert('error', 'Error creating visit', '');
@@ -617,8 +661,20 @@ const RegistryComponent: React.FC<RegistryComponentProps> = () => {
           showAlert('error', error, '');
         }
       }
+      return visitCreated;
     }
   };
+  // After a visit has been started for the client, clear everything about them from the
+  // page so the worker can't start a second visit thinking the first didn't go through.
+  const resetAfterTransaction = () => {
+    clearSearchResults();
+    handleCancel();
+    setPatient(null);
+    setAmrsChecked(false);
+    setAmrsLookupFailed(false);
+    amrsLookupId.current++;
+  };
+
   const handleCancel = () => {
     setPrincipal(null);
     setAmrsPatients([]);
@@ -658,12 +714,15 @@ const RegistryComponent: React.FC<RegistryComponentProps> = () => {
                   selectedItem={identifierType}
                   onChange={({ selectedItem }) => {
                     const nextType = selectedItem as IdentifierType;
-                    setIdentifierType(nextType);
-                    if (!identifierValue.trim()) {
-                      setValidationError(`${nextType} number is required`);
-                    } else {
-                      setValidationError('');
+                    if (nextType === identifierType) {
+                      return;
                     }
+                    // A number entered for the previous identifier type, and the results
+                    // found with it, no longer apply.
+                    setIdentifierType(nextType);
+                    setIdentifierValue('');
+                    setValidationError('');
+                    clearSearchResults();
                   }}
                 />
                 <div className={styles.clearableInput}>
@@ -676,12 +735,14 @@ const RegistryComponent: React.FC<RegistryComponentProps> = () => {
                     }
                     value={identifierValue}
                     onChange={(e) => {
-                      setIdentifierValue(e.target.value);
+                      const nextValue = e.target.value;
+                      setIdentifierValue(nextValue);
                       if (validationError) {
                         setValidationError('');
                       }
-                      if (notFound) {
-                        setNotFound(false);
+                      // Any edit to the number makes the displayed results stale.
+                      if (nextValue !== identifierValue) {
+                        clearSearchResults();
                       }
                     }}
                     onBlur={() => {
@@ -717,7 +778,7 @@ const RegistryComponent: React.FC<RegistryComponentProps> = () => {
                   kind="primary"
                   renderIcon={loading ? undefined : Search}
                   onClick={handleSearchPatient}
-                  disabled={loading || !identifierValue.trim()}
+                  disabled={loading}
                 >
                   {loading ? (
                     <span className={styles.btnLoading}>
@@ -725,7 +786,7 @@ const RegistryComponent: React.FC<RegistryComponentProps> = () => {
                       Searching…
                     </span>
                   ) : (
-                    'Search'
+                    'Search registry'
                   )}
                 </Button>
                 <Button size="sm" kind="secondary" renderIcon={WarningAlt} onClick={handleEmergencyRegistration}>
@@ -917,8 +978,11 @@ const RegistryComponent: React.FC<RegistryComponentProps> = () => {
                         amrsLookupId.current++;
                       }}
                       onStartVisit={async (details) => {
-                        await startVisitForClient(details);
+                        const visitStarted = await startVisitForClient(details);
                         setDisplayDrawer(false);
+                        if (visitStarted) {
+                          resetAfterTransaction();
+                        }
                       }}
                     />
                   </div>
