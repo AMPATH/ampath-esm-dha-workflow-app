@@ -13,7 +13,7 @@ import {
   useInvalidatePatientBillDetails,
   useInvalidateProviderClaimPreview,
 } from '../../../../billing-claims.resource';
-import { setEffectiveCoverage, type PomsfCoveragePayload } from '../../../../../registry/drawer/pomsf-balance.util';
+import { isPomsfActive, setEffectiveCoverage, type PomsfCoveragePayload } from '../../../../../registry/drawer/pomsf-balance.util';
 import { getClientEligibityStatus } from '../../../../../shared/services/eligibility.resource';
 import { type Scheme } from '../../../../../registry/types';
 import { fetchPomsfBalance } from '../../../../../claims/claims.resource';
@@ -29,6 +29,8 @@ interface billDetailsProps {
   locationUuid: string;
   claimsVisit?: ClaimsVisit;
   billUuid: string;
+  patientUuid: string;
+  visitUuid: string;
   isInpatientVisit: boolean;
   admissionDate?: string;
   dischargeDate?: string;
@@ -44,6 +46,8 @@ const BillDetails: React.FC<billDetailsProps> = ({
   locationUuid,
   claimsVisit,
   billUuid,
+  patientUuid,
+  visitUuid,
   isInpatientVisit,
   admissionDate,
   dischargeDate,
@@ -86,6 +90,7 @@ const BillDetails: React.FC<billDetailsProps> = ({
   const activePomsfSchemes = schemes.filter(
     (scheme) => /^(pomsf(?:[-\s].*)?|usalama|tsc)$/i.test(scheme.schemeName.trim()) && scheme.coverage?.status === '1',
   );
+  const hasActivePomsf = isPomsfActive(activePomsfSchemes);
   const defaultPolicyNumber = activePomsfSchemes[0]?.policy?.number ?? '';
   const setCoverage = useCallback(
     async (principalCrId: string, policyNumber: string) => {
@@ -244,6 +249,14 @@ const BillDetails: React.FC<billDetailsProps> = ({
     <ExtensionSlot
       state={{
         billUuid,
+        patientUuid,
+        visitUuid,
+        locationUuid,
+        consentToken,
+        preferredInterventionCode: inpatientReferenceBillItem?.intervention_code,
+        existingInterventionLines: scopedBillDetails
+          .filter((item) => item.cashier_bill_line_item_uuid && item.intervention_code?.trim())
+          .map((item) => ({ lineItemUuid: item.cashier_bill_line_item_uuid, interventionCode: item.intervention_code })),
         admissionDate,
         dischargeDate,
         defaultPaymentModeName,
@@ -321,7 +334,7 @@ const BillDetails: React.FC<billDetailsProps> = ({
                           Pay
                         </Button>
                       )}
-                      {!isRecurringBillableService && b.intervention_code ? (
+                      {(!isRecurringBillableService || hasActivePomsf) && b.intervention_code?.trim() ? (
                         claimsVisit ? (
                           claimsVisit.workflow_state === 'DRAFT' ? (
                             !interventionAddedToClaimLine(b) && (
