@@ -217,7 +217,8 @@ const BillDetails: React.FC<billDetailsProps> = ({
     if (consultationBill) {
       return consultationBill.intervention_code;
     } else {
-      return patientBillDetails[0].intervention_code ?? '';
+      const firstIntervention = patientBillDetails?.find((i) => !!i.intervention_code);
+      return firstIntervention?.intervention_code ?? '';
     }
   }
   function onSuccess() {
