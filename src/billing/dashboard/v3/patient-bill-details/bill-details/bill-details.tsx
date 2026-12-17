@@ -13,13 +13,14 @@ import {
   useInvalidatePatientBillDetails,
   useInvalidateProviderClaimPreview,
 } from '../../../../billing-claims.resource';
-import { setEffectiveCoverage, type PomsfCoveragePayload } from '../../../../../registry/drawer/pomsf-balance.util';
+import { isPomsfActive, setEffectiveCoverage, type PomsfCoveragePayload } from '../../../../../registry/drawer/pomsf-balance.util';
 import { getClientEligibityStatus } from '../../../../../shared/services/eligibility.resource';
 import { type Scheme } from '../../../../../registry/types';
 import { fetchPomsfBalance } from '../../../../../claims/claims.resource';
 import SetEffectivePomsfCoverageModal from '../modals/pomsf/set-effective-pomsf-coverage.component';
 import { type ConfigObject } from '../../../../../config-schema';
 import { useRecurringBillableService } from '../../../../modals/recurring-billable-service-modal/recurring-billable-service-modal.resource';
+import { hasActiveClaimLine, isCaseBased, normalizeInterventionCode } from '../claim-line-utils';
 
 interface billDetailsProps {
   patientBillDetails: PatientFacilityBillDetails[];
@@ -29,6 +30,8 @@ interface billDetailsProps {
   locationUuid: string;
   claimsVisit?: ClaimsVisit;
   billUuid: string;
+  patientUuid: string;
+  visitUuid: string;
   isInpatientVisit: boolean;
   admissionDate?: string;
   dischargeDate?: string;
@@ -44,6 +47,8 @@ const BillDetails: React.FC<billDetailsProps> = ({
   locationUuid,
   claimsVisit,
   billUuid,
+  patientUuid,
+  visitUuid,
   isInpatientVisit,
   admissionDate,
   dischargeDate,
@@ -86,6 +91,7 @@ const BillDetails: React.FC<billDetailsProps> = ({
   const activePomsfSchemes = schemes.filter(
     (scheme) => /^(pomsf(?:[-\s].*)?|usalama|tsc)$/i.test(scheme.schemeName.trim()) && scheme.coverage?.status === '1',
   );
+  const hasActivePomsf = isPomsfActive(activePomsfSchemes);
   const defaultPolicyNumber = activePomsfSchemes[0]?.policy?.number ?? '';
   const setCoverage = useCallback(
     async (principalCrId: string, policyNumber: string) => {
@@ -228,22 +234,33 @@ const BillDetails: React.FC<billDetailsProps> = ({
   }
 
   function interventionAddedToClaimLine(b: PatientFacilityBillDetails) {
-    if (b.intervention_code && b.has_claim_line === 0) {
-      // if (claimsVisit && claimsVisit.invoices) {
-      //   const lineExists = claimsVisit.invoices.some((inv) =>
-      //     inv.lines.some(l => l.intervention_code === b.intervention_code)
-      //   );
-      //   return lineExists;
-      // }
-      return false;
-    }
-    return true;
+    return !b.intervention_code || b.has_claim_line !== 0;
+  }
+
+  function hasCaseBasedClaimLine(b: PatientFacilityBillDetails) {
+    const code = normalizeInterventionCode(b.intervention_code);
+    const intervention = claimsVisit?.interventions?.find(
+      (item) => normalizeInterventionCode(item.intervention_code) === code,
+    );
+    return Boolean(
+      code && b.service_type !== 'EMERGENCY' &&
+      isCaseBased(intervention?.intervention_payment_mechanism ?? '') &&
+      hasActiveClaimLine(claimsVisit?.invoices, code),
+    );
   }
 
   const addBillItemButton = isInpatientVisit && billUuid ? (
     <ExtensionSlot
       state={{
         billUuid,
+        patientUuid,
+        visitUuid,
+        locationUuid,
+        consentToken,
+        preferredInterventionCode: inpatientReferenceBillItem?.intervention_code,
+        existingInterventionLines: scopedBillDetails
+          .filter((item) => item.cashier_bill_line_item_uuid && item.intervention_code?.trim())
+          .map((item) => ({ lineItemUuid: item.cashier_bill_line_item_uuid, interventionCode: item.intervention_code })),
         admissionDate,
         dischargeDate,
         defaultPaymentModeName,
@@ -321,10 +338,10 @@ const BillDetails: React.FC<billDetailsProps> = ({
                           Pay
                         </Button>
                       )}
-                      {!isRecurringBillableService && b.intervention_code ? (
+                      {(!isRecurringBillableService || hasActivePomsf) && b.intervention_code?.trim() ? (
                         claimsVisit ? (
                           claimsVisit.workflow_state === 'DRAFT' ? (
-                            !interventionAddedToClaimLine(b) && (
+                            !interventionAddedToClaimLine(b) && !hasCaseBasedClaimLine(b) && (
                               <Button
                                 size="sm"
                                 kind="tertiary"
@@ -425,6 +442,10 @@ const BillDetails: React.FC<billDetailsProps> = ({
           onSuccess={onSuccess}
           locationUuid={locationUuid}
           consentToken={consentToken}
+          memberNumber={claimsVisit?.member_number}
+          visitIntervention={claimsVisit?.interventions?.find(
+            (intervention) => normalizeInterventionCode(intervention.intervention_code) === normalizeInterventionCode(selectedBillItem.intervention_code),
+          )}
         />
       )}
       {showEffectiveCoverageModal && claimsVisit && (

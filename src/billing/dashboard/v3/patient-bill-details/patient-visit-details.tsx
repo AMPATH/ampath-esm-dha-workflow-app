@@ -218,6 +218,8 @@ const PatientVisitDetailsComponent: React.FC<PatientVisitDetailsComponentProps> 
   const isInpatientVisit = activeVisit?.visit_type?.toLowerCase().includes('inpatient') ?? false;
   const dischargeDate = activeVisit?.date_stopped ?? undefined;
   const defaultPaymentModeName = patientBillDetails?.find((bill) => bill.payment_scheme?.trim())?.payment_scheme;
+  const billConsentTokens = Array.from(new Set(patientBillDetails.map((bill) => bill.consent_token?.trim()).filter(Boolean)));
+  const visitConsentToken = consentToken?.trim() || (billConsentTokens.length === 1 ? billConsentTokens[0] : '');
 
   return (
     <div className={styles.visitDetailsLayout}>
@@ -248,9 +250,11 @@ const PatientVisitDetailsComponent: React.FC<PatientVisitDetailsComponentProps> 
                   patientPayments={patientBillPayments}
                   amrsVisitDiagnosis={patientAmrsVisitDiagnosis}
                   locationUuid={locationUuid}
-                  consentToken={consentToken}
+                  consentToken={visitConsentToken}
                   claimsVisit={claimsVisit}
                   billUuid={patientBillDetails.find((bill) => bill.bill_uuid)?.bill_uuid ?? ''}
+                  patientUuid={patientUuid}
+                  visitUuid={selectedVisitUuid}
                   isInpatientVisit={isInpatientVisit}
                   admissionDate={activeVisit?.date_started}
                   dischargeDate={dischargeDate}
@@ -266,11 +270,11 @@ const PatientVisitDetailsComponent: React.FC<PatientVisitDetailsComponentProps> 
             </TabPanel>
             <TabPanel>
               {/* Always mounted: it loads the claim visit that Bill details needs for "Add claim line" */}
-              {locationUuid && consentToken ? (
+              {locationUuid && visitConsentToken ? (
                 <PatientClaimDetails
                   locationUuid={locationUuid}
                   patientBillDetails={billDetailsForV3}
-                  consentToken={consentToken ?? ''}
+                  consentToken={visitConsentToken}
                   onBillDetailsChange={() => invalidatePatientBillDetails()}
                   billingDate={billingDate}
                   onLoadingClaimVisit={onLoadingClaimVisit}
