@@ -20,6 +20,7 @@ import { fetchPomsfBalance } from '../../../../../claims/claims.resource';
 import SetEffectivePomsfCoverageModal from '../modals/pomsf/set-effective-pomsf-coverage.component';
 import { type ConfigObject } from '../../../../../config-schema';
 import { useRecurringBillableService } from '../../../../modals/recurring-billable-service-modal/recurring-billable-service-modal.resource';
+import { hasActiveClaimLine, isCaseBased, normalizeInterventionCode } from '../claim-line-utils';
 
 interface billDetailsProps {
   patientBillDetails: PatientFacilityBillDetails[];
@@ -233,16 +234,19 @@ const BillDetails: React.FC<billDetailsProps> = ({
   }
 
   function interventionAddedToClaimLine(b: PatientFacilityBillDetails) {
-    if (b.intervention_code && b.has_claim_line === 0) {
-      // if (claimsVisit && claimsVisit.invoices) {
-      //   const lineExists = claimsVisit.invoices.some((inv) =>
-      //     inv.lines.some(l => l.intervention_code === b.intervention_code)
-      //   );
-      //   return lineExists;
-      // }
-      return false;
-    }
-    return true;
+    return !b.intervention_code || b.has_claim_line !== 0;
+  }
+
+  function hasCaseBasedClaimLine(b: PatientFacilityBillDetails) {
+    const code = normalizeInterventionCode(b.intervention_code);
+    const intervention = claimsVisit?.interventions?.find(
+      (item) => normalizeInterventionCode(item.intervention_code) === code,
+    );
+    return Boolean(
+      code && b.service_type !== 'EMERGENCY' &&
+      isCaseBased(intervention?.intervention_payment_mechanism ?? '') &&
+      hasActiveClaimLine(claimsVisit?.invoices, code),
+    );
   }
 
   const addBillItemButton = isInpatientVisit && billUuid ? (
@@ -337,7 +341,7 @@ const BillDetails: React.FC<billDetailsProps> = ({
                       {(!isRecurringBillableService || hasActivePomsf) && b.intervention_code?.trim() ? (
                         claimsVisit ? (
                           claimsVisit.workflow_state === 'DRAFT' ? (
-                            !interventionAddedToClaimLine(b) && (
+                            !interventionAddedToClaimLine(b) && !hasCaseBasedClaimLine(b) && (
                               <Button
                                 size="sm"
                                 kind="tertiary"
@@ -438,6 +442,10 @@ const BillDetails: React.FC<billDetailsProps> = ({
           onSuccess={onSuccess}
           locationUuid={locationUuid}
           consentToken={consentToken}
+          memberNumber={claimsVisit?.member_number}
+          visitIntervention={claimsVisit?.interventions?.find(
+            (intervention) => normalizeInterventionCode(intervention.intervention_code) === normalizeInterventionCode(selectedBillItem.intervention_code),
+          )}
         />
       )}
       {showEffectiveCoverageModal && claimsVisit && (

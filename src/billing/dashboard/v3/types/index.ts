@@ -92,6 +92,7 @@ export type VisitIntervention = {
   intervention_code: string;
   intervention_name: string;
   intervention_payment_mechanism: string;
+  intervention_overall_tariff?: string | number | null;
   keph_level_tarrif: string;
   accrued_per_diem_amount: string;
   accrued_per_diem_days: number;
