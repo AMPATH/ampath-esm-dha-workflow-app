@@ -78,11 +78,11 @@ export const configSchema = {
     },
     systolicBloodPressureUuid: {
       _type: Type.ConceptUuid,
-      _default: '5085AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA',
+      _default: 'a8a65d5a-1350-11df-a1f1-0026b9348838',
     },
     diastolicBloodPressureUuid: {
       _type: Type.ConceptUuid,
-      _default: '5086AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA',
+      _default: 'a8a65e36-1350-11df-a1f1-0026b9348838',
     },
     emergencyPriorityConceptUuid: {
       _type: Type.ConceptUuid,
@@ -109,11 +109,11 @@ export const configSchema = {
     },
     oxygenSaturationUuid: {
       _type: Type.ConceptUuid,
-      _default: '5092AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA',
+      _default: 'a8a66354-1350-11df-a1f1-0026b9348838',
     },
     pulseUuid: {
       _type: Type.ConceptUuid,
-      _default: '5087AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA',
+      _default: 'a8a65f12-1350-11df-a1f1-0026b9348838',
     },
     problemListConceptUuid: {
       _type: Type.ConceptUuid,
@@ -121,11 +121,11 @@ export const configSchema = {
     },
     respiratoryRateUuid: {
       _type: Type.ConceptUuid,
-      _default: '5242AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA',
+      _default: 'a8a6f71a-1350-11df-a1f1-0026b9348838',
     },
     temperatureUuid: {
       _type: Type.ConceptUuid,
-      _default: '5088AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA',
+      _default: 'a8a65fee-1350-11df-a1f1-0026b9348838',
     },
     visitDiagnosesConceptUuid: {
       _type: Type.ConceptUuid,
@@ -133,7 +133,7 @@ export const configSchema = {
     },
     weightUuid: {
       _type: Type.ConceptUuid,
-      _default: '5089AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA',
+      _default: 'a8a660ca-1350-11df-a1f1-0026b9348838',
     },
   },
   subDomainUrl: {
