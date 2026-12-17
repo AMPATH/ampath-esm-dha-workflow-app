@@ -1,16 +1,9 @@
 @use '@carbon/styles/scss/spacing' as *;
 @use '@carbon/styles/scss/type' as *;
 
-// The OpenMRS modal host uses z-index 9001; previews must be above it. Size comes from the shared frame.
-.documentModal:global(.cds--modal) {
-  z-index: 9002;
-}
-
-/* ---------- Invoice preview ---------- */
-/* The PDF (or the "preparing" page) fills the frame's body */
-.documentBody {
-  padding-block-end: $spacing-05;
-}
+/* ---------- Invoice / receipt preview ---------- */
+/* Size, stacking (above the nav bar and the OpenMRS modal host) and padding come from the shared
+   frame's documentPreview. The PDF (or the "preparing" page) fills its body. */
 
 .documentFrame,
 .generating {

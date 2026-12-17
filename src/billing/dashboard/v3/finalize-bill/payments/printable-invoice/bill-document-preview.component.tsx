@@ -1,5 +1,4 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
 import { Button, InlineLoading, SkeletonPlaceholder, SkeletonText } from '@carbon/react';
 import { Download, Printer } from '@carbon/react/icons';
 import DetailsModal from '../../../shared/details-modal.component';
@@ -71,13 +70,12 @@ export const InvoicePreview: React.FC<{ bill: MappedBill; onClose: () => void }>
     }
   };
 
-  return createPortal(
+  return (
     <DetailsModal
       open
+      documentPreview
       onClose={onClose}
       title={t('invoicePreview', 'Invoice preview')}
-      className={styles.documentModal}
-      bodyClassName={styles.documentBody}
       footerNote={
         invoiceUrl ? t('pdfViewerDownloadHint', 'Use the PDF viewer toolbar to download this document.') : null
       }
@@ -122,8 +120,7 @@ export const InvoicePreview: React.FC<{ bill: MappedBill; onClose: () => void }>
           <PrintableInvoice bill={bill} patient={patient} defaultFacility={facility} componentRef={invoiceRef} />
         </div>
       )}
-    </DetailsModal>,
-    document.body,
+    </DetailsModal>
   );
 };
 
@@ -164,13 +161,12 @@ export const ReceiptPreview: React.FC<{ billUuid: string; onClose: () => void }>
     downloadPdf(receiptUrl, `receipt_${billUuid}.pdf`);
   };
 
-  return createPortal(
+  return (
     <DetailsModal
       open
+      documentPreview
       onClose={onClose}
       title={t('receiptPreview', 'Receipt preview')}
-      className={styles.documentModal}
-      bodyClassName={styles.documentBody}
       footerNote={receiptUrl ? t('pdfViewerPrintHint', 'Use the PDF viewer toolbar to print this document.') : null}
       actions={
         <Button kind="primary" size="sm" renderIcon={Download} disabled={!receiptUrl} onClick={downloadReceipt}>
@@ -188,7 +184,7 @@ export const ReceiptPreview: React.FC<{ billUuid: string; onClose: () => void }>
           <iframe
             title={t('receiptPreview', 'Receipt preview')}
             src={receiptUrl}
-            style={{ width: '100%', height: '65vh', border: 0 }}
+            className={styles.documentFrame}
           />
         </>
       ) : (
@@ -196,7 +192,6 @@ export const ReceiptPreview: React.FC<{ billUuid: string; onClose: () => void }>
           <InlineLoading description={t('loadingReceipt', 'Loading receipt...')} />
         </div>
       )}
-    </DetailsModal>,
-    document.body,
+    </DetailsModal>
   );
 };

@@ -62,11 +62,15 @@ const AttachmentPreviewModal: React.FC<AttachmentPreviewModalProps> = ({ attachm
       label={`${current.intervention_code}${hasMany ? ` · ${index + 1} of ${attachments.length}` : ''}`}
       title={humanizeDocType(current.attachment_type ?? '')}
       bodyClassName={styles.previewBody}
+      documentPreview
       onClose={() => onIndexChange(null)}
-    >
-      <div className={styles.previewBar}>
-        <span className={styles.previewFile}>{current.title}</span>
-        <div className={styles.previewActions}>
+      footerNote={
+        <span className={styles.previewFile} title={current.title}>
+          {current.title}
+        </span>
+      }
+      actions={
+        <>
           {hasMany ? (
             <>
               <Button kind="ghost" size="sm" renderIcon={ChevronLeft} onClick={() => step(-1)}>
@@ -87,8 +91,9 @@ const AttachmentPreviewModal: React.FC<AttachmentPreviewModalProps> = ({ attachm
           >
             Open in new tab
           </Button>
-        </div>
-      </div>
+        </>
+      }
+    >
       <div className={styles.previewFrame}>
         {isImage(current) ? (
           <img key={current.id} src={current.data} alt={current.title} className={styles.previewImage} />

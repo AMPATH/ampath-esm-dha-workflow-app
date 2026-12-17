@@ -78,6 +78,7 @@ const ClaimInterventionDetails: React.FC<claimInterventionDetailsProps> = ({
       bill: lineItems,
       claimAttachments,
       onAttached: invalidateProviderClaimPreview,
+      onRegenerate: () => handleGenerateAttachment(ci),
     });
   };
 
@@ -88,6 +89,7 @@ const ClaimInterventionDetails: React.FC<claimInterventionDetailsProps> = ({
       bill: lineItems,
       patientUuid: patientBillDetails?.patient_uuid,
       billingDate: billingDate,
+      claimAttachments,
       onAttached: invalidateProviderClaimPreview,
     });
   };
@@ -290,13 +292,22 @@ const ClaimInterventionDetails: React.FC<claimInterventionDetailsProps> = ({
                             : `${missingCount} of ${docs.length} missing`}
                         </Tag>
                         {canEditDocuments ? (
+                          // All attached: still a real (outlined) button, since a draft's documents can
+                          // be changed; the menu says what each option does to them.
                           <MenuButton
-                            label={needsDocuments ? 'Attach documents' : 'Attachments'}
-                            kind={needsDocuments ? 'primary' : 'ghost'}
+                            label={needsDocuments ? 'Attach documents' : 'Update documents'}
+                            kind={needsDocuments ? 'primary' : 'tertiary'}
                             size="sm"
+                            className={styles.attachMenu}
                           >
-                            <MenuItem label="Generate from EMR" onClick={() => handleGenerateAttachment(ci)} />
-                            <MenuItem label="Upload file" onClick={() => handleAddAttachment(ci)} />
+                            <MenuItem
+                              label={needsDocuments ? 'Generate from EMR' : 'Regenerate from EMR'}
+                              onClick={() => handleGenerateAttachment(ci)}
+                            />
+                            <MenuItem
+                              label={needsDocuments ? 'Upload file' : 'Change uploaded file'}
+                              onClick={() => handleAddAttachment(ci)}
+                            />
                           </MenuButton>
                         ) : null}
                       </div>

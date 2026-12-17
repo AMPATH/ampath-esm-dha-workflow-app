@@ -1,12 +1,25 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Button, Tag } from '@carbon/react';
 import DetailsModal from '../../../v3/shared/details-modal.component';
-import { CheckmarkFilled, CloudUpload, Document, DocumentAdd, TrashCan, View } from '@carbon/react/icons';
+import {
+  CheckmarkFilled,
+  CloudUpload,
+  Document,
+  DocumentAdd,
+  Launch,
+  Renew,
+  TrashCan,
+  View,
+} from '@carbon/react/icons';
 import { showSnackbar, useSession, Workspace2, type Workspace2DefinitionProps } from '@openmrs/esm-framework';
 import { useTranslation } from 'react-i18next';
 import styles from './generate-attachments.scss';
 import { type ClaimAttachment, type VisitIntervention } from '../../types';
 import { sendClaimAttachment } from '../../../../../registry/hie.resource';
+import {
+  isGeneratedFromEmr,
+  latestClaimAttachment,
+} from '../../../v3/claim-visits/claim-intervention-details/required-documents';
 import { WorkspaceFrame } from '../../../../../shared/ui/workspace-footer/workspace-footer.component';
 
 interface AddInterventionAttachmentWorkspaceProps {
@@ -14,6 +27,8 @@ interface AddInterventionAttachmentWorkspaceProps {
   claimInterventions: VisitIntervention;
   /** What the claim already holds, so those documents show as attached. */
   claimAttachments?: ClaimAttachment[];
+  /** Opens the Generate panel, to regenerate a system-made document instead of changing its file. */
+  onRegenerate?: () => void;
   /** Called after each document the claim accepts, so the caller can refresh. */
   onAttached?: () => void;
 }
@@ -27,6 +42,8 @@ interface DocumentRow {
   previewUrl?: string;
   /** Sent to the claim in this drawer. */
   uploaded?: boolean;
+  /** That upload changed a copy the claim already had. */
+  replaced?: boolean;
 }
 
 const MAX_FILE_SIZE = 10 * 1024 * 1024;
@@ -45,7 +62,7 @@ const fileSize = (bytes: number) =>
 const AddInterventionAttachmentsWorkspace: React.FC<
   Workspace2DefinitionProps<AddInterventionAttachmentWorkspaceProps>
 > = ({ closeWorkspace, workspaceProps }) => {
-  const { claimInterventions, consentToken, claimAttachments, onAttached } =
+  const { claimInterventions, consentToken, claimAttachments, onAttached, onRegenerate } =
     workspaceProps ?? ({} as AddInterventionAttachmentWorkspaceProps);
   const { t } = useTranslation();
   const session = useSession();
@@ -77,12 +94,21 @@ const AddInterventionAttachmentsWorkspace: React.FC<
     return null;
   }
 
+  /** The copy the claim holds now; choosing a file for it changes (replaces) that copy. */
+  const onClaim = (docType: string) =>
+    latestClaimAttachment(claimAttachments, claimInterventions.intervention_code, docType);
+  // The drawer's claim data is from when it opened, so count what was sent from here too.
   const alreadyOnClaim = (docType: string) =>
-    (claimAttachments ?? []).some(
-      (attachment) =>
-        attachment.intervention_code === claimInterventions.intervention_code &&
-        (attachment.attachment_type ?? '').trim().toUpperCase() === docType,
-    );
+    Boolean(onClaim(docType)) || rows.some((row) => row.docType === docType && (row.uploaded || row.replaced));
+
+  /** Made by the system and already on the claim: fixed by regenerating, not by another file. */
+  const regenerateOnly = (row: DocumentRow) =>
+    Boolean(onRegenerate) && isGeneratedFromEmr(row.docType) && alreadyOnClaim(row.docType) && !row.file;
+
+  const regenerate = async () => {
+    await closeWorkspace();
+    onRegenerate?.();
+  };
 
   const updateRow = (docType: string, change: Partial<DocumentRow>) =>
     setRows((previous) => previous.map((row) => (row.docType === docType ? { ...row, ...change } : row)));
@@ -118,7 +144,13 @@ const AddInterventionAttachmentsWorkspace: React.FC<
     if (previous?.previewUrl) {
       URL.revokeObjectURL(previous.previewUrl);
     }
-    updateRow(docType, { file, previewUrl: URL.createObjectURL(file), uploaded: false });
+    updateRow(docType, {
+      file,
+      previewUrl: URL.createObjectURL(file),
+      uploaded: false,
+      // A file already sent from this drawer is on the claim now: the next one replaces it.
+      replaced: Boolean(previous?.uploaded || previous?.replaced),
+    });
   };
 
   const removeFile = (row: DocumentRow) => {
@@ -145,11 +177,12 @@ const AddInterventionAttachmentsWorkspace: React.FC<
         showSnackbar({ kind: 'error', title: 'Error Uploading Attachment', subtitle: response.message });
         return;
       }
-      updateRow(row.docType, { uploaded: true });
+      const replaced = alreadyOnClaim(row.docType);
+      updateRow(row.docType, { uploaded: true, replaced });
       showSnackbar({
         kind: 'success',
-        title: `${humanizeDocName(row.docType)} uploaded`,
-        subtitle: 'It is now attached to the claim.',
+        title: `${humanizeDocName(row.docType)} ${replaced ? 'changed' : 'uploaded'}`,
+        subtitle: replaced ? 'The claim now has the new file.' : 'It is now attached to the claim.',
       });
       onAttached?.();
     } catch (error) {
@@ -165,13 +198,28 @@ const AddInterventionAttachmentsWorkspace: React.FC<
 
   const statusOf = (row: DocumentRow): { tone: Tone; tag: string; hint: string } => {
     if (row.uploaded) {
-      return { tone: 'done', tag: 'Uploaded', hint: `${row.file?.name ?? 'File'} is attached to the claim.` };
+      return row.replaced
+        ? { tone: 'done', tag: 'Changed', hint: `${row.file?.name ?? 'The new file'} replaced the earlier copy.` }
+        : { tone: 'done', tag: 'Uploaded', hint: `${row.file?.name ?? 'File'} is attached to the claim.` };
     }
     if (row.file) {
-      return { tone: 'ready', tag: 'Ready', hint: `${row.file.name} · ${fileSize(row.file.size)}` };
+      return alreadyOnClaim(row.docType)
+        ? {
+            tone: 'ready',
+            tag: 'Ready',
+            hint: `${row.file.name} · ${fileSize(row.file.size)} · replaces the copy on the claim when you click Replace.`,
+          }
+        : { tone: 'ready', tag: 'Ready', hint: `${row.file.name} · ${fileSize(row.file.size)}` };
+    }
+    if (regenerateOnly(row)) {
+      return {
+        tone: 'done',
+        tag: 'Attached',
+        hint: 'Made by the system. Wrong or outdated? Regenerate it from the EMR.',
+      };
     }
     if (alreadyOnClaim(row.docType)) {
-      return { tone: 'done', tag: 'Attached', hint: 'Already on the claim. Choose a file only to add another copy.' };
+      return { tone: 'done', tag: 'Attached', hint: 'On the claim. Wrong or outdated? Use Change file.' };
     }
     return { tone: 'neutral', tag: 'To do', hint: 'PNG, JPG or PDF, up to 10 MB.' };
   };
@@ -257,20 +305,51 @@ const AddInterventionAttachmentsWorkspace: React.FC<
                               disabled={uploadingDocType !== null}
                               onClick={() => void upload(row)}
                             >
-                              {uploading ? 'Uploading…' : 'Upload'}
+                              {uploading ? 'Uploading…' : alreadyOnClaim(row.docType) ? 'Replace' : 'Upload'}
                             </Button>
                           </>
                         ) : (
-                          <Button
-                            kind={status.tone === 'done' ? 'ghost' : 'tertiary'}
-                            size="xs"
-                            renderIcon={DocumentAdd}
-                            className={status.tone === 'done' ? `${styles.btnCompact} ${styles.btnPreview}` : undefined}
-                            disabled={uploadingDocType !== null}
-                            onClick={() => chooseFile(row.docType)}
-                          >
-                            {status.tone === 'done' ? 'Add another' : 'Choose file'}
-                          </Button>
+                          <>
+                            {!row.uploaded && onClaim(row.docType)?.data ? (
+                              <Button
+                                kind="ghost"
+                                size="xs"
+                                renderIcon={View}
+                                className={`${styles.btnCompact} ${styles.btnPreview}`}
+                                onClick={() => {
+                                  setPreviewTitle(`${humanizeDocName(row.docType)} (on the claim)`);
+                                  setPreviewUrl(onClaim(row.docType)?.data);
+                                }}
+                              >
+                                View
+                              </Button>
+                            ) : null}
+                            {regenerateOnly(row) ? (
+                              <Button
+                                kind="ghost"
+                                size="xs"
+                                renderIcon={Renew}
+                                className={`${styles.btnCompact} ${styles.btnPreview}`}
+                                disabled={uploadingDocType !== null}
+                                onClick={() => void regenerate()}
+                              >
+                                Regenerate
+                              </Button>
+                            ) : (
+                              <Button
+                                kind={status.tone === 'done' ? 'ghost' : 'tertiary'}
+                                size="xs"
+                                renderIcon={status.tone === 'done' ? Renew : DocumentAdd}
+                                className={
+                                  status.tone === 'done' ? `${styles.btnCompact} ${styles.btnPreview}` : undefined
+                                }
+                                disabled={uploadingDocType !== null}
+                                onClick={() => chooseFile(row.docType)}
+                              >
+                                {status.tone === 'done' ? 'Change file' : 'Choose file'}
+                              </Button>
+                            )}
+                          </>
                         )}
                       </div>
                     </li>
@@ -295,8 +374,22 @@ const AddInterventionAttachmentsWorkspace: React.FC<
           open={Boolean(previewUrl)}
           label="Document preview"
           title={previewTitle || 'Document'}
-          bodyClassName={styles.previewBody}
+          documentPreview
           onClose={() => setPreviewUrl(undefined)}
+          actions={
+            previewUrl ? (
+              <Button
+                kind="tertiary"
+                size="sm"
+                href={previewUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                renderIcon={Launch}
+              >
+                Open in new tab
+              </Button>
+            ) : null
+          }
         >
           {previewUrl && <iframe src={previewUrl} title="Document preview" className={styles.previewFrame} />}
         </DetailsModal>
