@@ -35,6 +35,15 @@ interface PreauthPreviewTableProps {
   onRefresh: () => void;
 }
 
+export function normalizePreauthNotes(value: unknown): string {
+  const messages = String(value ?? '')
+    .split(/\r?\n/)
+    .map((message) => message.trim())
+    .filter(Boolean);
+
+  return [...new Set(messages)].join('\n');
+}
+
 async function resolvePractitionerForResend(
   row: PreauthPreviewRow,
   locationUuid: string,
@@ -48,11 +57,15 @@ async function resolvePractitionerForResend(
     const holds = await fetchElectiveHolds({ locationUuid });
     const enriched = await enrichElectiveHolds(holds);
     const token = String(row.consentToken ?? '').trim();
-    const code = String(row.interventionCode ?? '').trim().toUpperCase();
+    const code = String(row.interventionCode ?? '')
+      .trim()
+      .toUpperCase();
     const hold = enriched.find(
       (h) =>
         String(h.consentToken ?? '').trim() === token &&
-        String(h.interventionCode ?? '').trim().toUpperCase() === code,
+        String(h.interventionCode ?? '')
+          .trim()
+          .toUpperCase() === code,
     );
     const registration = String(hold?.providerNationalId ?? '').trim();
     if (registration) {
@@ -86,7 +99,7 @@ const PreauthPreviewTable: React.FC<PreauthPreviewTableProps> = ({ rows, locatio
         consentToken: r.consentToken || '—',
         token: r.preauthToken || '—',
         serviceStart: r.serviceStart ? r.serviceStart.replace('T', ' ').slice(0, 19) : '—',
-        notes: r.notes || '',
+        notes: normalizePreauthNotes(r.notes),
         raw: r,
       })),
     [rows],
@@ -261,7 +274,7 @@ const PreauthPreviewTable: React.FC<PreauthPreviewTableProps> = ({ rows, locatio
                         );
                       }
                       if (cell.info.header === 'notes') {
-                        const note = String(cell.value || '').trim();
+                        const note = normalizePreauthNotes(cell.value);
                         return (
                           <TableCell key={cell.id} {...getCellProps({ cell })}>
                             {note ? (
