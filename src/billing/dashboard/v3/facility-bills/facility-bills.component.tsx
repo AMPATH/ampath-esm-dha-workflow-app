@@ -94,6 +94,8 @@ const FacilityBillsV3: React.FC<facilityBillsProps> = ({ billingDate, locationUu
       locationUuid,
       billingDate,
       patientName: bill.patient_name,
+      visitUuid: bill.visit_uuid,
+      visitStartDate: bill.visit_start_date,
     });
   }
   function formatStatusColumn(status: string | null | undefined) {
@@ -288,9 +290,14 @@ const FacilityBillsV3: React.FC<facilityBillsProps> = ({ billingDate, locationUu
                                 <span className={styles.none}>—</span>
                               )}
                             </TableCell>
-                            <TableCell>
+                            <TableCell className={styles.payerCell}>
                               {fb.payer_status ? (
-                                <Tag size="sm" type={payerTagType(fb.payer_status)}>
+                                <Tag
+                                  size="sm"
+                                  type={payerTagType(fb.payer_status)}
+                                  className={styles.statusTag}
+                                  title={humanize(fb.payer_status)}
+                                >
                                   {humanize(fb.payer_status)}
                                 </Tag>
                               ) : (

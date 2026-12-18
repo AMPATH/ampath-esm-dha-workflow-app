@@ -17,6 +17,7 @@ jest.mock('../../../../../claims/claims.resource', () => ({
   usePreauthPreview: () => ({ preview: {} }),
   interventionHasBlockingPreauth: jest.fn(() => false),
   interventionHasFailedPreauth: () => false,
+  extractPreauthStatusForIntervention: () => undefined,
   fetchShaInterventionByCode: jest.fn(),
 }));
 jest.mock('../../../../billing-claims.resource', () => ({ useInvalidateProviderClaimPreview: () => jest.fn() }));

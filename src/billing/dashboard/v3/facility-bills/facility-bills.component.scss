@@ -159,3 +159,28 @@
   position: static;
   margin-inline-start: 0.25rem;
 }
+
+/* Payer status keeps SHA's full wording, but the column is capped: a long status such as
+   "Clarification after automatic checks" wraps onto a second line inside its tag instead of
+   widening the column and squeezing the patient names */
+.tableCard .payerCell {
+  inline-size: 10rem;
+  max-inline-size: 10rem;
+}
+
+.statusTag {
+  max-inline-size: 100%;
+  block-size: auto;
+  min-block-size: 1.125rem;
+  padding-block: 0.125rem;
+  white-space: normal;
+  text-align: start;
+  line-height: 1.25;
+
+  :global(.cds--tag__label),
+  & > span {
+    overflow: visible;
+    text-overflow: clip;
+    white-space: normal;
+  }
+}

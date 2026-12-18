@@ -10,21 +10,25 @@ import {
   TableHeader,
   TableRow,
   Tag,
+  InlineLoading,
+  SkeletonPlaceholder,
+  SkeletonText,
 } from '@carbon/react';
-import { CheckmarkFilled, WarningAltFilled } from '@carbon/react/icons';
+import { CheckmarkFilled, Locked, WarningAltFilled } from '@carbon/react/icons';
 import { showSnackbar, useSession } from '@openmrs/esm-framework';
 import { useTranslation } from 'react-i18next';
 import { launchWorkspaceReturningToCurrent } from '../../../../../shared/utils/workspace-window';
 import { useInvalidateProviderClaimPreview } from '../../../../billing-claims.resource';
-import { requiredDocumentsFor } from './required-documents';
+import { attachmentPreauthGate, requiredDocumentsFor } from './required-documents';
 import AttachmentPreviewModal from '../claim-documents/attachment-preview.modal';
 import styles from './claim-intervention-details.component.scss';
 import RetireInterventionModal from '../modal/retire-intervention/retire-intervention.modal';
+import { formatKes, humanize } from '../../../v2/shared/table-format';
 
 import { invalidatePreauthPreview, parseDocTypes, readSpecialtyFlags } from '../../../v2/preauth/preauth.resource';
 import { resolvePatientUuidFromCr } from '../../preauth/preauth.resource';
 import {
-  fetchShaInterventionByCode,
+  extractPreauthStatusForIntervention,
   interventionHasBlockingPreauth,
   interventionHasFailedPreauth,
   usePreauthPreview,
@@ -65,11 +69,26 @@ const ClaimInterventionDetails: React.FC<claimInterventionDetailsProps> = ({
 }) => {
   const { t } = useTranslation();
   const session = useSession();
+  // The intervention whose preauth form is being opened: its button shows "Opening…" meanwhile
+  const [openingPreauthFor, setOpeningPreauthFor] = useState<string | null>(null);
+
   const [preview, setPreview] = useState<{ attachments: ClaimAttachment[]; index: number } | null>(null);
   const [retiringIntervention, setRetiringIntervention] = useState<VisitIntervention | null>(null);
   const invalidateProviderClaimPreview = useInvalidateProviderClaimPreview();
   const locationUuid = session?.sessionLocation?.uuid;
-  const { preview: preauthPreview } = usePreauthPreview(consentToken, locationUuid);
+  const {
+    preview: preauthPreview,
+    isLoading: preauthLoading,
+    error: preauthError,
+  } = usePreauthPreview(consentToken, locationUuid);
+
+  /** An intervention needing a preauth takes documents only once that preauth is approved. */
+  const preauthGateFor = (intervention: VisitIntervention) =>
+    attachmentPreauthGate(
+      intervention.needs_preauth,
+      extractPreauthStatusForIntervention(preauthPreview, intervention.intervention_code),
+      { loading: preauthLoading && !preauthPreview, checkFailed: Boolean(preauthError) },
+    );
 
   if (!claimInterventions || claimInterventions.length === 0) {
     return <>No Intervention data</>;
@@ -138,9 +157,18 @@ const ClaimInterventionDetails: React.FC<claimInterventionDetailsProps> = ({
   };
 
   const handleRaisePreauth = async (intervention: VisitIntervention) => {
-    if (!canSwitchIntervention) {
+    if (!canSwitchIntervention || openingPreauthFor) {
       return;
     }
+    setOpeningPreauthFor(intervention.intervention_code);
+    try {
+      await openPreauthForm(intervention);
+    } finally {
+      setOpeningPreauthFor(null);
+    }
+  };
+
+  const openPreauthForm = async (intervention: VisitIntervention) => {
     if (!consentToken) {
       showSnackbar({
         kind: 'error',
@@ -161,32 +189,19 @@ const ClaimInterventionDetails: React.FC<claimInterventionDetailsProps> = ({
 
     // Prefer SHA required/applicable preauth docs (same as elective). Do not use claim
     // applicable_document_types — those are claim-attachment types, not preauth requirements.
-    let requiredDocs = parseDocTypes(
+    const requiredDocs = parseDocTypes(
       Array.isArray(intervention.required_preauth_document_types)
         ? (intervention.required_preauth_document_types as string[]).join(',')
         : (intervention.required_preauth_document_types as string | null | undefined),
     );
-    let applicableDocs = parseDocTypes(
+    const applicableDocs = parseDocTypes(
       Array.isArray(intervention.optional_preauth_document_types)
         ? (intervention.optional_preauth_document_types as string[]).join(',')
         : (intervention.optional_preauth_document_types as string | null | undefined),
     );
 
-    if (crNo && locationUuid) {
-      try {
-        const coverage = await fetchShaInterventionByCode(crNo, locationUuid, intervention.intervention_code);
-        if (coverage) {
-          if (coverage.requiredPreauthDocumentTypes?.length) {
-            requiredDocs = [...coverage.requiredPreauthDocumentTypes];
-          }
-          if (coverage.applicableDocumentTypes?.length) {
-            applicableDocs = [...coverage.applicableDocumentTypes];
-          }
-        }
-      } catch {
-        // keep visit-intervention preauth doc fields
-      }
-    }
+    // SHA's current document list is fetched by the form itself once open (with a skeleton
+    // meanwhile), so the form opens straight away with the list saved on the visit.
 
     // Fresh raise and failure-state resubmit both reopen the same preauth form.
     launchWorkspaceReturningToCurrent('preauth-form-workspace', {
@@ -218,19 +233,14 @@ const ClaimInterventionDetails: React.FC<claimInterventionDetailsProps> = ({
   };
   return (
     <>
-      <Table size="sm">
+      <Table size="sm" className={styles.interventionsTable}>
         <TableHead>
           <TableRow>
-            <TableHeader>No</TableHeader>
-            <TableHeader>Code</TableHeader>
-            <TableHeader>Payment Mechanism</TableHeader>
-            <TableHeader>Name</TableHeader>
-            <TableHeader>Accrued Per Diem</TableHeader>
-            <TableHeader>Accrued Per Diem Days</TableHeader>
+            <TableHeader>#</TableHeader>
+            <TableHeader>Intervention</TableHeader>
+            <TableHeader>Payment</TableHeader>
             <TableHeader>State</TableHeader>
-            <TableHeader>Sub Benefit Code</TableHeader>
-            <TableHeader>Fund</TableHeader>
-            <TableHeader>Required Documents</TableHeader>
+            <TableHeader>Required documents</TableHeader>
             <TableHeader>Attachments</TableHeader>
             <TableHeader>Actions</TableHeader>
           </TableRow>
@@ -243,17 +253,41 @@ const ClaimInterventionDetails: React.FC<claimInterventionDetailsProps> = ({
               const docs = requiredDocumentsFor(ci, claimAttachments, hasDeathReportingFormEncounter);
               const missingCount = docs.filter((doc) => !doc.attached).length;
               const needsDocuments = isActiveIntervention(ci) && missingCount > 0;
+              const preauthGate = preauthGateFor(ci);
+              // Preauth status still loading: its tag, lock and actions show as skeletons meanwhile
+              const checkingPreauth = Boolean(ci.needs_preauth) && preauthLoading && !preauthPreview && !preauthError;
               return (
                 <TableRow key={ci.id}>
-                  <TableCell>{index + 1}</TableCell>
-                  <TableCell>{ci.intervention_code}</TableCell>
-                  <TableCell>{ci.intervention_payment_mechanism}</TableCell>
-                  <TableCell>{ci.intervention_name}</TableCell>
-                  <TableCell>{ci.accrued_per_diem_amount}</TableCell>
-                  <TableCell>{ci.accrued_per_diem_days}</TableCell>
-                  <TableCell>{ci.workflow_state}</TableCell>
-                  <TableCell>{ci.sub_benefit_code}</TableCell>
-                  <TableCell>{ci.intervention_fund}</TableCell>
+                  <TableCell className={styles.indexCell}>{index + 1}</TableCell>
+                  <TableCell className={styles.interventionCell}>
+                    <span className={styles.mainLine}>{ci.intervention_name || ci.intervention_code}</span>
+                    {/* Each code labelled: both look alike (SHA-15-006 vs SHA-15-SC-01) */}
+                    {ci.intervention_code ? (
+                      <span className={styles.subLine}>
+                        <span className={styles.codeLabel}>Code</span> {ci.intervention_code}
+                      </span>
+                    ) : null}
+                    {ci.sub_benefit_code ? (
+                      <span className={styles.subLine}>
+                        <span className={styles.codeLabel}>Sub-benefit</span> {ci.sub_benefit_code}
+                      </span>
+                    ) : null}
+                  </TableCell>
+                  <TableCell className={styles.paymentCell}>
+                    <span className={styles.mainLine}>{humanize(ci.intervention_payment_mechanism)}</span>
+                    {ci.intervention_fund ? <span className={styles.subLine}>Fund: {ci.intervention_fund}</span> : null}
+                    {Number(ci.accrued_per_diem_days) > 0 || Number(ci.accrued_per_diem_amount) > 0 ? (
+                      <span className={styles.subLine}>
+                        Per diem: {formatKes(ci.accrued_per_diem_amount)} · {ci.accrued_per_diem_days}{' '}
+                        {Number(ci.accrued_per_diem_days) === 1 ? 'day' : 'days'}
+                      </span>
+                    ) : null}
+                  </TableCell>
+                  <TableCell>
+                    <Tag size="sm" type={isActiveIntervention(ci) ? 'green' : 'gray'}>
+                      {humanize(ci.workflow_state)}
+                    </Tag>
+                  </TableCell>
                   <TableCell>
                     {docs.length > 0 ? (
                       <ul className={styles.docList}>
@@ -296,7 +330,20 @@ const ClaimInterventionDetails: React.FC<claimInterventionDetailsProps> = ({
                             ? `All ${docs.length} attached`
                             : `${missingCount} of ${docs.length} missing`}
                         </Tag>
-                        {canEditDocuments ? (
+                        {canEditDocuments && checkingPreauth ? (
+                          <SkeletonPlaceholder
+                            className={styles.skeletonButton}
+                            aria-label="Checking the preauth before documents can be attached"
+                          />
+                        ) : canEditDocuments && preauthGate?.locked ? (
+                          <>
+                            {/* No Attach button while the preauth is not approved: say when it can be done */}
+                            <span className={styles.attachWait}>
+                              <Locked size={12} aria-hidden />
+                              Attach documents once SHA approves the preauth.
+                            </span>
+                          </>
+                        ) : canEditDocuments ? (
                           // All attached: still a real (outlined) button, since a draft's documents can
                           // be changed; the menu says what each option does to them.
                           <MenuButton
@@ -324,9 +371,37 @@ const ClaimInterventionDetails: React.FC<claimInterventionDetailsProps> = ({
                   </TableCell>
                   <TableCell>
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '0.15rem', padding: '0.15rem' }}>
-                      <Tag type="outline" disabled={!canRaise} onClick={() => void handleRaisePreauth(ci)}>
-                        {raisePreauthLabel(ci)}
+                      {/* Where the preauth stands, above the action that moves it on */}
+                      {checkingPreauth ? (
+                        <div className={styles.skeletonActions} aria-busy="true" aria-label="Checking the preauth">
+                          <SkeletonText width="70%" />
+                          <SkeletonPlaceholder className={styles.skeletonTag} />
+                        </div>
+                      ) : preauthGate?.locked ? (
+                        <Tag
+                          size="sm"
+                          className={styles.preauthState}
+                          type={preauthGate.tone === 'error' ? 'red' : preauthGate.tone === 'info' ? 'blue' : 'gray'}
+                          title={[preauthGate.title, preauthGate.message].filter(Boolean).join('. ')}
+                        >
+                          {preauthGate.title}
+                        </Tag>
+                      ) : null}
+                      {checkingPreauth ? null : (
+                      <Tag
+                        type="outline"
+                        disabled={!canRaise || Boolean(openingPreauthFor)}
+                        onClick={() => void handleRaisePreauth(ci)}
+                      >
+                        {openingPreauthFor === ci.intervention_code ? (
+                          <span className={styles.opening}>
+                            <InlineLoading className={styles.openingSpinner} /> Opening…
+                          </span>
+                        ) : (
+                          raisePreauthLabel(ci)
+                        )}
                       </Tag>
+                      )}
                       <Tag type="outline" disabled={!canSwitch} onClick={() => handleSwitchIntervention(ci)}>
                         Switch intervention
                       </Tag>

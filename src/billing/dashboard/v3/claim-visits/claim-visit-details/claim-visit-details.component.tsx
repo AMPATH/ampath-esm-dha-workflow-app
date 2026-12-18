@@ -13,7 +13,7 @@ import ClaimDiagnosisDetails from '../claim-diagnosis-details/claim-diagnosis-de
 import { formatDate, parseDate, showSnackbar, useVisit } from '@openmrs/esm-framework';
 import { launchWorkspaceReturningToCurrent } from '../../../../../shared/utils/workspace-window';
 import { useTranslation } from 'react-i18next';
-import { Button, InlineNotification } from '@carbon/react';
+import { Button, DataTableSkeleton, InlineNotification } from '@carbon/react';
 import CloseClaimModal from '../modal/close-claim/close-claim.modal';
 import SubmitClaimModal from '../modal/submit-claim/submit-claim.modal';
 import {
@@ -28,8 +28,15 @@ import AddClaimDoctorModal from '../modal/claim-doctors/add-claim-doctor/add-cla
 import { VisitTypeUuids } from '../../../../../shared/constants/visit-types';
 import { type VisitType } from '../../../../../claims';
 import { canEditClaimContent, canEditClaimDocuments } from '../../../v2/claim-statuses';
-import { missingDocumentsByIntervention } from '../claim-intervention-details/required-documents';
-import { interventionHasBlockingPreauth, usePreauthPreview } from '../../../../../claims/claims.resource';
+import {
+  attachmentPreauthGate,
+  missingDocumentsByIntervention,
+} from '../claim-intervention-details/required-documents';
+import {
+  extractPreauthStatusForIntervention,
+  interventionHasBlockingPreauth,
+  usePreauthPreview,
+} from '../../../../../claims/claims.resource';
 import PayerPreviewTile from '../payer-preview/payer-preview-tile.component';
 import { ArrowDown, ErrorFilled, Renew, WarningAltFilled } from '@carbon/react/icons';
 import { syncVisitToShr } from '../../../../../shr/shr-visit-sync';
@@ -175,7 +182,11 @@ const ClaimVisitDetails: React.FC<claimVisitDetailsProps> = ({
   }, [activeVisit, VisitTypeUuids]);
 
   const invalidateProviderClaimPreview = useInvalidateProviderClaimPreview();
-  const { preview: preauthPreview } = usePreauthPreview(claimsVisit?.authorization_code, locationUuid);
+  const {
+    preview: preauthPreview,
+    isLoading: preauthLoading,
+    error: preauthError,
+  } = usePreauthPreview(claimsVisit?.authorization_code, locationUuid);
 
   if (!claimsVisit) {
     return <>No Data</>;
@@ -420,6 +431,13 @@ const ClaimVisitDetails: React.FC<claimVisitDetailsProps> = ({
                     </span>
                     <span className={styles.missingDocsDash}> — </span>
                     <span className={styles.missingDocsNames}>{missing.map((doc) => doc.label).join(', ')}</span>
+                    {attachmentPreauthGate(
+                      intervention.needs_preauth,
+                      extractPreauthStatusForIntervention(preauthPreview, intervention.intervention_code),
+                      { loading: preauthLoading && !preauthPreview, checkFailed: Boolean(preauthError) },
+                    )?.locked ? (
+                      <span className={styles.missingDocsNames}> (after its preauth is approved)</span>
+                    ) : null}
                   </li>
                 ))}
               </ul>
@@ -529,7 +547,28 @@ const ClaimVisitDetails: React.FC<claimVisitDetailsProps> = ({
           <section id="claim-interventions" className={styles.section}>
             <SectionHeading title="Interventions" count={claimsVisit.interventions?.length ?? 0} />
             <div className={styles.tableScroll}>
-              {billingDate && claimsVisit.interventions && (
+              {/* Until the bill date and the patient's forms are in, the required documents
+                  can't be worked out: show the table's shape rather than a gap */}
+              {(claimsVisit.interventions?.length ?? 0) > 0 && (!billingDate || isLoading) ? (
+                <DataTableSkeleton
+                  size="sm"
+                  showHeader={false}
+                  showToolbar={false}
+                  rowCount={claimsVisit.interventions.length}
+                  columnCount={7}
+                  headers={[
+                    '#',
+                    'Intervention',
+                    'Payment',
+                    'State',
+                    'Required documents',
+                    'Attachments',
+                    'Actions',
+                  ].map((header) => ({ header, key: header }))}
+                  aria-label="Loading interventions"
+                />
+              ) : null}
+              {billingDate && !isLoading && claimsVisit.interventions && (
                 <ClaimInterventionDetails
                   patientBillDetails={patientBillDetails}
                   lineItems={lineItems}

@@ -22,12 +22,14 @@
 .time {
   @include type.type-style('body-compact-01');
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 .cards {
   display: grid;
   gap: layout.$spacing-03;
-  grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
+  /* Wide enough for the time, the SHA tag and the check on one line */
+  grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr));
 }
 
 .card {
@@ -61,6 +63,13 @@
   display: flex;
   gap: layout.$spacing-03;
   justify-content: space-between;
+  min-inline-size: 0;
+
+  /* The SHA tag and the check keep their size; only text gives way */
+  > :global(.cds--tag),
+  > svg {
+    flex-shrink: 0;
+  }
 }
 
 .cardType {

@@ -27,6 +27,8 @@ import { statusMeta } from '../claim-status';
 import TableSkeleton from '../../shared/table-skeleton.component';
 import EmptyState from '../../shared/empty-state.component';
 import styles from '../facility-bills.component.scss';
+import tableStyles from './preauth-preview-table.scss';
+import { preauthReasons } from './preauth-notes';
 
 interface PreauthPreviewTableProps {
   rows: PreauthPreviewRow[];
@@ -42,6 +44,17 @@ export function normalizePreauthNotes(value: unknown): string {
     .filter(Boolean);
 
   return [...new Set(messages)].join('\n');
+}
+
+/** "2026-12-18T10:44:41" -> "18 Dec 2026, 10:44" */
+function formatServiceStart(value?: string): string {
+  const match = /^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})/.exec(value ?? '');
+  if (!match) {
+    return value || '—';
+  }
+  const [, year, month, day, hour, minute] = match;
+  const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  return `${Number(day)} ${months[Number(month) - 1] ?? month} ${year}, ${hour}:${minute}`;
 }
 
 async function resolvePractitionerForResend(
@@ -89,16 +102,12 @@ const PreauthPreviewTable: React.FC<PreauthPreviewTableProps> = ({ rows, locatio
       rows.map((r) => ({
         id: r.id,
         patient: r.memberName || '—',
-        memberId: r.memberIdentifier || '—',
-        intervention: r.interventionCode
-          ? `${r.interventionCode}${r.interventionName ? ` · ${r.interventionName}` : ''}`
-          : '—',
+        intervention: r.interventionCode || r.interventionName || '—',
         preauthType: r.preauthType || '—',
         status: r.status || '—',
         doctor: r.doctorName || '—',
-        consentToken: r.consentToken || '—',
-        token: r.preauthToken || '—',
-        serviceStart: r.serviceStart ? r.serviceStart.replace('T', ' ').slice(0, 19) : '—',
+        tokens: r.preauthToken || r.consentToken || '—',
+        serviceStart: formatServiceStart(r.serviceStart),
         notes: normalizePreauthNotes(r.notes),
         raw: r,
       })),
@@ -107,18 +116,17 @@ const PreauthPreviewTable: React.FC<PreauthPreviewTableProps> = ({ rows, locatio
 
   const { goTo, results: paginatedRows, currentPage } = usePagination(tableRows, currentPageSize);
 
+  // Only rows waiting on the doctor have actions: no empty Action column otherwise.
+  const hasActions = rows.some((r) => isAwaitingDoctorApproval(r));
   const headers = [
     { key: 'patient', header: 'Patient' },
-    { key: 'memberId', header: 'Member ID' },
     { key: 'intervention', header: 'Intervention' },
-    { key: 'preauthType', header: 'Type' },
     { key: 'status', header: 'Status' },
-    { key: 'notes', header: 'Notes' },
+    { key: 'notes', header: 'Reason / notes' },
     { key: 'doctor', header: 'Doctor' },
-    { key: 'consentToken', header: 'Consent token' },
-    { key: 'token', header: 'Preauth token' },
+    { key: 'tokens', header: 'Tokens' },
     { key: 'serviceStart', header: 'Service start' },
-    { key: 'action', header: 'Action' },
+    ...(hasActions ? [{ key: 'action', header: 'Action' }] : []),
   ];
 
   const handleResend = useCallback(
@@ -234,7 +242,13 @@ const PreauthPreviewTable: React.FC<PreauthPreviewTableProps> = ({ rows, locatio
       </div>
       <DataTable rows={paginatedRows} headers={headers}>
         {({ rows: dtRows, headers: dtHeaders, getTableProps, getHeaderProps, getRowProps, getCellProps }) => (
-          <Table size="sm" useZebraStyles aria-label="preauthorisations" {...getTableProps()}>
+          <Table
+            size="sm"
+            useZebraStyles
+            aria-label="preauthorisations"
+            className={tableStyles.table}
+            {...getTableProps()}
+          >
             <TableHead>
               <TableRow>
                 {dtHeaders.map((header) => (
@@ -270,30 +284,66 @@ const PreauthPreviewTable: React.FC<PreauthPreviewTableProps> = ({ rows, locatio
                             >
                               {isPreauthNeedsClarification(statusValue) ? 'Needs clarification' : statusValue}
                             </Tag>
+                            {source?.preauthType ? (
+                              <span className={tableStyles.subLine}>{source.preauthType.toLowerCase()}</span>
+                            ) : null}
                           </TableCell>
                         );
                       }
                       if (cell.info.header === 'notes') {
-                        const note = normalizePreauthNotes(cell.value);
+                        const reasons = preauthReasons(source?.notes);
                         return (
-                          <TableCell key={cell.id} {...getCellProps({ cell })}>
-                            {note ? (
-                              <span
-                                style={{
-                                  display: 'block',
-                                  maxWidth: '22rem',
-                                  whiteSpace: 'pre-wrap',
-                                  wordBreak: 'break-word',
-                                  fontSize: '0.75rem',
-                                  lineHeight: 1.3,
-                                }}
-                                title={note}
-                              >
-                                {note}
-                              </span>
+                          <TableCell key={cell.id} {...getCellProps({ cell })} className={tableStyles.notesCell}>
+                            {reasons.length ? (
+                              <ul className={tableStyles.reasons} title={normalizePreauthNotes(source?.notes)}>
+                                {reasons.map((reason) => (
+                                  <li key={reason}>{reason}</li>
+                                ))}
+                              </ul>
                             ) : (
                               '—'
                             )}
+                          </TableCell>
+                        );
+                      }
+                      if (cell.info.header === 'patient') {
+                        return (
+                          <TableCell key={cell.id} {...getCellProps({ cell })} className={tableStyles.patientCell}>
+                            <span className={tableStyles.mainLine}>{String(cell.value)}</span>
+                            {source?.memberIdentifier ? (
+                              <span className={tableStyles.subLine}>Member {source.memberIdentifier}</span>
+                            ) : null}
+                          </TableCell>
+                        );
+                      }
+                      if (cell.info.header === 'intervention') {
+                        return (
+                          <TableCell key={cell.id} {...getCellProps({ cell })} className={tableStyles.interventionCell}>
+                            <span className={tableStyles.mainLine}>
+                              {source?.interventionName || String(cell.value)}
+                            </span>
+                            {source?.interventionCode && source?.interventionName ? (
+                              <span className={tableStyles.subLine}>{source.interventionCode}</span>
+                            ) : null}
+                          </TableCell>
+                        );
+                      }
+                      if (cell.info.header === 'tokens') {
+                        return (
+                          <TableCell key={cell.id} {...getCellProps({ cell })} className={tableStyles.tokensCell}>
+                            <span className={tableStyles.token}>
+                              <span className={tableStyles.tokenLabel}>Preauth</span> {source?.preauthToken || '—'}
+                            </span>
+                            <span className={tableStyles.token}>
+                              <span className={tableStyles.tokenLabel}>Consent</span> {source?.consentToken || '—'}
+                            </span>
+                          </TableCell>
+                        );
+                      }
+                      if (cell.info.header === 'serviceStart') {
+                        return (
+                          <TableCell key={cell.id} {...getCellProps({ cell })} className={tableStyles.noWrap}>
+                            {cell.value}
                           </TableCell>
                         );
                       }

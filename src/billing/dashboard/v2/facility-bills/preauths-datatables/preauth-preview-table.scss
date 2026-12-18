@@ -1,0 +1,67 @@
+@use '@carbon/layout';
+@use '@carbon/type';
+
+/* Pre-auth status lists: rows read top-down, each column sized to what it holds, and the payer's
+   reasons get room to read as sentences instead of one word per line. */
+.table {
+  :global(td) {
+    vertical-align: top;
+    padding-block: layout.$spacing-03;
+  }
+}
+
+.mainLine,
+.subLine,
+.token {
+  display: block;
+}
+
+.subLine {
+  @include type.type-style('helper-text-01');
+  margin-block-start: layout.$spacing-01;
+  color: var(--cds-text-secondary, #525252);
+  text-transform: capitalize;
+}
+
+.patientCell {
+  min-inline-size: 9rem;
+}
+
+.interventionCell {
+  min-inline-size: 11rem;
+}
+
+.notesCell {
+  min-inline-size: 16rem;
+  max-inline-size: 26rem;
+}
+
+.reasons {
+  @include type.type-style('body-compact-01');
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  li + li {
+    margin-block-start: layout.$spacing-02;
+  }
+}
+
+.tokensCell {
+  white-space: nowrap;
+}
+
+.token {
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 0.75rem;
+  line-height: 1.4;
+}
+
+.tokenLabel {
+  font-family: 'IBM Plex Sans', sans-serif;
+  color: var(--cds-text-secondary, #525252);
+}
+
+.noWrap {
+  white-space: nowrap;
+}

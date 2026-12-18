@@ -7,6 +7,8 @@ interface WorkspaceFooterProps {
   closeLabel?: string;
   /** The drawer's own buttons (Upload, Add…), placed after Close, primary last. */
   actions?: React.ReactNode;
+  /** While something is being sent, so the drawer is not closed half-way. */
+  closeDisabled?: boolean;
 }
 
 /**
@@ -15,9 +17,9 @@ interface WorkspaceFooterProps {
  * through WorkspaceFrame, which keeps it at the bottom of the drawer however short the
  * content is.
  */
-const WorkspaceFooter: React.FC<WorkspaceFooterProps> = ({ onClose, closeLabel = 'Close', actions }) => (
+const WorkspaceFooter: React.FC<WorkspaceFooterProps> = ({ onClose, closeLabel = 'Close', actions, closeDisabled }) => (
   <div className={styles.footer}>
-    <Button kind="secondary" size="sm" className={styles.close} onClick={onClose}>
+    <Button kind="secondary" size="sm" className={styles.close} onClick={onClose} disabled={closeDisabled}>
       {closeLabel}
     </Button>
     {actions}

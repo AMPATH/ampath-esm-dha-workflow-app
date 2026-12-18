@@ -72,3 +72,113 @@
   min-inline-size: 10rem;
   white-space: nowrap;
 }
+
+/* In place of the Attach button while the preauth is not approved: what the user is waiting for */
+.attachWait {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  max-inline-size: 16rem;
+  font-size: 0.75rem;
+  line-height: 1.33;
+  color: var(--cds-text-secondary, #525252);
+
+  svg {
+    flex-shrink: 0;
+  }
+}
+
+/* The preauth's state in the Actions column, above Raise / Resubmit preauth */
+.preauthState {
+  align-self: flex-start;
+  margin: 0 0 0.125rem;
+  cursor: help;
+}
+
+/* ---------- The table: one row reads top-down, columns sized to what they hold ---------- */
+.interventionsTable {
+  :global(td) {
+    vertical-align: top;
+    padding-block: 0.625rem;
+  }
+}
+
+.indexCell {
+  inline-size: 2.5rem;
+  color: var(--cds-text-secondary, #525252);
+}
+
+.mainLine,
+.subLine {
+  display: block;
+}
+
+.mainLine {
+  font-weight: 600;
+}
+
+.subLine {
+  margin-block-start: 0.125rem;
+  font-size: 0.75rem;
+  line-height: 1.33;
+  color: var(--cds-text-secondary, #525252);
+}
+
+.interventionCell {
+  min-inline-size: 12rem;
+}
+
+/* "Code" / "Sub-benefit" before each code, lighter than the code itself */
+.codeLabel {
+  display: inline-block;
+  min-inline-size: 4.75rem;
+  color: var(--cds-text-helper, #6f6f6f);
+}
+
+.paymentCell {
+  min-inline-size: 9rem;
+
+  .mainLine {
+    font-weight: 400;
+  }
+}
+
+/* "Opening…" on Raise / Resubmit preauth while the form's data loads */
+.opening {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.openingSpinner {
+  inline-size: auto;
+  min-block-size: 0;
+
+  :global(.cds--inline-loading__animation) {
+    margin-inline-end: 0;
+  }
+}
+
+/* Skeletons while the preauth status loads: same sizes as the tags and button they stand in for */
+.skeletonActions {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  min-inline-size: 7.5rem;
+
+  :global(.cds--skeleton__text) {
+    margin: 0;
+    block-size: 0.75rem;
+  }
+}
+
+.skeletonTag {
+  inline-size: 7rem;
+  block-size: 1.5rem;
+  border-radius: 1rem;
+}
+
+.skeletonButton {
+  inline-size: 8.5rem;
+  block-size: 2rem;
+}

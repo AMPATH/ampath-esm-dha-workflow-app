@@ -1,6 +1,6 @@
 import React, { useRef, useState } from 'react';
 import { Button, Dropdown, InlineLoading, Tag } from '@carbon/react';
-import { DocumentPdf, Launch, TrashCan, View } from '@carbon/react/icons';
+import { CheckmarkFilled, Document, DocumentAdd, Launch, Renew, TrashCan, View } from '@carbon/react/icons';
 import { showSnackbar } from '@openmrs/esm-framework';
 import html2canvas from 'html2canvas';
 import jsPDF from 'jspdf';
@@ -13,6 +13,9 @@ import WardDischargeSummary, {
 import { renderElementToPdf } from '../../../../shared/utils/download-element-as-pdf';
 import { billingDateToVisitDate, GENERATABLE_DOC_TYPES, type PreauthInterventionProps } from './preauth.resource';
 import styles from './preauth.workspace.scss';
+// The claim's Upload attachments panel's row styles, so both upload lists look the same
+import up from '../../v2/patient-bill-details/attachments/generate-attachments.scss';
+import { humanizeDocType } from '../claim-visits/claim-intervention-details/required-documents';
 import DetailsModal from '../shared/details-modal.component';
 
 export type PreauthAttachmentRow = {
@@ -26,6 +29,35 @@ export type PreauthAttachmentRow = {
   generating?: boolean;
 };
 
+const fileSize = (bytes: number) =>
+  bytes >= 1024 * 1024 ? `${(bytes / (1024 * 1024)).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`;
+
+type Tone = 'neutral' | 'error' | 'done';
+const TAG_TYPE: Record<Tone, 'gray' | 'red' | 'green'> = { neutral: 'gray', error: 'red', done: 'green' };
+
+/** A row's state in the same words as the claim upload panel: what it is, and what to do next. */
+const statusOf = (row: PreauthAttachmentRow, showErrors: boolean): { tone: Tone; tag: string; hint: string } => {
+  if (row.file) {
+    return {
+      tone: 'done',
+      tag: row.source === 'generate' ? 'Generated' : 'Added',
+      hint: `${row.file.name} · ${fileSize(row.file.size)} · sent with Submit preauth`,
+    };
+  }
+  const canGenerate = GENERATABLE_DOC_TYPES.has(row.document_type);
+  // A required document with no file turns red once Submit preauth has been tried without it
+  const missing = row.required && showErrors;
+  return {
+    tone: missing ? 'error' : 'neutral',
+    tag: row.required ? 'Required' : 'Optional',
+    hint: missing
+      ? 'Add this document to submit the preauth.'
+      : canGenerate
+        ? 'Generate it from the EMR, or choose a file.'
+        : 'PNG, JPG or PDF, up to 10 MB.',
+  };
+};
+
 const ALLOWED_MIME_TYPES = ['image/png', 'image/jpeg', 'application/pdf'];
 const ALLOWED_EXTENSIONS = ['.png', '.jpg', '.jpeg', '.pdf'];
 const MAX_FILE_SIZE = 10 * 1024 * 1024;
@@ -37,6 +69,8 @@ type Props = {
   billItem: Record<string, unknown>;
   intervention: PreauthInterventionProps;
   disabled?: boolean;
+  /** After a Submit preauth try with required documents missing: outline those in red. */
+  showErrors?: boolean;
 };
 
 async function generatePdfFromElement(element: HTMLElement): Promise<Blob> {
@@ -78,6 +112,7 @@ const PreauthAttachments: React.FC<Props> = ({
   billItem,
   intervention,
   disabled,
+  showErrors,
 }) => {
   const [previewUrl, setPreviewUrl] = useState<string>();
   const [previewOpen, setPreviewOpen] = useState(false);
@@ -253,101 +288,150 @@ const PreauthAttachments: React.FC<Props> = ({
   return (
     <>
       <section className={styles.section}>
-        <h5>Attachments</h5>
+        <div className={up.listHeader}>
+          <h5>Attachments</h5>
+          <Tag size="sm" type={attachments.length > 0 && readyCount === attachments.length ? 'green' : 'gray'}>
+            {readyCount}/{attachments.length} ready
+          </Tag>
+        </div>
         <p className={styles.muted}>
-          Add or generate all documents here. They are uploaded <strong>together</strong> with Submit preauth (HIE
-          preauth multipart) — not via claim-attachment (that only works after preauth is approved). Allowed: PNG, JPG,
-          PDF — max 10MB.
-          {readyCount > 0 ? ` ${readyCount} file(s) ready.` : ''}
+          The documents SHA needs to review this preauth. They are sent with <strong>Submit preauth</strong>.
         </p>
 
-        {attachments.map((row) => (
-          <div key={row.id} className={styles.attachmentRow}>
-            <div className={styles.attachmentMeta}>
-              <Tag size="sm" type={row.required ? 'magenta' : 'gray'}>
-                {row.required ? 'Required' : 'Optional'} · {row.document_type}
-              </Tag>
-              {row.file ? (
-                <Tag size="sm" type="green">
-                  {row.source === 'generate' ? 'Generated' : 'Ready'} · {row.file.name}
-                </Tag>
-              ) : null}
-              {!row.required ? (
-                <Button
-                  kind="danger--ghost"
-                  size="sm"
-                  hasIconOnly
-                  renderIcon={TrashCan}
-                  iconDescription="Remove document type"
-                  disabled={disabled}
-                  onClick={() => removeOptional(row.id)}
-                />
-              ) : null}
-            </div>
-
-            <div className={styles.row}>
-              <Button
-                kind="tertiary"
-                size="sm"
-                disabled={disabled || row.generating || !GENERATABLE_DOC_TYPES.has(row.document_type)}
-                onClick={() => handleGenerate(row)}
+        <ul className={up.docs}>
+          {attachments.map((row) => {
+            const status = statusOf(row, Boolean(showErrors));
+            const canGenerate = GENERATABLE_DOC_TYPES.has(row.document_type);
+            return (
+              <li
+                key={row.id}
+                className={`${up.docRow} ${status.tone === 'error' ? styles.docRowError : ''}`}
+                aria-invalid={status.tone === 'error' || undefined}
               >
-                {row.generating ? <InlineLoading description="Generating…" /> : 'Generate'}
-              </Button>
-
-              <Button
-                kind="tertiary"
-                size="sm"
-                disabled={disabled || row.generating}
-                onClick={() => fileInputRefs.current[row.id]?.click()}
-              >
-                Add file
-              </Button>
-
-              {row.file && row.previewUrl ? (
-                <>
-                  <Button
-                    kind="ghost"
-                    size="sm"
-                    renderIcon={View}
-                    disabled={disabled}
-                    onClick={() => {
-                      setPreviewUrl(row.previewUrl);
-                      setPreviewTitle(row.document_title || row.document_type);
-                      setPreviewOpen(true);
-                    }}
-                  >
-                    View
-                  </Button>
-                  <Button kind="ghost" size="sm" renderIcon={TrashCan} disabled={disabled} onClick={() => clearRowFile(row.id)}>
-                    Remove file
-                  </Button>
-                </>
-              ) : (
-                <span className={styles.muted}>
-                  <DocumentPdf size={16} /> No file yet
+                <span className={`${up.docIcon} ${up[`icon-${status.tone}`]}`}>
+                  {status.tone === 'done' ? <CheckmarkFilled size={18} /> : <Document size={18} />}
                 </span>
-              )}
 
-              <input
-                ref={(el) => {
-                  fileInputRefs.current[row.id] = el;
-                }}
-                type="file"
-                hidden
-                accept=".png,.jpg,.jpeg,.pdf,image/png,image/jpeg,application/pdf"
-                disabled={disabled}
-                onChange={(e) => {
-                  handlePickFile(row.id, e.target.files?.[0]);
-                  e.target.value = '';
-                }}
-              />
-            </div>
-          </div>
-        ))}
+                <div className={up.docText}>
+                  <span className={up.docTitle}>
+                    <span className={up.docName}>{humanizeDocType(row.document_type)}</span>
+                    <Tag size="sm" type={TAG_TYPE[status.tone]} className={up.docTag}>
+                      {status.tag}
+                    </Tag>
+                  </span>
+                  <span className={`${up.docHint} ${status.tone === 'error' ? up.hintError : ''}`}>{status.hint}</span>
+                </div>
+
+                <div className={up.docActions}>
+                  {row.file && row.previewUrl ? (
+                    <>
+                      <Button
+                        kind="ghost"
+                        size="xs"
+                        renderIcon={View}
+                        className={`${up.btnCompact} ${up.btnPreview}`}
+                        disabled={disabled}
+                        onClick={() => {
+                          setPreviewUrl(row.previewUrl);
+                          setPreviewTitle(row.document_title || humanizeDocType(row.document_type));
+                          setPreviewOpen(true);
+                        }}
+                      >
+                        View
+                      </Button>
+                      <Button
+                        kind="danger--ghost"
+                        size="xs"
+                        renderIcon={TrashCan}
+                        className={up.btnCompact}
+                        disabled={disabled}
+                        onClick={() => clearRowFile(row.id)}
+                      >
+                        Remove
+                      </Button>
+                      {/* A generated document is made again; an uploaded one is swapped for another file */}
+                      {row.source === 'generate' && canGenerate ? (
+                        <Button
+                          kind="ghost"
+                          size="xs"
+                          renderIcon={Renew}
+                          className={`${up.btnCompact} ${up.btnPreview}`}
+                          disabled={disabled || row.generating}
+                          onClick={() => handleGenerate(row)}
+                        >
+                          {row.generating ? 'Generating…' : 'Regenerate'}
+                        </Button>
+                      ) : (
+                        <Button
+                          kind="ghost"
+                          size="xs"
+                          renderIcon={Renew}
+                          className={`${up.btnCompact} ${up.btnPreview}`}
+                          disabled={disabled}
+                          onClick={() => fileInputRefs.current[row.id]?.click()}
+                        >
+                          Change file
+                        </Button>
+                      )}
+                    </>
+                  ) : (
+                    <>
+                      {canGenerate ? (
+                        <Button
+                          kind="tertiary"
+                          size="xs"
+                          disabled={disabled || row.generating}
+                          onClick={() => handleGenerate(row)}
+                        >
+                          {row.generating ? <InlineLoading description="Generating…" /> : 'Generate'}
+                        </Button>
+                      ) : null}
+                      <Button
+                        kind="tertiary"
+                        size="xs"
+                        renderIcon={DocumentAdd}
+                        disabled={disabled || row.generating}
+                        onClick={() => fileInputRefs.current[row.id]?.click()}
+                      >
+                        Choose file
+                      </Button>
+                    </>
+                  )}
+                  {!row.required ? (
+                    <Button
+                      kind="ghost"
+                      size="xs"
+                      hasIconOnly
+                      renderIcon={TrashCan}
+                      iconDescription="Remove this document type"
+                      tooltipPosition="left"
+                      disabled={disabled}
+                      onClick={() => removeOptional(row.id)}
+                    />
+                  ) : null}
+
+                  <input
+                    ref={(el) => {
+                      fileInputRefs.current[row.id] = el;
+                    }}
+                    type="file"
+                    hidden
+                    accept=".png,.jpg,.jpeg,.pdf,image/png,image/jpeg,application/pdf"
+                    disabled={disabled}
+                    onChange={(e) => {
+                      handlePickFile(row.id, e.target.files?.[0]);
+                      e.target.value = '';
+                    }}
+                  />
+                </div>
+              </li>
+            );
+          })}
+        </ul>
 
         {addableDocTypes.length > 0 ? (
           <Dropdown
+            size="sm"
             key={`add-doc-${attachments.length}-${addableDocTypes.join('|')}`}
             id="add-optional-doc"
             titleText="Add optional document type"
