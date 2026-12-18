@@ -1,9 +1,12 @@
 import React, { useState } from 'react';
 import { showSnackbar } from '@openmrs/esm-framework';
+import { WarningAltFilled } from '@carbon/react/icons';
 import { useTranslation } from 'react-i18next';
 import { retireIntervention } from '../../../../../../claims/interventions.resource';
 import ConfirmModal from '../../../../../../shared/ui/confirm-modal/confirm-modal.component';
 import { type VisitIntervention } from '../../../types';
+import { humanize } from '../../../../v2/shared/table-format';
+import styles from './retire-intervention.modal.scss';
 
 interface RetireInterventionModalProps {
   intervention: VisitIntervention;
@@ -71,8 +74,33 @@ const RetireInterventionModal: React.FC<RetireInterventionModalProps> = ({
       onCancel={onClose}
       onConfirm={() => void handleRetire()}
     >
-      <p>{t('confirmRetireIntervention', 'Retire {{name}} ({{code}}) from this claim visit?', { name: intervention.intervention_name, code: intervention.intervention_code })}</p>
-      <p>{t('reviewAssociatedClaimLines', 'Review any associated claim lines before proceeding.')}</p>
+      <p className={styles.lead}>
+        {t('retireFromClaimVisit', 'Retire this intervention from the claim visit?')}
+      </p>
+      {/* What is being retired, laid out like the Interventions table */}
+      <div className={styles.card}>
+        <strong className={styles.name}>
+          {intervention.intervention_name || intervention.intervention_code} ({intervention.intervention_code})
+        </strong>
+        <dl className={styles.meta}>
+          {intervention.sub_benefit_code ? (
+            <>
+              <dt>{t('subBenefit', 'Sub-benefit')}</dt>
+              <dd>{intervention.sub_benefit_code}</dd>
+            </>
+          ) : null}
+          {intervention.intervention_payment_mechanism ? (
+            <>
+              <dt>{t('payment', 'Payment')}</dt>
+              <dd>{humanize(intervention.intervention_payment_mechanism)}</dd>
+            </>
+          ) : null}
+        </dl>
+      </div>
+      <p className={styles.note}>
+        <WarningAltFilled size={16} aria-hidden />
+        <span>{t('reviewAssociatedClaimLines', 'Review any associated claim lines before proceeding.')}</span>
+      </p>
     </ConfirmModal>
   );
 };
