@@ -13,11 +13,13 @@ import {
 } from '@carbon/react';
 import { CheckmarkFilled, WarningAltFilled } from '@carbon/react/icons';
 import { showSnackbar, useSession } from '@openmrs/esm-framework';
+import { useTranslation } from 'react-i18next';
 import { launchWorkspaceReturningToCurrent } from '../../../../../shared/utils/workspace-window';
 import { useInvalidateProviderClaimPreview } from '../../../../billing-claims.resource';
 import { requiredDocumentsFor } from './required-documents';
 import AttachmentPreviewModal from '../claim-documents/attachment-preview.modal';
 import styles from './claim-intervention-details.component.scss';
+import RetireInterventionModal from '../modal/retire-intervention/retire-intervention.modal';
 
 import { invalidatePreauthPreview, parseDocTypes, readSpecialtyFlags } from '../../../v2/preauth/preauth.resource';
 import { resolvePatientUuidFromCr } from '../../preauth/preauth.resource';
@@ -61,8 +63,10 @@ const ClaimInterventionDetails: React.FC<claimInterventionDetailsProps> = ({
   claimAttachments = [],
   canEditDocuments = false,
 }) => {
+  const { t } = useTranslation();
   const session = useSession();
   const [preview, setPreview] = useState<{ attachments: ClaimAttachment[]; index: number } | null>(null);
+  const [retiringIntervention, setRetiringIntervention] = useState<VisitIntervention | null>(null);
   const invalidateProviderClaimPreview = useInvalidateProviderClaimPreview();
   const locationUuid = session?.sessionLocation?.uuid;
   const { preview: preauthPreview } = usePreauthPreview(consentToken, locationUuid);
@@ -132,6 +136,7 @@ const ClaimInterventionDetails: React.FC<claimInterventionDetailsProps> = ({
       },
     });
   };
+
   const handleRaisePreauth = async (intervention: VisitIntervention) => {
     if (!canSwitchIntervention) {
       return;
@@ -325,6 +330,9 @@ const ClaimInterventionDetails: React.FC<claimInterventionDetailsProps> = ({
                       <Tag type="outline" disabled={!canSwitch} onClick={() => handleSwitchIntervention(ci)}>
                         Switch intervention
                       </Tag>
+                      <Tag type="red" disabled={!canSwitch || Boolean(retiringIntervention)} onClick={() => { if (canSwitch && !retiringIntervention) setRetiringIntervention(ci); }}>
+                        {t('retireIntervention', 'Retire intervention')}
+                      </Tag>
                     </div>
                   </TableCell>
                 </TableRow>
@@ -337,6 +345,20 @@ const ClaimInterventionDetails: React.FC<claimInterventionDetailsProps> = ({
         index={preview ? preview.index : null}
         onIndexChange={(index) => setPreview((current) => (index === null || !current ? null : { ...current, index }))}
       />
+      {retiringIntervention && (
+        <RetireInterventionModal
+          intervention={retiringIntervention}
+          consentToken={consentToken}
+          locationUuid={locationUuid}
+          canRetire={claimInterventions.some((intervention) => intervention.id === retiringIntervention.id && canSwitchFor(intervention))}
+          onClose={() => setRetiringIntervention(null)}
+          onSuccess={() => {
+            setRetiringIntervention(null);
+            if (onSwitchSuccess) onSwitchSuccess();
+            else invalidateProviderClaimPreview();
+          }}
+        />
+      )}
     </>
   );
 };
