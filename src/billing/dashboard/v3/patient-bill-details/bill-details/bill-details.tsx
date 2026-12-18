@@ -220,7 +220,7 @@ const BillDetails: React.FC<billDetailsProps> = ({
     const consultationBill = patientBillDetails.find((b) => {
       return b.billable_service?.toLocaleLowerCase()?.trim()?.includes('consultation');
     });
-    if (consultationBill) {
+    if (consultationBill && consultationBill?.intervention_code) {
       return consultationBill.intervention_code;
     } else {
       const firstIntervention = patientBillDetails?.find((i) => !!i.intervention_code);
