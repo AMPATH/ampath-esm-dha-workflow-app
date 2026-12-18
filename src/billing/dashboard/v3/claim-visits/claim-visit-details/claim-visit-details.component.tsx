@@ -1,18 +1,19 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import styles from './claim-visit-details.component.scss';
+import SectionHeading from '../../shared/section-heading.component';
 import {
   type PatientFacilityBillDetails,
   type ClaimsVisit,
-  ApplicableDocumentType,
   type ClaimVisitReponse,
   type ClaimVisitsDto,
 } from '../../types';
 import ClaimInvoiceDetails from '../claim-invoice-details/claim-invoice-details.component';
 import ClaimInterventionDetails from '../claim-intervention-details/claim-intervention-details.component';
 import ClaimDiagnosisDetails from '../claim-diagnosis-details/claim-diagnosis-details.component';
-import { formatDate, launchWorkspace2, parseDate, showSnackbar, useVisit } from '@openmrs/esm-framework';
+import { formatDate, parseDate, showSnackbar, useVisit } from '@openmrs/esm-framework';
+import { launchWorkspaceReturningToCurrent } from '../../../../../shared/utils/workspace-window';
 import { useTranslation } from 'react-i18next';
-import { Button, InlineLoading, InlineNotification, Tile } from '@carbon/react';
+import { Button, InlineNotification } from '@carbon/react';
 import CloseClaimModal from '../modal/close-claim/close-claim.modal';
 import SubmitClaimModal from '../modal/submit-claim/submit-claim.modal';
 import {
@@ -26,10 +27,11 @@ import ClaimDoctors from '../claim-doctors/claim-doctors';
 import AddClaimDoctorModal from '../modal/claim-doctors/add-claim-doctor/add-claim-doctor.modal';
 import { VisitTypeUuids } from '../../../../../shared/constants/visit-types';
 import { type VisitType } from '../../../../../claims';
-import { canEditClaimContent } from '../../../v2/claim-statuses';
+import { canEditClaimContent, canEditClaimDocuments } from '../../../v2/claim-statuses';
+import { missingDocumentsByIntervention } from '../claim-intervention-details/required-documents';
 import { interventionHasBlockingPreauth, usePreauthPreview } from '../../../../../claims/claims.resource';
 import PayerPreviewTile from '../payer-preview/payer-preview-tile.component';
-import { Renew } from '@carbon/react/icons';
+import { ArrowDown, ErrorFilled, Renew, WarningAltFilled } from '@carbon/react/icons';
 import { syncVisitToShr } from '../../../../../shr/shr-visit-sync';
 import SubmitEmergencyClaimModal from '../modal/submit-emergency-claim/submit-emergency-claim.component';
 import IdentifyEmergencyUnknownPatientModal from '../modal/identify-emergency-unknown-patient/identify-emergency-unknown-patient.component';
@@ -47,6 +49,8 @@ interface claimVisitDetailsProps {
   claimRefreshing?: boolean;
   billingDate?: string;
   patientUuid?: string;
+  lineItems?: PatientFacilityBillDetails[];
+  embedded?: boolean;
 }
 const ClaimVisitDetails: React.FC<claimVisitDetailsProps> = ({
   claimsVisit,
@@ -56,9 +60,14 @@ const ClaimVisitDetails: React.FC<claimVisitDetailsProps> = ({
   claimRefreshing = false,
   billingDate,
   patientUuid,
+  lineItems,
+  embedded = false,
 }) => {
   const [showCloseClaimModal, setShowCloseClaimModal] = useState<boolean>();
   const [showSubmitClaimModal, setSubmitCloseClaimModal] = useState<boolean>(false);
+  const [highlightMissingDocs, setHighlightMissingDocs] = useState(false);
+  // Set when Submit claim is pressed with documents missing: the notice turns into an error.
+  const [submitBlocked, setSubmitBlocked] = useState(false);
   const [showAddDoctorModal, setShowAddDoctorModal] = useState<boolean>(false);
   const [triggerEndVisit, setTriggerEndVisit] = useState<boolean>(false);
   const { t } = useTranslation();
@@ -69,7 +78,7 @@ const ClaimVisitDetails: React.FC<claimVisitDetailsProps> = ({
   const [principalContributor, setPrincipalContributor] = useState<HieClient | null>(null);
   const [claimPatient, setClaimPatient] = useState<HieClient | null>(null);
   const [claimVisits, setClaimVisits] = useState<ClaimVisitReponse[]>();
-  const [loading, setLoading] = useState<boolean>(false);
+  const [, setLoading] = useState<boolean>(false);
 
   async function getFacilityClaimVisits() {
     setLoading(true);
@@ -157,6 +166,9 @@ const ClaimVisitDetails: React.FC<claimVisitDetailsProps> = ({
         if (visitTypeUuid === VisitTypeUuids.INPATIENT_VISIT_TYPE_UUID) {
           return 'INPATIENT';
         }
+        if (visitTypeUuid === VisitTypeUuids.EMERGENCY_VISIT_TYPE_UUID) {
+          return 'EMERGENCY';
+        }
       }
     }
     return 'OUTPATIENT';
@@ -175,7 +187,35 @@ const ClaimVisitDetails: React.FC<claimVisitDetailsProps> = ({
   function handleCloseClaimModal() {
     setShowCloseClaimModal(false);
   }
-  async function displayCloseSubmitClaimModal() {
+  function displayCloseSubmitClaimModal() {
+    // Required documents are checked before the submit modal opens: SHA rejects a claim
+    // whose interventions are missing them, so stop here and point at what is missing.
+    if (isLoading) {
+      showSnackbar({
+        kind: 'info',
+        title: 'Still checking the claim',
+        subtitle: 'The required documents are still loading. Try again in a moment.',
+      });
+      return;
+    }
+    if (missingDocumentCount > 0) {
+      // A toast says why, and the notice above the claim turns red with what is missing.
+      const names = missingDocuments.flatMap(({ missing }) => missing.map((doc) => doc.label));
+      showSnackbar({
+        kind: 'error',
+        isLowContrast: false,
+        title: 'Claim cannot be submitted yet',
+        subtitle: `Attach the ${missingDocumentCount} missing required ${
+          missingDocumentCount === 1 ? 'document' : 'documents'
+        } first: ${names.join(', ')}.`,
+      });
+      setSubmitBlocked(true);
+      const banner = document.getElementById('claim-missing-documents');
+      banner?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      setHighlightMissingDocs(true);
+      window.setTimeout(() => setHighlightMissingDocs(false), 2000);
+      return;
+    }
     setSubmitCloseClaimModal(true);
   }
   function handleCloseSubmitClaimModal() {
@@ -190,30 +230,9 @@ const ClaimVisitDetails: React.FC<claimVisitDetailsProps> = ({
     handleCloseClaimModal();
     invalidateProviderClaimPreview();
   }
-  function handleAddDoctor() {
-    setShowAddDoctorModal(true);
-  }
   function handleCloseAddDoctorModal() {
     setShowAddDoctorModal(false);
   }
-
-  const handleAddAttachment = () => {
-    launchWorkspace2('upload-intervention-attachments-workspace', {
-      consentToken: claimsVisit.authorization_code,
-      patientUuid: '10',
-      claimInterventions: claimsVisit.interventions,
-      bill: patientBillDetails,
-    });
-  };
-
-  const handleGenerateAttachment = () => {
-    launchWorkspace2('generate-intervention-attachments-workspace', {
-      consentToken: claimsVisit.authorization_code,
-      patientUuid: '10',
-      claimInterventions: claimsVisit.interventions,
-      bill: patientBillDetails,
-    });
-  };
 
   // Same gates as v2: content edits only while claim is DRAFT / DRAFT_RESUBMIT and not refreshing.
   const canSwitchIntervention = canEditClaimContent(claimsVisit.workflow_state) && !claimRefreshing;
@@ -227,12 +246,24 @@ const ClaimVisitDetails: React.FC<claimVisitDetailsProps> = ({
   );
 
   const canEditClaim = canEditClaimContent(claimsVisit.workflow_state) && !claimRefreshing;
+  const canEditDocuments = canEditClaimDocuments(claimsVisit.workflow_state) && !claimRefreshing;
+
+  const missingDocuments = missingDocumentsByIntervention(
+    claimsVisit.interventions,
+    claimsVisit.claim_attachments,
+    hasDeathReportingFormEncounter,
+  );
+  const missingDocumentCount = missingDocuments.reduce((total, entry) => total + entry.missing.length, 0);
+
+  const scrollToInterventions = () => {
+    document.getElementById('claim-interventions')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
 
   const handleSwitchIntervention = () => {
     if (!canSwitchIntervention || !hasSwitchableIntervention) {
       return;
     }
-    launchWorkspace2('switch-intervention-workspace', {
+    launchWorkspaceReturningToCurrent('switch-intervention-workspace', {
       consentToken: claimsVisit.authorization_code,
       currentInterventions: claimsVisit.interventions,
       patientId: patientBillDetails?.cr_no ?? claimsVisit.patient_number,
@@ -298,24 +329,35 @@ const ClaimVisitDetails: React.FC<claimVisitDetailsProps> = ({
 
   return (
     <>
-      <div className={styles.cvLayout}>
+      <div className={`${styles.cvLayout} ${embedded ? styles.embedded : ''}`}>
         <div className={styles.cvHeaderSection}>
           <div className={styles.headerTitle}>
             <h4>Claim Visit Details</h4>
           </div>
           <div className={styles.headerAction}>
             {isEmergencyPatient && claimsVisit?.member_number === 'SHANULL' && (
-              <Button kind="primary" onClick={handleIdentifyUnknownPatient}>
+              <Button size="sm" kind="primary" onClick={handleIdentifyUnknownPatient}>
                 Identify Unknown Patient
               </Button>
             )}
-            <Button kind="primary" onClick={displayCloseClaimModal} disabled={!canEditClaim}>
+            <Button size="sm" kind="primary" onClick={displayCloseClaimModal} disabled={!canEditClaim}>
               Close Claim
             </Button>
-            <Button kind="tertiary" onClick={displayCloseSubmitClaimModal} disabled={!canEditClaim}>
+            <Button
+              size="sm"
+              kind="tertiary"
+              onClick={displayCloseSubmitClaimModal}
+              disabled={!canEditClaim}
+              title={
+                missingDocumentCount > 0
+                  ? `${missingDocumentCount} required ${missingDocumentCount === 1 ? 'document is' : 'documents are'} not attached`
+                  : undefined
+              }
+            >
               Submit claim
             </Button>
             <Button
+              size="sm"
               kind="tertiary"
               onClick={handleSwitchIntervention}
               disabled={!canSwitchIntervention || !hasSwitchableIntervention}
@@ -338,16 +380,72 @@ const ClaimVisitDetails: React.FC<claimVisitDetailsProps> = ({
           <></>
         )}
 
-        <Tile id="provider-preview">
-          <div className={styles.tileHeader}>
-            <dd>Provider preview</dd>
-            <Button size="sm" kind="ghost" renderIcon={Renew} onClick={handleRefresh} disabled={claimRefreshing}>
-              Refresh
+        {canEditDocuments && !isLoading && missingDocumentCount > 0 ? (
+          <div
+            id="claim-missing-documents"
+            className={[
+              styles.missingDocs,
+              submitBlocked ? styles.missingDocsError : '',
+              highlightMissingDocs ? styles.missingDocsHighlight : '',
+            ]
+              .filter(Boolean)
+              .join(' ')}
+            role={submitBlocked ? 'alert' : 'status'}
+          >
+            {submitBlocked ? (
+              <ErrorFilled
+                size={20}
+                className={`${styles.missingDocsIcon} ${styles.missingDocsIconError}`}
+                aria-hidden
+              />
+            ) : (
+              <WarningAltFilled size={20} className={styles.missingDocsIcon} aria-hidden />
+            )}
+            <div className={styles.missingDocsBody}>
+              <p className={styles.missingDocsTitle}>
+                {submitBlocked ? 'Claim cannot be submitted: ' : ''}
+                {missingDocumentCount} required {missingDocumentCount === 1 ? 'document is' : 'documents are'} not
+                attached
+              </p>
+              <p className={styles.missingDocsText}>
+                {submitBlocked
+                  ? 'Attach them to the interventions below, then submit the claim again.'
+                  : 'Attach them to the interventions below before submitting the claim.'}
+              </p>
+              <ul className={styles.missingDocsList}>
+                {missingDocuments.map(({ intervention, missing }) => (
+                  <li key={intervention.id} className={styles.missingDocsItem}>
+                    <span className={styles.missingDocsIntervention}>
+                      {intervention.intervention_code} · {intervention.intervention_name}
+                    </span>
+                    <span className={styles.missingDocsDash}> — </span>
+                    <span className={styles.missingDocsNames}>{missing.map((doc) => doc.label).join(', ')}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+            <Button
+              className={styles.missingDocsAction}
+              kind={submitBlocked ? 'danger' : 'primary'}
+              size="sm"
+              renderIcon={ArrowDown}
+              onClick={scrollToInterventions}
+            >
+              Go to attachments
             </Button>
           </div>
-          <br />
-          <br />
-          <dl className={styles.detailsGrid}>
+        ) : null}
+
+        <section id="provider-preview" className={styles.section}>
+          <SectionHeading
+            title="Provider preview"
+            actions={
+              <Button size="sm" kind="ghost" renderIcon={Renew} onClick={handleRefresh} disabled={claimRefreshing}>
+                Refresh
+              </Button>
+            }
+          />
+          <dl className={`${styles.detailsGrid} ${styles.detailsBox}`}>
             <div className={styles.detailRow}>
               <dt>State</dt>
               <dd>{claimsVisit.workflow_state}</dd>
@@ -412,13 +510,13 @@ const ClaimVisitDetails: React.FC<claimVisitDetailsProps> = ({
               <dd>{claimsVisit.total_claim_net_amount}</dd>
             </div>
           </dl>
-        </Tile>
+        </section>
         {payerPreviewResult && (
           <PayerPreviewTile isLoadingPayerPreview={isLoadingPayerPreview} payerPreviewResult={payerPreviewResult} />
         )}
         <div className={styles.cvContentSection}>
           <section className={styles.section}>
-            <h6>Invoices</h6>
+            <SectionHeading title="Invoices" count={claimsVisit.invoices?.length ?? 0} />
             <div className={styles.tableScroll}>
               {claimsVisit.invoices && (
                 <ClaimInvoiceDetails
@@ -428,12 +526,13 @@ const ClaimVisitDetails: React.FC<claimVisitDetailsProps> = ({
               )}
             </div>
           </section>
-          <section className={styles.section}>
-            <h6>Interventions</h6>
+          <section id="claim-interventions" className={styles.section}>
+            <SectionHeading title="Interventions" count={claimsVisit.interventions?.length ?? 0} />
             <div className={styles.tableScroll}>
               {billingDate && claimsVisit.interventions && (
                 <ClaimInterventionDetails
                   patientBillDetails={patientBillDetails}
+                  lineItems={lineItems}
                   memberNumber={claimsVisit.member_number}
                   claimInterventions={claimsVisit.interventions}
                   consentToken={claimsVisit.authorization_code}
@@ -445,25 +544,27 @@ const ClaimVisitDetails: React.FC<claimVisitDetailsProps> = ({
                   }}
                   billingDate={billingDate}
                   hasDeathReportingFormEncounter={hasDeathReportingFormEncounter}
+                  claimAttachments={claimsVisit.claim_attachments ?? []}
+                  canEditDocuments={canEditDocuments}
                 />
               )}
             </div>
           </section>
           <section className={styles.section}>
-            <h6>Diagnosis</h6>
+            <SectionHeading title="Attachments" count={claimsVisit.claim_attachments?.length ?? 0} />
+            <ClaimDocuments claimAttachments={claimsVisit.claim_attachments ?? []} />
+          </section>
+          <section className={styles.section}>
+            <SectionHeading title="Diagnosis" count={claimsVisit.claim_diagnoses?.length ?? 0} />
             <div className={styles.tableScroll}>
               {claimsVisit.claim_diagnoses && <ClaimDiagnosisDetails claimDiagnosiss={claimsVisit.claim_diagnoses} />}
             </div>
           </section>
           <section className={styles.section}>
-            <h6>Doctors</h6>
+            <SectionHeading title="Doctors" count={claimsVisit.claim_doctors?.length ?? 0} />
             <div className={styles.tableScroll}>
               <ClaimDoctors claimDoctors={claimsVisit.claim_doctors ?? []} />
             </div>
-          </section>
-          <section className={styles.section}>
-            <h6>Attachments</h6>
-            <ClaimDocuments claimAttachments={claimsVisit.claim_attachments ?? []} />
           </section>
         </div>
       </div>

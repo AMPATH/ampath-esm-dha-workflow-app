@@ -1,22 +1,11 @@
-import React from "react";
-import styles from './facility-worker.component-slot.component.scss';
-import { ExtensionSlot } from "@openmrs/esm-framework";
-interface facilityAndWorkerSlotProps {}
-const FacilityAndWorkerSlot: React.FC<facilityAndWorkerSlotProps> = ()=>{
-  return <>
-  <div className={styles.fhwrSlotLayout}>
-     <div className={styles.hieEventSlotSlot}>
-          <ExtensionSlot name="hie-health-event-slot" />
-     </div>
-     <div className={styles.fhwrSlotContent}>
-          <div className={styles.fhwrSlot}>
-              <ExtensionSlot name="facility-hie-header-slot" />
-          </div>
-          <div className={styles.fhwrSlot}>
-              <ExtensionSlot name="health-worker-hie-header-slot" />
-          </div>
-     </div>
-  </div>
-  </>
-}
+import React from 'react';
+import PageHeader, { type PageHeaderProps } from '../page-header/page-header.component';
+
+/**
+ * Kept for the pages that already use it: renders the shared PageHeader
+ * (facility status line, health worker, license alert, HIE health events).
+ * New pages should import PageHeader directly and pass a title.
+ */
+const FacilityAndWorkerSlot: React.FC<PageHeaderProps> = (props) => <PageHeader {...props} />;
+
 export default FacilityAndWorkerSlot;

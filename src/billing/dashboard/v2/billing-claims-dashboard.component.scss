@@ -1,4 +1,6 @@
 @use '@carbon/layout';
+@use '../../../shared/styles/page-layout' as page;
+@use '../../../shared/styles/tabbed-section';
 @use '@carbon/type';
 @use '@carbon/colors';
 @use '@openmrs/esm-styleguide/src/vars' as *;
@@ -9,7 +11,7 @@
 .tabHint {
   display: inline-flex;
   align-items: center;
-  margin-left: layout.$spacing-02;
+  margin-left: layout.$spacing-03;
   vertical-align: middle;
 }
 
@@ -66,22 +68,6 @@
   border-bottom: 1px solid $ui-03;
 }
 
-.bcHeader {
-  display: flex;
-  align-items: flex-start;
-  column-gap: layout.$spacing-04;
-  padding-bottom: layout.$spacing-05;
-  border-bottom: 1px solid $ui-03;
-}
-
-/* The icon sits beside the title, unboxed — no disc behind it. */
-.bcHeaderIcon {
-  display: flex;
-  align-items: center;
-  flex-shrink: 0;
-  color: colors.$blue-60;
-}
-
 /* Top summary: at-a-glance counts (shared MetricsCard style, as on the lab dashboard). */
 .summaryRow {
   display: grid;
@@ -124,18 +110,6 @@
   }
 }
 
-.bcTitle {
-  @include type.type-style('heading-03');
-  color: $ui-05;
-  margin: 0 0 layout.$spacing-02;
-}
-
-.bcSubtitle {
-  @include type.type-style('body-01');
-  color: $text-02;
-  margin: 0;
-}
-
 /* Page inset on the spacing scale rather than a percentage: 2% was ~28px on a desktop and
    ~20px on a laptop, so the dashboard sat at a different distance from the edge on every
    screen and matched none of the spacing inside it. */
@@ -143,8 +117,14 @@
     display: flex;
     flex-direction: column;
     width: 100%;
-    padding: layout.$spacing-06;
+    padding: page.$page-padding; /* same inset as Triage */
     row-gap: layout.$spacing-05;
+
+    /* The page header carries its own bottom margin; with the row gap it doubled (32px).
+       Let the gap alone set it, so Claim statistics sits 16px under the header as on Triage. */
+    > :first-child {
+        margin-bottom: 0;
+    }
 
     .bcContent {
         display: flex;
@@ -159,6 +139,9 @@
         }
 
         .bcContentTabs {
+            /* Same tabs as the Triage room tabs: contained, brand selected tab, white panel */
+            @include tabbed-section.section;
+            @include tabbed-section.even-tabs;
             position: relative;
 
             // Single date filter aligned to the right of the tab bar, on the
@@ -170,13 +153,13 @@
                 z-index: 2;
             }
 
-            // Remove the default Carbon tab-panel padding so the bordered panel
-            // content (e.g. the clearance card) sits flush against the
-            // Pending clearance / Bills / Claims tab bar on all sides.
-            :global(.cds--tab-content) {
-                padding-top: 0;
-                padding-left: 0;
-                padding-right: 0;
+            /* Edge to edge like Triage: the tab bar starts at the page's left edge, while the
+               panels keep the page inset so their cards line up with the rest of the page. */
+            @include tabbed-section.full-bleed;
+
+            > :global(.cds--tab-content) {
+                padding-top: layout.$spacing-05;
+                padding-inline: page.$page-gutter;
             }
         }
 
@@ -208,14 +191,16 @@
     display: none;
 }
 
-.bcFilterRow{
-  display: flex;
-  flex-direction: row;
-  width: 100%;
-  justify-content: flex-end;
-}
 .bcClaimStatsRow{
   display: flex;
-  flex-direction: row;
+  flex-direction: column;
   width: 100%;
+}
+
+/* The Claim statistics date: Carbon's form item stretches to fill the header, which left the
+   date beside the title. At its own width it sits on the right, like the Reports filters. */
+.bcClaimStatsRow .statsDate {
+    flex: 0 0 auto;
+    margin-inline-start: auto;
+    width: auto;
 }

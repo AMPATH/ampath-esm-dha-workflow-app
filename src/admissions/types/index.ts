@@ -1,19 +1,4 @@
-import { Concept, Encounter, Obs, Patient, Visit, type Location } from '@openmrs/esm-framework';
-
-export type DispositionType = 'ADMIT' | 'TRANSFER';
-export type DispositionResponse = {
-  results: Disposition[];
-};
-
-export type Disposition = {
-  dispositionLocation: Location;
-  dispositionType: DispositionType;
-  disposition: Concept;
-  dispositionEncounter: Encounter;
-  patient: Patient;
-  dispositionObsGroup: Obs;
-  visit: Visit;
-};
+import { Patient, type Location } from '@openmrs/esm-framework';
 
 export interface BedTag {
   id: number;
@@ -50,6 +35,8 @@ export interface BedLayout {
   patients: Patient[];
   bedTagMaps: BedTagMap[];
   resourceVersion: string;
+  /** Uuid of the location the bed belongs to. Set by the app when it merges beds from several locations. */
+  locationUuid?: string;
 }
 
 export interface AdmissionLocationData {
@@ -78,10 +65,9 @@ export type AssignBedToPatientDto = {
 
 export interface CancelAdmissionDto extends EncounterDto {}
 
-export interface BedSwapDto extends EncounterDto {}
-
 export interface DischargePatientDto extends EncounterDto {}
 export interface TransferPatientDto extends EncounterDto {}
+export interface BedSwapDto extends EncounterDto {}
 export type UnAssignBedDto = {
   patientUuid: string;
   bedId: number;
@@ -215,10 +201,6 @@ export type FacilityAdmissionRequest = {
   visit_type: string;
 };
 
-export type FacilityAdmissionRequestsResp = {
-  results: FacilityAdmissionRequest[];
-};
-
 export const SERVICE_POINT_NAME = 'ADMISSION';
 export const CLAIM_VISIT_START_SERVICE_POINTS_UUID = '49df844d-79c0-40fc-8ca9-c27d6391f647';
 export type LocationAttribute = {
@@ -233,21 +215,6 @@ export type LocationAttribute = {
   resourceVersion: string;
 };
 
-export type AdmittedListData = {
-  patient_name: string;
-  national_id: string;
-  cr_id: string;
-  admision_date: string;
-  encounter_type: string;
-  location: string;
-  location_uuid: string;
-  gender: string;
-  age: number;
-  bed_number: string | null;
-  bed_status: string | null;
-  bed_id: string | null;
-};
-
 export type AwaitingDischargePatientList = {
   location: string;
   bed_id: number;
@@ -260,4 +227,24 @@ export type AwaitingDischargePatientList = {
   encounter_type: string;
   discharge_date: string;
   bill_status: string;
+};
+
+export enum AdmissionsView {
+  WardList = 'WARD LIST',
+  Ward = 'Ward'
+};
+
+/** A ward under the login location that a patient can be transferred to. */
+export type TransferWard = {
+  uuid: string;
+  display: string;
+  /** Numeric OpenMRS location_id: the ADMISSION LOCATION obs stores it as text, and the ETL requests list joins on it. */
+  locationId: number;
+};
+
+/** Bed counts and layouts merged across the locations a dashboard covers. */
+export type ScopedBedData = {
+  totalBeds: number;
+  occupiedBeds: number;
+  bedLayouts: BedLayout[];
 };

@@ -1,0 +1,445 @@
+@use '@carbon/layout';
+@use '@carbon/type';
+@use '@carbon/colors';
+@use '@openmrs/esm-styleguide/src/vars' as *;
+
+@use '../../styles/page-layout' as page;
+
+/* ---------- Header frame ---------- */
+/* Full-bleed white band with a bottom border, like other O3 dashboards (Nutrition, Laboratory…).
+   Pages wrap the header in a container padded with page.$page-padding; the negative margins
+   cancel that padding so the band runs edge to edge, then the same gutter is put back inside. */
+.pageHeader {
+  display: flex;
+  flex-direction: column;
+  margin: calc(-1 * #{page.$page-gutter-block}) calc(-1 * #{page.$page-gutter}) layout.$spacing-05;
+  padding: 0 page.$page-gutter;
+  background-color: $ui-02;
+  border-bottom: 1px solid $ui-03;
+}
+
+/* Compact version of the framework header (6rem, 92px pictogram, 28px title): ~4rem tall,
+   still the same O3 anatomy. Grows only if the right side wraps on narrow screens. */
+.o3Header {
+  height: auto !important;
+  min-height: 4rem;
+  padding-block: layout.$spacing-03;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: layout.$spacing-03 layout.$spacing-06;
+
+  /* Left side only (pictogram · "Clinic" / page title). Scoped to the first child so it never
+     touches the facility popover, which renders inside this header. */
+  > :first-child {
+    display: flex;
+    align-items: center;
+    column-gap: layout.$spacing-04;
+
+    /* Pictogram: sized via its prop (48px); centred against the two lines of text */
+    > svg {
+      flex-shrink: 0;
+      display: block;
+    }
+
+    > div {
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      row-gap: layout.$spacing-01;
+
+      p {
+        margin: 0;
+      }
+
+      /* "Clinic" */
+      p:not(:last-child) {
+        @include type.type-style('label-01');
+        color: $text-02;
+      }
+
+      /* Page title, e.g. "Registration" */
+      p:last-child {
+        @include type.type-style('heading-03');
+        color: $ui-05;
+      }
+    }
+  }
+}
+
+/* Pages with no title: just the facility / worker line, right-aligned */
+.headerRow {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  min-height: 3rem;
+}
+
+/* Right side: facility line + health worker, pushed right even with no title */
+.contextBlock {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: layout.$spacing-03 layout.$spacing-05;
+  margin-left: auto;
+  min-width: 0;
+}
+
+/* ---------- Facility: two lines, mirroring "Clinic / Registration" on the left ----------
+   [icon]  Kesses Health Centre ⓘ
+           Level 3A │ ● License expires in 17 days                                       */
+.facilityLine {
+  display: flex;
+  align-items: center;
+  column-gap: layout.$spacing-04;
+  min-width: 0;
+}
+
+.facilityIcon {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  border-radius: 50%;
+  color: var(--brand-01, #005d5d);
+  background-color: color-mix(in srgb, var(--brand-01, #005d5d) 10%, transparent);
+}
+
+.facilityText {
+  display: flex;
+  flex-direction: column;
+  row-gap: 0;
+  min-width: 0;
+}
+
+.facilityNameRow {
+  display: flex;
+  align-items: center;
+  column-gap: layout.$spacing-02;
+  min-width: 0;
+}
+
+.facilityName {
+  @include type.type-style('heading-compact-01');
+  color: $ui-05;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+  max-width: 22rem;
+}
+
+/* Level │ license: muted, divided by a thin rule */
+.facilityMetaRow {
+  @include type.type-style('label-01');
+  display: flex;
+  align-items: center;
+  color: $text-02;
+  white-space: nowrap;
+
+  > * + * {
+    margin-left: layout.$spacing-03;
+    padding-left: layout.$spacing-03;
+    border-left: 1px solid $ui-03;
+  }
+}
+
+.detailsToggle {
+  display: inline-flex;
+  color: $text-02;
+}
+
+.licenseStatus {
+  display: inline-flex;
+  align-items: center;
+  column-gap: layout.$spacing-02;
+}
+
+.statusDot {
+  display: inline-block;
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+}
+
+.license_ok .statusDot {
+  background-color: colors.$green-50;
+}
+
+.license_expiring {
+  color: colors.$orange-70;
+
+  .statusDot {
+    background-color: colors.$orange-40;
+  }
+}
+
+.license_bad {
+  color: colors.$red-60;
+  font-weight: 600;
+
+  .statusDot {
+    background-color: colors.$red-60;
+  }
+}
+
+/* Setup missing: italic grey hint, no colour, no banner */
+.setupHint {
+  font-style: italic;
+}
+
+.facilitySkeleton {
+  width: 16rem !important;
+  margin: 0;
+}
+
+/* ---------- Details popover ---------- */
+.details {
+  display: flex;
+  flex-direction: column;
+  row-gap: layout.$spacing-03;
+  min-width: 16rem;
+}
+
+.detailsTitle {
+  @include type.type-style('heading-compact-01');
+  margin: 0;
+}
+
+.detailsText {
+  @include type.type-style('label-01');
+  margin: 0;
+  max-width: 20rem;
+  white-space: normal;
+}
+
+.detailsCode {
+  @include type.type-style('code-01');
+  margin: 0;
+  word-break: break-all;
+}
+
+.detailsWarning {
+  @include type.type-style('label-01');
+  font-weight: 600;
+  color: inherit;
+  margin: 0;
+  padding-top: layout.$spacing-03;
+  border-top: 1px solid $ui-03;
+  max-width: 20rem;
+  white-space: normal;
+}
+
+.detailsList {
+  display: flex;
+  flex-direction: column;
+  row-gap: layout.$spacing-02;
+  margin: 0;
+}
+
+.detailRow {
+  @include type.type-style('label-01');
+  display: grid;
+  grid-template-columns: 8rem 1fr;
+  column-gap: layout.$spacing-03;
+
+  dt {
+    opacity: 0.75;
+  }
+
+  dd {
+    margin: 0;
+    font-weight: 600;
+  }
+}
+
+/* ---------- Health worker (HIE module's banner) ----------
+   The banner is a full-width row of blue tags (PUID · Speciality · License expiry) + View.
+   At a glance: PUID and license expiry; the rest is in the side drawer (View →):
+     (🩺) PUID-0002474-6                View profile →
+          ● License Expiry 2026-12-31   (red when expired)
+   Its markup: div.hwBannerLayout > div > .cds--tag  (×3, license optional)  and  div > button  */
+.workerSlot {
+  display: flex;
+  align-items: center;
+  column-gap: layout.$spacing-04;
+  min-width: 0;
+  padding-left: layout.$spacing-05;
+  border-left: 1px solid $ui-03;
+
+  /* Nothing to show (no practitioner record): hide the icon and divider too */
+  &:not(:has(:global(.cds--tag))) {
+    display: none;
+  }
+}
+
+.workerIcon {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  border-radius: 50%;
+  color: var(--brand-01, #005d5d);
+  background-color: color-mix(in srgb, var(--brand-01, #005d5d) 10%, transparent);
+}
+
+.workerSlot :global(div:has(> div > .cds--tag)) {
+  /* Two lines, like the facility: PUID / ● License Expiry date. Speciality is in the drawer. */
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: flex-start !important;
+  row-gap: 0 !important;
+  column-gap: 0 !important;
+  width: auto !important;
+  padding: 0 !important;
+
+  > div {
+    display: flex;
+    align-items: center;
+    min-width: 0;
+  }
+
+  /* Speciality: in the drawer */
+  > div:nth-child(2) {
+    display: none;
+  }
+
+  /* HIE's own View opens a modal; ours (next to it) opens the side drawer */
+  > div:has(> button) {
+    display: none;
+  }
+
+  /* Tags → plain text */
+  :global(.cds--tag) {
+    @include type.type-style('label-01');
+    min-height: 0;
+    min-width: 0;
+    min-inline-size: 0;
+    max-width: none;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: transparent !important;
+    color: $text-02;
+  }
+
+  :global(.cds--tag__label) {
+    display: block;
+    max-width: 16rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  > div:nth-child(1) :global(.cds--tag) {
+    @include type.type-style('heading-compact-01');
+    color: $ui-05;
+  }
+
+  /* License: status dot + colour, like the facility license */
+  > div:nth-child(3):not(:has(button)) :global(.cds--tag)::before {
+    content: '';
+    display: inline-block;
+    flex-shrink: 0;
+    width: 0.5rem;
+    height: 0.5rem;
+    margin-right: layout.$spacing-02;
+    border-radius: 50%;
+    background-color: colors.$green-50;
+  }
+
+  > div:nth-child(3):not(:has(button)) :global(.cds--tag--red) {
+    color: colors.$red-60;
+    font-weight: 600;
+
+    &::before {
+      background-color: colors.$red-60;
+    }
+  }
+}
+
+/* "View profile →": the same link as "View patients →" / "View list →" on the tiles.
+   Opens the health worker side drawer. */
+.workerView {
+  @include type.type-style('label-01');
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  column-gap: layout.$spacing-02;
+  align-self: center;
+  margin-left: layout.$spacing-03;
+  padding: layout.$spacing-02 layout.$spacing-03;
+  border: 0;
+  background: none;
+  color: var(--brand-01, #005d5d);
+  text-align: left;
+  cursor: pointer;
+
+  svg {
+    fill: currentColor;
+    transition: transform 110ms ease;
+  }
+
+  &:hover {
+    text-decoration: underline;
+
+    svg {
+      transform: translateX(2px);
+    }
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--brand-01, #005d5d);
+    outline-offset: 2px;
+  }
+}
+
+/* "View" over "profile": the narrowest the text can be */
+.workerViewText {
+  width: min-content;
+  line-height: 1.2;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .workerView svg {
+    transition: none;
+  }
+}
+
+/* ---------- Health events: the row only exists while an alert is showing ---------- */
+.eventSlot {
+  display: none;
+
+  /* Carbon notifications carry role alert/status; our AlertBanner wrapper is role region. */
+  &:has([role='alert'], [role='status'], [role='region']) {
+    display: flex;
+    flex-direction: column;
+    row-gap: layout.$spacing-02;
+    margin: 0 0 layout.$spacing-04;
+  }
+}
+
+/* ---------- Small screens: stack, keep facility line compact ---------- */
+@media (max-width: 42rem) {
+  .contextBlock {
+    margin-left: 0;
+    justify-content: flex-start;
+  }
+
+  .facilityName {
+    max-width: 12rem;
+  }
+
+  .workerSlot {
+    padding-left: 0;
+    border-left: 0;
+  }
+
+  .workerSlot :global(div:has(> div > .cds--tag)) :global(.cds--tag__label) {
+    max-width: 10rem;
+  }
+}

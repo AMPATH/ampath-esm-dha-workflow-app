@@ -1,38 +1,124 @@
-.bookingsLayout{
-    display: flex;
-    flex-direction: column;
-    padding: 15px 15px;
-    row-gap: 5px;
+@use '@carbon/layout';
+@use '@carbon/type';
+@use '@carbon/colors';
+@use '@openmrs/esm-styleguide/src/vars' as *;
+@use '../../shared/styles/brand';
+@use '../../shared/styles/page-layout' as page;
+@use '../../shared/styles/tabbed-section';
+
+.dailyLayout {
+  display: flex;
+  flex-direction: column;
+  row-gap: layout.$spacing-05;
 }
-.bookingsHeader{
-    display: flex;
-    flex-direction: row;
-    column-gap: 5px;
+
+.contentSection {
+  @include tabbed-section.section;
+  @include tabbed-section.full-bleed;
+
+  /* Equal-width, centred tabs like Daily / Monthly above (a little wider for the counts) */
+  :global(.cds--tabs__nav-item) {
+    width: 12rem;
+    min-width: 12rem;
+    justify-content: center;
+  }
+
+  :global(.cds--tabs__nav-item-label-wrapper) {
+    justify-content: center;
     width: 100%;
+  }
+
+  :global(.cds--tabs__nav-item--selected) {
+    color: brand.$brand-dark;
+    font-weight: 600;
+  }
+
+  :global(.cds--tabs__nav-item:not(.cds--tabs__nav-item--selected):hover) {
+    color: brand.$brand;
+  }
 }
-.bookingsFilters{
-    display: flex;
-    flex-direction: column;
-    width: 100%;
-    border: 1px double lightgray;
-    padding-top: 10px;
-    padding-bottom: 10px;
-    padding-left: 15px;
-    padding-right: 15px;
-    margin-left: 5px;
-    margin-right: 5px;
-    margin-bottom: 10px;
+
+/* Phones: share the width, but never squeeze "Has Not Returned" */
+@media (max-width: 42rem) {
+  .contentSection {
+    :global(.cds--tab--list) {
+      width: 100%;
+    }
+
+    /* Width follows the label, so only the longest one wraps when space runs out */
+    :global(.cds--tabs__nav-item) {
+      flex: 1 1 auto;
+      width: auto;
+      min-width: 0;
+      height: auto;
+      min-height: 2.5rem;
+      padding-inline: layout.$spacing-03;
+    }
+
+    /* "Has Not Returned" wraps onto two lines rather than being cut off */
+    :global(.cds--tabs__nav-item-label) {
+      white-space: normal;
+      text-align: center;
+      line-height: 1.125rem;
+    }
+  }
 }
-.bookingsContent{
-    display: flex;
-    flex-direction: column;
-    width: 100%;
-    row-gap: 15px;
+
+.tabCount {
+  @include tabbed-section.tab-count;
 }
-.contentActions{
-    display: flex;
-    flex-direction: row;
-    width: 100%;
-    justify-content: flex-end;
-    column-gap: 5px;
+
+/* Each list sits in the band with the page gutter (the list brings its own search, border and pages) */
+.tablePanel {
+  margin: layout.$spacing-03 calc(#{page.$page-gutter} - #{layout.$spacing-04}) 0;
+
+  :global(.cds--data-table-container) {
+    padding-top: 0;
+  }
+}
+
+/* The loading skeleton gets the same border as the table it stands in for */
+.tablePanel[aria-busy='true'] {
+  margin-inline: page.$page-gutter;
+  border: 1px solid $ui-03;
+}
+
+/* Centred message (icon · title · one line), like the empty queue */
+.message {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  row-gap: layout.$spacing-03;
+  margin: layout.$spacing-05 page.$page-gutter 0;
+  padding: layout.$spacing-07 layout.$spacing-05;
+  border: 1px solid $ui-03;
+  text-align: center;
+}
+
+.messageIcon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: 50%;
+  background-color: brand.$brand-tint-10;
+  color: brand.$brand;
+}
+
+.messageTitle {
+  @include type.type-style('heading-compact-01');
+  margin: 0;
+  color: $ui-05;
+}
+
+.messageText {
+  @include type.type-style('body-compact-01');
+  margin: 0;
+  color: $text-02;
+}
+
+.messageError .messageIcon {
+  background-color: colors.$red-10;
+  color: colors.$red-60;
 }

@@ -1,10 +1,8 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
   Button,
-  DataTableSkeleton,
   OverflowMenu,
   OverflowMenuItem,
-  Search,
   Table,
   TableBody,
   TableCell,
@@ -17,13 +15,16 @@ import { Renew } from '@carbon/react/icons';
 import { launchWorkspace2, showSnackbar, useConfig } from '@openmrs/esm-framework';
 import dayjs from 'dayjs';
 import {
-  fetchShaInterventionByCode,
+  extractHieErrorMessage,
+  isAwaitingDoctorApproval,
   isPreauthFinalised,
   isPreauthResubmittable,
   patchPreAuthRequest,
+  resendPreauthDoctorConsent,
 } from '../../../../../claims/claims.resource';
 import type { ConfigObject } from '../../../../../config-schema';
-import EmptyState from '../../shared/empty-state.component';
+import EmptyState from '../../../v2/shared/empty-state.component';
+import TableToolbar from '../../../v2/shared/table-toolbar.component';
 import {
   enrichElectiveHolds,
   fetchElectiveHolds,
@@ -31,20 +32,35 @@ import {
   type ElectiveHoldRow,
 } from './elective-preauth.resource';
 import styles from '../preauth-list.component.scss';
+import TableSkeleton from '../../../v2/shared/table-skeleton.component';
+import Paginated from '../../../../../shared/ui/paginated/paginated.component';
 
 interface ElectiveRequestsListProps {
   locationUuid: string;
 }
 
-type HoldActionKind = 'raise' | 'resubmit' | 'none';
+type HoldActions = {
+  raise: boolean;
+  resubmit: boolean;
+  resend: boolean;
+};
 
 function normalizeStatus(status: string | null | undefined): string {
-  return String(status ?? '').trim().toUpperCase();
+  return String(status ?? '')
+    .trim()
+    .toUpperCase();
 }
 
-function statusTagType(status: string): 'green' | 'blue' | 'teal' | 'red' | 'purple' | 'gray' {
+/** Doctor approved (ACTIVE) or SHA finalised — no re-raise / resend. */
+function isPreauthApproved(status: string): boolean {
   const s = normalizeStatus(status);
-  if (s === 'ACTIVE' || isPreauthFinalised(s)) return 'green';
+  return s === 'ACTIVE' || s === 'APPROVED' || isPreauthFinalised(s);
+}
+
+function statusTagType(status: string): 'green' | 'blue' | 'teal' | 'red' | 'purple' | 'gray' | 'magenta' {
+  const s = normalizeStatus(status);
+  if (isPreauthApproved(s)) return 'green';
+  if (isAwaitingDoctorApproval(s)) return 'magenta';
   if (s === 'PENDING' || !s) return 'blue';
   if (isPreauthResubmittable(s)) return s.includes('CLARIFICATION') ? 'purple' : 'red';
   return 'teal';
@@ -59,14 +75,23 @@ function displayStatusForRow(row: ElectiveHoldRow, hieStatus?: string): string {
   return normalizeStatus(hieStatus || row.status) || 'PENDING';
 }
 
-function actionForHold(row: ElectiveHoldRow, hieStatus?: string): HoldActionKind {
+function actionsForHold(row: ElectiveHoldRow, hieStatus?: string): HoldActions {
   // Not raised yet — no consent token.
-  if (!row.consentToken?.trim()) return 'raise';
+  if (!row.consentToken?.trim()) {
+    return { raise: true, resubmit: false, resend: false };
+  }
 
   const effective = displayStatusForRow(row, hieStatus);
-  if (isPreauthResubmittable(effective)) return 'resubmit';
-  if (!effective || effective === 'PENDING') return 'raise';
-  return 'none';
+  if (isPreauthApproved(effective)) {
+    return { raise: false, resubmit: false, resend: false };
+  }
+
+  // Anything not yet approved: re-raise (pick doctor again) + optional SMS resend.
+  return {
+    raise: false,
+    resubmit: true,
+    resend: true,
+  };
 }
 
 const ElectiveRequestsList: React.FC<ElectiveRequestsListProps> = ({ locationUuid }) => {
@@ -76,23 +101,18 @@ const ElectiveRequestsList: React.FC<ElectiveRequestsListProps> = ({ locationUui
   const [loading, setLoading] = useState(false);
   const [search, setSearch] = useState('');
   const [busyId, setBusyId] = useState<number | null>(null);
+  const [resendingId, setResendingId] = useState<number | null>(null);
 
   const load = useCallback(async () => {
     if (!locationUuid) return;
     setLoading(true);
     try {
       const rows = await fetchElectiveHolds({ locationUuid });
-      const enriched = await enrichElectiveHolds(
-        rows,
-        config.electivePreauth?.clientRegistryIdentifierTypeUuid,
-      );
+      const enriched = await enrichElectiveHolds(rows, config.electivePreauth?.clientRegistryIdentifierTypeUuid);
 
       // Status check / patch ONLY for holds that already have a consent token (raised).
       const raised = enriched.filter((row) => Boolean(row.consentToken?.trim()));
-      const statusMap =
-        raised.length > 0
-          ? await syncElectiveHoldStatusesFromPreview(raised, locationUuid)
-          : {};
+      const statusMap = raised.length > 0 ? await syncElectiveHoldStatusesFromPreview(raised, locationUuid) : {};
 
       setHieStatusById(statusMap);
       setItems(
@@ -131,55 +151,78 @@ const ElectiveRequestsList: React.FC<ElectiveRequestsListProps> = ({ locationUui
     );
   });
 
-  const openRaiseWorkspace = async (row: ElectiveHoldRow, mode: 'raise' | 'resubmit') => {
+  const handleResendDoctorConsent = async (row: ElectiveHoldRow) => {
+    const consentToken = String(row.consentToken ?? '').trim();
+    const interventionCode = String(row.interventionCode ?? '').trim();
+    const practitionerRegistrationNumber = String(row.providerNationalId ?? '').trim();
+    const loc = String(row.locationUuid || locationUuid || '').trim();
+
+    if (!consentToken || !interventionCode || !loc) {
+      showSnackbar({
+        kind: 'error',
+        title: 'Cannot resend',
+        subtitle: 'Missing consent token, intervention, or location on this elective hold.',
+      });
+      return;
+    }
+    if (!practitionerRegistrationNumber) {
+      showSnackbar({
+        kind: 'error',
+        title: 'Missing doctor registration',
+        subtitle: 'No provider national ID on this elective request. Re-raise with a doctor selected.',
+      });
+      return;
+    }
+
+    setResendingId(row.id);
+    try {
+      await resendPreauthDoctorConsent({
+        practitionerRegistrationNumber,
+        consentToken,
+        interventionCode,
+        locationUuid: loc,
+      });
+      showSnackbar({
+        kind: 'success',
+        title: 'Doctor consent resent',
+        subtitle: 'The doctor should receive another SMS approval request.',
+      });
+      void load();
+    } catch (e) {
+      showSnackbar({
+        kind: 'error',
+        title: 'Resend failed',
+        subtitle: extractHieErrorMessage(e, 'Could not resend doctor consent'),
+      });
+    } finally {
+      setResendingId(null);
+    }
+  };
+
+  const openRaiseWorkspace = (row: ElectiveHoldRow, mode: 'raise' | 'resubmit') => {
+    // Open immediately — do not wait on SHA coverage (workspace enriches specialty in background).
+    const requiredDocs = (row.requiredPreauthDocumentTypes || '')
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean);
+    const applicableDocs = (row.applicableDocumentTypes || '')
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean);
+    const intervention = {
+      code: row.interventionCode,
+      name: row.interventionCode,
+      requiresSurgicalPreauth: false,
+      requiresRenalPreauth: false,
+      requiresOncologyPreauth: false,
+      requiresRadiologyPreauth: false,
+      requiresOpticalPreauth: false,
+      requiredPreauthDocumentTypes: requiredDocs,
+      applicableDocumentTypes: applicableDocs,
+    };
+
     setBusyId(row.id);
     try {
-      let intervention = {
-        code: row.interventionCode,
-        name: row.interventionCode,
-        requiresSurgicalPreauth: false,
-        requiresRenalPreauth: false,
-        requiresOncologyPreauth: false,
-        requiresRadiologyPreauth: false,
-        requiresOpticalPreauth: false,
-        requiredPreauthDocumentTypes: (row.requiredPreauthDocumentTypes || '')
-          .split(',')
-          .map((s) => s.trim())
-          .filter(Boolean),
-        applicableDocumentTypes: (row.applicableDocumentTypes || '')
-          .split(',')
-          .map((s) => s.trim())
-          .filter(Boolean),
-      };
-
-      if (row.crNo) {
-        try {
-          const coverage = await fetchShaInterventionByCode(
-            row.crNo,
-            row.locationUuid || locationUuid,
-            row.interventionCode,
-          );
-          if (coverage) {
-            intervention = {
-              ...intervention,
-              code: coverage.code || row.interventionCode,
-              name: coverage.name || row.interventionCode,
-              requiresSurgicalPreauth: Boolean(coverage.requiresSurgicalPreauth),
-              requiresRenalPreauth: Boolean(coverage.requiresRenalPreauth),
-              requiresOncologyPreauth: Boolean(coverage.requiresOncologyPreauth),
-              requiresRadiologyPreauth: Boolean(coverage.requiresRadiologyPreauth),
-              requiresOpticalPreauth: Boolean(coverage.requiresOpticalPreauth),
-              requiredPreauthDocumentTypes:
-                coverage.requiredPreauthDocumentTypes ?? intervention.requiredPreauthDocumentTypes,
-              applicableDocumentTypes:
-                coverage.applicableDocumentTypes ?? intervention.applicableDocumentTypes,
-            };
-          }
-        } catch {
-          // keep hold-derived intervention
-        }
-      }
-
       launchWorkspace2('preauth-form-workspace', {
         consentToken: row.consentToken || '',
         patientUuid: row.patientUuid,
@@ -203,9 +246,7 @@ const ElectiveRequestsList: React.FC<ElectiveRequestsListProps> = ({ locationUui
         onSuccess: async (result: { consentToken?: string; status: string }) => {
           try {
             await patchPreAuthRequest(row.id, {
-              ...(result.consentToken?.trim()
-                ? { consentToken: result.consentToken.trim() }
-                : {}),
+              ...(result.consentToken?.trim() ? { consentToken: result.consentToken.trim() } : {}),
               status: result.status || 'PENDING_DOCTOR_APPROVAL',
             });
             showSnackbar({
@@ -219,10 +260,7 @@ const ElectiveRequestsList: React.FC<ElectiveRequestsListProps> = ({ locationUui
           } catch (e) {
             showSnackbar({
               title: 'Hold update failed',
-              subtitle:
-                e instanceof Error
-                  ? e.message
-                  : 'Preauth may have been submitted; refresh Status tab',
+              subtitle: e instanceof Error ? e.message : 'Preauth may have been submitted; refresh Status tab',
               kind: 'warning',
             });
           } finally {
@@ -237,118 +275,123 @@ const ElectiveRequestsList: React.FC<ElectiveRequestsListProps> = ({ locationUui
         kind: 'error',
       });
     } finally {
-      setTimeout(() => setBusyId(null), 2000);
+      setTimeout(() => setBusyId(null), 500);
     }
   };
 
   if (loading && items.length === 0) {
-    return <DataTableSkeleton />;
+    return <TableSkeleton columns={7} />;
   }
 
   return (
     <div className={styles.preauthList}>
-      <div className={styles.toolbarRow}>
-        <Search
-          id="elective-requests-search"
-          size="md"
-          labelText="Search"
-          placeholder="Search patient, provider, intervention…"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          onClear={() => setSearch('')}
-        />
-        <Button
-          className={styles.refreshBtn}
-          kind="ghost"
-          size="sm"
-          renderIcon={Renew}
-          onClick={() => void load()}
-        >
-          Refresh
-        </Button>
-      </div>
+      <TableToolbar
+        id="elective-requests"
+        hideSearch={items.length === 0}
+        search={search}
+        onSearch={setSearch}
+        searchPlaceholder="Search patient, provider, intervention…"
+        actions={
+          <Button kind="tertiary" size="sm" renderIcon={Renew} disabled={loading} onClick={() => void load()}>
+            {loading ? 'Refreshing…' : 'Refresh'}
+          </Button>
+        }
+      />
       {filtered.length === 0 ? (
-        <EmptyState message="No elective preauth requests for this facility." />
+        <EmptyState
+          message={search ? 'No requests match your search' : 'No elective preauth requests'}
+          hint={
+            search ? 'Clear the search to see every request.' : 'Requests captured from the patient chart appear here.'
+          }
+        />
       ) : (
-        <Table size="sm" useZebraStyles>
-          <TableHead>
-            <TableRow>
-              <TableHeader>Patient</TableHeader>
-              <TableHeader>Provider</TableHeader>
-              <TableHeader>Intervention</TableHeader>
-              <TableHeader>Expected service</TableHeader>
-              <TableHeader>Encounter</TableHeader>
-              <TableHeader>Status</TableHeader>
-              <TableHeader />
-            </TableRow>
-          </TableHead>
-          <TableBody>
-            {filtered.map((row) => {
-              const hieStatus = hieStatusById[row.id];
-              const displayStatus = displayStatusForRow(row, hieStatus);
-              const action = actionForHold(row, hieStatus);
-
-              return (
-                <TableRow key={row.id}>
-                  <TableCell>
-                    <div>{row.patientName || '—'}</div>
-                    {row.crNo ? <div className={styles.muted}>CR {row.crNo}</div> : null}
-                  </TableCell>
-                  <TableCell>
-                    <div>{row.providerDisplay || '—'}</div>
-                    {row.providerNationalId ? (
-                      <div className={styles.muted}>ID {row.providerNationalId}</div>
-                    ) : null}
-                  </TableCell>
-                  <TableCell>
-                    <div>{row.interventionCode}</div>
-                    {row.clinicalIndications ? (
-                      <div className={styles.notes}>{row.clinicalIndications}</div>
-                    ) : null}
-                  </TableCell>
-                  <TableCell>
-                    {row.expectedServiceStartDate
-                      ? dayjs(row.expectedServiceStartDate).format('DD MMM YYYY')
-                      : '—'}
-                  </TableCell>
-                  <TableCell>
-                    {row.encounterDatetime
-                      ? dayjs(row.encounterDatetime).format('DD MMM YYYY HH:mm')
-                      : '—'}
-                  </TableCell>
-                  <TableCell>
-                    <Tag type={statusTagType(displayStatus)}>{displayStatus}</Tag>
-                  </TableCell>
-                  <TableCell>
-                    {action === 'none' ? (
-                      <span className={styles.muted}>—</span>
-                    ) : (
-                      <OverflowMenu
-                        ariaLabel={`Actions for ${row.interventionCode}`}
-                        flipped
-                        size="sm"
-                        disabled={busyId === row.id}
-                      >
-                        {action === 'raise' ? (
-                          <OverflowMenuItem
-                            itemText="Raise preauth"
-                            onClick={() => void openRaiseWorkspace(row, 'raise')}
-                          />
-                        ) : null}
-                        {action === 'resubmit' ? (
-                          <OverflowMenuItem
-                            itemText="Resubmit preauth"
-                            onClick={() => void openRaiseWorkspace(row, 'resubmit')}
-                          />
-                        ) : null}
-                      </OverflowMenu>
-                    )}
-                  </TableCell>
+        <Paginated items={filtered} itemsPerPageText="Requests per page:">
+          {(pageRows) => (
+            <Table size="sm" useZebraStyles>
+              <TableHead>
+                <TableRow>
+                  <TableHeader>Patient</TableHeader>
+                  <TableHeader>Provider</TableHeader>
+                  <TableHeader>Intervention</TableHeader>
+                  <TableHeader>Expected service</TableHeader>
+                  <TableHeader>Encounter</TableHeader>
+                  <TableHeader>Status</TableHeader>
+                  <TableHeader />
                 </TableRow>
-              );
-            })}
-          </TableBody>
-        </Table>
+              </TableHead>
+              <TableBody>
+                {pageRows.map((row) => {
+                  const hieStatus = hieStatusById[row.id];
+                  const displayStatus = displayStatusForRow(row, hieStatus);
+                  const actions = actionsForHold(row, hieStatus);
+                  const hasActions = actions.raise || actions.resubmit || actions.resend;
+
+                  return (
+                    <TableRow key={row.id}>
+                      <TableCell>
+                        <div>{row.patientName || '—'}</div>
+                        {row.crNo ? <div className={styles.muted}>CR {row.crNo}</div> : null}
+                      </TableCell>
+                      <TableCell>
+                        <div>{row.providerDisplay || '—'}</div>
+                        {row.providerNationalId ? (
+                          <div className={styles.muted}>ID {row.providerNationalId}</div>
+                        ) : null}
+                      </TableCell>
+                      <TableCell>
+                        <div>{row.interventionCode}</div>
+                        {row.clinicalIndications ? <div className={styles.notes}>{row.clinicalIndications}</div> : null}
+                      </TableCell>
+                      <TableCell>
+                        {row.expectedServiceStartDate ? dayjs(row.expectedServiceStartDate).format('DD MMM YYYY') : '—'}
+                      </TableCell>
+                      <TableCell>
+                        {row.encounterDatetime ? dayjs(row.encounterDatetime).format('DD MMM YYYY HH:mm') : '—'}
+                      </TableCell>
+                      <TableCell>
+                        <Tag type={statusTagType(displayStatus)}>{displayStatus}</Tag>
+                      </TableCell>
+                      <TableCell>
+                        {!hasActions ? (
+                          <span className={styles.muted}>—</span>
+                        ) : (
+                          <OverflowMenu
+                            ariaLabel={`Actions for ${row.interventionCode}`}
+                            flipped
+                            size="sm"
+                            disabled={busyId === row.id || resendingId === row.id}
+                          >
+                            {actions.raise ? (
+                              <OverflowMenuItem
+                                itemText="Raise preauth"
+                                onClick={() => void openRaiseWorkspace(row, 'raise')}
+                              />
+                            ) : null}
+                            {actions.resubmit ? (
+                              <OverflowMenuItem
+                                itemText="Re-raise preauth"
+                                onClick={() => void openRaiseWorkspace(row, 'resubmit')}
+                              />
+                            ) : null}
+                            {actions.resend ? (
+                              <OverflowMenuItem
+                                itemText={
+                                  resendingId === row.id ? 'Resending…' : 'Resend doctor consent'
+                                }
+                                disabled={resendingId === row.id}
+                                onClick={() => void handleResendDoctorConsent(row)}
+                              />
+                            ) : null}
+                          </OverflowMenu>
+                        )}
+                      </TableCell>
+                    </TableRow>
+                  );
+                })}
+              </TableBody>
+            </Table>
+          )}
+        </Paginated>
       )}
     </div>
   );

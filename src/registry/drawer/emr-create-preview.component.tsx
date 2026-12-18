@@ -1,8 +1,9 @@
 import React, { useMemo, useState } from 'react';
-import { Button, Modal } from '@carbon/react';
-import { Add, ChevronDown, ChevronUp } from '@carbon/react/icons';
+import { Button } from '@carbon/react';
+import { Add, CheckmarkFilled, ChevronDown, ChevronUp, Information } from '@carbon/react/icons';
 import { type HieClient } from '../types';
 import styles from './emr-compare.component.scss';
+import ConfirmModal from '../../shared/ui/confirm-modal/confirm-modal.component';
 
 interface EmrCreatePreviewProps {
   client: HieClient;
@@ -41,6 +42,9 @@ const EmrCreatePreview: React.FC<EmrCreatePreviewProps> = ({ client, onCreate })
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [creating, setCreating] = useState(false);
   const rows = useMemo(() => buildRows(client), [client]);
+  const provided = rows.filter((r) => r.value);
+  const missing = rows.filter((r) => !r.value);
+  const fullName = [client.first_name, client.middle_name, client.last_name].map(norm).filter(Boolean).join(' ');
 
   const handleCreate = async () => {
     setCreating(true);
@@ -95,27 +99,44 @@ const EmrCreatePreview: React.FC<EmrCreatePreviewProps> = ({ client, onCreate })
         </div>
       ) : null}
 
-      <Modal
+      <ConfirmModal
         open={confirmOpen}
-        size="sm"
-        modalHeading="Create patient in the EMR?"
-        primaryButtonText={creating ? 'Creating…' : 'Yes, create'}
-        secondaryButtonText="Cancel"
-        primaryButtonDisabled={creating}
-        onRequestClose={() => (creating ? undefined : setConfirmOpen(false))}
-        onSecondarySubmit={() => setConfirmOpen(false)}
-        onRequestSubmit={handleCreate}
+        label="Client Registry → EMR"
+        title="Create patient in the EMR?"
+        confirmText="Yes, create"
+        busyText="Creating…"
+        busy={creating}
+        onConfirm={handleCreate}
+        onCancel={() => setConfirmOpen(false)}
       >
-        <p className={styles.confirmText}>A new EMR record will be created with these registry details:</p>
-        <ul className={`${styles.confirmList} ${styles.confirmListCreate}`}>
-          {rows.map((r) => (
-            <li key={r.label}>
-              <span className={styles.confirmField}>{r.label}</span>
-              <span className={styles.confirmTo}>{r.value || '—'}</span>
-            </li>
+        <div className={styles.confirmLead}>
+          A new EMR record will be created for <strong>{fullName || 'this patient'}</strong> from their Client
+          Registry details.
+        </div>
+        <dl className={styles.factGrid}>
+          {provided.map((r) => (
+            <div key={r.label} className={styles.fact}>
+              <dt>{r.label}</dt>
+              <dd>{r.value}</dd>
+            </div>
           ))}
+        </dl>
+        <ul className={styles.confirmNotes}>
+          <li>
+            <CheckmarkFilled size={16} className={styles.noteIconOk} />
+            <span>The CR number and a new AMRS ID are added automatically.</span>
+          </li>
+          {missing.length > 0 ? (
+            <li>
+              <Information size={16} className={styles.noteIconInfo} />
+              <span>
+                Left blank (not in the Client Registry): {missing.map((r) => r.label.toLowerCase()).join(', ')}.
+                They can be added later.
+              </span>
+            </li>
+          ) : null}
         </ul>
-      </Modal>
+      </ConfirmModal>
     </div>
   );
 };

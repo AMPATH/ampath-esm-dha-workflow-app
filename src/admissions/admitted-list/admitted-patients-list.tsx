@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React from 'react';
 import {
   Link,
   OverflowMenu,
@@ -11,96 +11,68 @@ import {
   TableRow,
 } from '@carbon/react';
 import { type BedLayout } from '../types';
-import BedSwapModal from '../modal/bed-swap/bed-swap.modal';
-import { launchWorkspace2, openmrsFetch, restBaseUrl, useConfig } from '@openmrs/esm-framework';
+import { launchWorkspace2, openmrsFetch, restBaseUrl, useConfig, useSession } from '@openmrs/esm-framework';
 import { type ConfigObject } from '../../config-schema';
 import { getPatientByUuid } from '../admissions.resource';
+import EmptyState from '../../shared/ui/empty-state/empty-state.component';
+import { Hospital } from '@carbon/react/icons';
+import Paginated from '../../shared/ui/paginated/paginated.component';
+import { followUpFormsForEncounter } from '../ward-discharge/discharge-form.logic';
+
+/** What a row's actions need from the table row. */
+interface AdmittedRow {
+  patientUuid: string;
+  name: string;
+  bedNumber: string;
+  /** Location of the patient's bed; unset when the beds were not tagged with their location. */
+  bedLocationUuid?: string;
+}
 
 interface AdmittedPatientsListProps {
   admittedPatientsData: BedLayout[];
+  /** The ward being viewed, or the facility in its "all wards" view. */
+  wardLocationUuid: string;
   refresh: () => void;
 }
 
-const AdmittedPatientsList: React.FC<AdmittedPatientsListProps> = ({ admittedPatientsData, refresh }) => {
-  const [showBedSwapModal, setShowBedSwapModal] = useState<boolean>(false);
-  const [selectedLayout, setSelectedLayout] = useState<any>();
-  const { maternityDischargeFormUuid, formUuids, observationValueCodableConcepts } = useConfig<ConfigObject>();
-  const generalDischargeFormUuid = 'b4218b80-22da-3299-af36-c865fdf07696';
-
-  const hasDeceasedOutcome = (encounter: any): boolean => {
-    const pending = [...(encounter?.obs ?? [])];
-
-    while (pending.length) {
-      const observation = pending.pop();
-      if (!observation || observation.voided) {
-        continue;
-      }
-
-      const value = observation.value;
-      const codedValue = observation.valueCoded ?? (typeof value === 'object' ? value : undefined);
-      const codedUuid = typeof codedValue === 'string' ? codedValue : codedValue?.uuid;
-      const codedDisplay =
-        typeof codedValue === 'object'
-          ? codedValue?.display ?? observation.valueCodedName?.name ?? observation.valueCodedName?.display
-          : undefined;
-
-      if (
-        codedUuid === observationValueCodableConcepts.deceasedUuid ||
-        (typeof codedDisplay === 'string' && codedDisplay.trim().toLowerCase() === 'deceased')
-      ) {
-        return true;
-      }
-
-      pending.push(...(observation.groupMembers ?? []), ...(observation.obs ?? []));
-    }
-
-    return false;
-  };
+const AdmittedPatientsList: React.FC<AdmittedPatientsListProps> = ({ admittedPatientsData, wardLocationUuid, refresh }) => {
+  const { wardDischarge } = useConfig<ConfigObject>();
+  const session = useSession();
 
   if (!admittedPatientsData) {
-    return <>No data to display</>;
+    return <EmptyState icon={<Hospital size={20} />} title="No admitted patients" />;
   }
-  const handleTransferRequest = (layout: BedLayout) => {
-    setSelectedLayout(layout);
+  const handleTransferRequest = (row: AdmittedRow) => {
+    void launchWorkspace2(
+      'admissions-transfer',
+      {
+        patientUuid: row.patientUuid,
+        patientName: row.name,
+        currentBedNumber: row.bedNumber,
+        wardLocationUuid: row.bedLocationUuid ?? wardLocationUuid,
+        onSaved: refresh,
+      },
+      { patientUuid: row.patientUuid },
+    );
   };
-  const handleBedSwapRequest = (layout: BedLayout) => {
-    setSelectedLayout(layout);
-    setShowBedSwapModal(true);
-  };
-  const handleDischargeRequest = async (layout: any) => {
-    setSelectedLayout(layout);
-
-    if (!layout) {
-      console.error('Layout is null');
-      return;
-    }
-
-    const patientUuid = layout.patientUuid || layout.uuid;
-    if (!patientUuid) {
-      console.error('No patientUuid', layout);
-      return;
-    }
-
-    try {
-      const patientData = await getPatientByUuid(patientUuid);
-      await launchWorkspace2(
-        'admissions-form-entry',
-        {
-          workspaceTitle: 'Maternity Discharge Form',
-          formUuid: maternityDischargeFormUuid,
-          patientUuid,
-        },
-        {
-          patient: patientData,
-          patientUuid,
-        },
-      );
-    } catch (error) {
-      console.error('Failed to fetch patient data:', error);
-    }
+  const handleBedSwapRequest = (row: AdmittedRow) => {
+    void launchWorkspace2(
+      'admissions-bed-swap',
+      {
+        patientUuid: row.patientUuid,
+        patientName: row.name,
+        currentBedNumber: row.bedNumber,
+        wardLocationUuid: row.bedLocationUuid ?? wardLocationUuid,
+        // A swap stays within the patient's ward; moving to another ward is a transfer.
+        bedLayouts: row.bedLocationUuid
+          ? admittedPatientsData.filter((bed) => bed.locationUuid === row.bedLocationUuid)
+          : admittedPatientsData,
+        onSaved: refresh,
+      },
+      { patientUuid: row.patientUuid },
+    );
   };
   const handleGeneralDischargeRequest = async (layout: any) => {
-    setSelectedLayout(layout);
 
     if (!layout) {
       console.error('Layout is null');
@@ -110,6 +82,21 @@ const AdmittedPatientsList: React.FC<AdmittedPatientsListProps> = ({ admittedPat
     const patientUuid = layout.patientUuid || layout.uuid;
     if (!patientUuid) {
       console.error('No patientUuid', layout);
+      return;
+    }
+
+    if (wardDischarge.form.useNativeForm) {
+      await launchWorkspace2(
+        'ward-discharge-form',
+        {
+          patientUuid,
+          locationUuid: session.sessionLocation?.uuid,
+          locationDisplay: session.sessionLocation?.display,
+          bedNumber: layout.bedNumber,
+          onSaved: refresh,
+        },
+        { patientUuid },
+      );
       return;
     }
 
@@ -130,29 +117,27 @@ const AdmittedPatientsList: React.FC<AdmittedPatientsListProps> = ({ admittedPat
           }
         }
 
-        if (!hasDeceasedOutcome(encounterWithObs)) {
-          return;
+        for (const followUp of followUpFormsForEncounter(encounterWithObs, wardDischarge)) {
+          await launchWorkspace2(
+            'admissions-form-entry',
+            {
+              workspaceTitle: followUp.workspaceTitle,
+              formUuid: followUp.formUuid,
+              patientUuid,
+            },
+            {
+              patient: patientData,
+              patientUuid,
+            },
+          );
         }
-
-        await launchWorkspace2(
-          'admissions-form-entry',
-          {
-            workspaceTitle: 'Death Reporting Form',
-            formUuid: formUuids.deathReportingFormUuid,
-            patientUuid,
-          },
-          {
-            patient: patientData,
-            patientUuid,
-          },
-        );
       };
 
       await launchWorkspace2(
         'admissions-form-entry',
         {
           workspaceTitle: 'POC Inpatient Discharge Form v1.0',
-          formUuid: generalDischargeFormUuid,
+          formUuid: wardDischarge.form.formUuid,
           patientUuid,
           handlePostResponse: handleGeneralDischargePostResponse,
         },
@@ -165,10 +150,6 @@ const AdmittedPatientsList: React.FC<AdmittedPatientsListProps> = ({ admittedPat
       console.error('Failed to fetch patient data:', error);
     }
   };
-  const handleBedSwapModalClose = () => {
-    setShowBedSwapModal(false);
-    refresh();
-  };
 
   const rows =
     admittedPatientsData?.flatMap((layout) =>
@@ -178,6 +159,7 @@ const AdmittedPatientsList: React.FC<AdmittedPatientsListProps> = ({ admittedPat
         bedId: layout.bedId,
         status: layout.status,
         location: layout.location,
+        bedLocationUuid: layout.locationUuid,
         name: patient.person.display,
         gender: patient.person.gender,
         age: patient.person.age,
@@ -189,80 +171,78 @@ const AdmittedPatientsList: React.FC<AdmittedPatientsListProps> = ({ admittedPat
     ) ?? [];
 
   if (!rows.length) {
-    return <>No Data</>;
+    return (
+      <EmptyState
+        icon={<Hospital size={20} />}
+        title="No admitted patients"
+        text="Patients appear here once they are admitted to a bed."
+      />
+    );
   }
 
   return (
     <>
-      <Table>
-        <TableHead>
-          <TableRow>
-            <TableHeader>No</TableHeader>
-            <TableHeader>Bed No</TableHeader>
-            <TableHeader>Patient Name</TableHeader>
-            <TableHeader>Gender</TableHeader>
-            <TableHeader>Age</TableHeader>
-            <TableHeader>Identifier</TableHeader>
-            <TableHeader>Status</TableHeader>
-            <TableHeader>Location</TableHeader>
-            <TableHeader>Action</TableHeader>
-          </TableRow>
-        </TableHead>
-        <TableBody>
-          {rows.map((row, index) => (
-            <TableRow key={row.key}>
-              <TableCell>{index + 1}</TableCell>
-              <TableCell>{row.bedNumber}</TableCell>
-              <TableCell>
-                {row.patientUuid ? (
-                  <Link href={`${window.spaBase}/patient/${row.patientUuid}/chart/`}>{row.name}</Link>
-                ) : (
-                  row.name
-                )}
-              </TableCell>
-              <TableCell>{row.gender}</TableCell>
-              <TableCell>{row.age}</TableCell>
-              <TableCell>{row.identifier}</TableCell>
-              <TableCell>{row.status}</TableCell>
-              <TableCell>{row.location}</TableCell>
-              <TableCell>
-                <>
-                  <OverflowMenu aria-label="overflow-menu">
-                    <OverflowMenuItem itemText="Transfer" onClick={() => handleTransferRequest(row as any)} />
-                    <OverflowMenuItem itemText="Bed Swap" onClick={() => handleBedSwapRequest(row as any)} />
-                    <OverflowMenuItem
-                      itemText="Fill General Discharge Form"
-                      onClick={() => handleGeneralDischargeRequest(row as any)}
-                    />
-                  </OverflowMenu>
-                </>
-              </TableCell>
-            </TableRow>
-          ))}
-        </TableBody>
-      </Table>
+      <Paginated items={rows}>
+        {(pageRows, offset) => (
+          <Table>
+            <TableHead>
+              <TableRow>
+                <TableHeader>No</TableHeader>
+                <TableHeader>Bed No</TableHeader>
+                <TableHeader>Patient Name</TableHeader>
+                <TableHeader>Gender</TableHeader>
+                <TableHeader>Age</TableHeader>
+                <TableHeader>Identifier</TableHeader>
+                <TableHeader>Status</TableHeader>
+                <TableHeader>Location</TableHeader>
+                <TableHeader>Action</TableHeader>
+              </TableRow>
+            </TableHead>
+            <TableBody>
+              {pageRows.map((row, index) => (
+                <TableRow key={row.key}>
+                  <TableCell>{offset + index + 1}</TableCell>
+                  <TableCell>{row.bedNumber}</TableCell>
+                  <TableCell>
+                    {row.patientUuid ? (
+                      <Link href={`${window.spaBase}/patient/${row.patientUuid}/chart/`}>{row.name}</Link>
+                    ) : (
+                      row.name
+                    )}
+                  </TableCell>
+                  <TableCell>{row.gender}</TableCell>
+                  <TableCell>{row.age}</TableCell>
+                  <TableCell>{row.identifier}</TableCell>
+                  <TableCell>{row.status}</TableCell>
+                  <TableCell>{row.location}</TableCell>
+                  <TableCell>
+                    <>
+                      <OverflowMenu
+                        aria-label="Patient actions"
+                        iconDescription="Patient actions"
+                        size="sm"
+                        flipped
+                        direction="top"
+                        menuOptionsClass="admissions-action-menu"
+                      >
+                        <OverflowMenuItem itemText="Transfer" onClick={() => handleTransferRequest(row)} />
+                        <OverflowMenuItem itemText="Bed Swap" onClick={() => handleBedSwapRequest(row)} />
+                        <OverflowMenuItem
+                          itemText="Fill General Discharge Form"
+                          onClick={() => handleGeneralDischargeRequest(row as any)}
+                        />
+                      </OverflowMenu>
+                    </>
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        )}
+      </Paginated>
     </>
   );
 };
 
-/*
-
- {showBedSwapModal && selectedLayout ? (
-        <>
-          <BedSwapModal
-            open={showBedSwapModal}
-            onModalClose={handleBedSwapModalClose}
-            onSuccessfullBedSwap={handleBedSwapModalClose}
-            disposition={null}
-            person={selectedLayout.person}
-            bedLayouts={admittedPatientsData}
-          />
-        </>
-      ) : (
-        <></>
-      )}
-
-
-*/
 
 export default AdmittedPatientsList;

@@ -9,6 +9,10 @@ interface TableToolbarProps {
   searchPlaceholder?: string;
   date?: string;
   onDate?: (value: string) => void;
+  /** Buttons at the end of the row (e.g. Refresh), after the search and date. */
+  actions?: React.ReactNode;
+  /** Leave the search out, e.g. while the list has nothing in it to search. */
+  hideSearch?: boolean;
 }
 
 /** Search (2/3 width) + a date filter (1/3 width) on the same row above a table. */
@@ -19,18 +23,22 @@ const TableToolbar: React.FC<TableToolbarProps> = ({
   searchPlaceholder = 'Search…',
   date,
   onDate,
+  actions,
+  hideSearch = false,
 }) => (
-  <div className={styles.toolbar}>
-    <Search
-      id={`${id}-search`}
-      className={styles.search}
-      size="md"
-      labelText="Search"
-      placeholder={searchPlaceholder}
-      value={search}
-      onChange={(e) => onSearch(e.target.value)}
-      onClear={() => onSearch('')}
-    />
+  <div className={`${styles.toolbar} ${hideSearch ? styles.noSearch : ''}`}>
+    {hideSearch ? null : (
+      <Search
+        id={`${id}-search`}
+        className={styles.search}
+        size="sm"
+        labelText="Search"
+        placeholder={searchPlaceholder}
+        value={search}
+        onChange={(e) => onSearch(e.target.value)}
+        onClear={() => onSearch('')}
+      />
+    )}
     {onDate ? (
       <DatePicker
         className={styles.date}
@@ -39,9 +47,10 @@ const TableToolbar: React.FC<TableToolbarProps> = ({
         value={date || undefined}
         onChange={(d) => onDate(d?.[0] ? new Date(d[0]).toLocaleDateString('en-CA') : '')}
       >
-        <DatePickerInput id={`${id}-date`} size="md" labelText="" placeholder="yyyy-mm-dd" />
+        <DatePickerInput id={`${id}-date`} size="sm" labelText="" placeholder="yyyy-mm-dd" />
       </DatePicker>
     ) : null}
+    {actions ? <div className={styles.actions}>{actions}</div> : null}
   </div>
 );
 

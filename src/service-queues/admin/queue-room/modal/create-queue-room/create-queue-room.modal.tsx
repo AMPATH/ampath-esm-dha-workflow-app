@@ -4,6 +4,7 @@ import styles from './create-queue-room.modal.scss';
 import { useSession, showSnackbar } from '@openmrs/esm-framework';
 import { type Queue, type CreateQueueRoomDto } from '../../../../../types/types';
 import { createQueueRoom, getQueuesByLocationUuid } from '../../../../service-queues.resource';
+import modalStyles from '../../../../../shared/ui/modal-standard/modal-standard.scss';
 interface CreateQueueRoomModalProps {
   open: boolean;
   onModalClose: () => void;
@@ -82,6 +83,7 @@ const CreateQueueRoomModal: React.FC<CreateQueueRoomModalProps> = ({ open, onMod
   return (
     <>
       <Modal
+        className={modalStyles.standardModal}
         open={open}
         size="md"
         onSecondarySubmit={() => onModalClose()}

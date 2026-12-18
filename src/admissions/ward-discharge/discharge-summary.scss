@@ -1,0 +1,269 @@
+/*
+ * Styled after the facility's paper "Comprehensive Patient Discharge Summary". Plain CSS, no Carbon
+ * components, so screen, print and PDF (html2canvas) look the same.
+ */
+$teal: #17696a;
+$navy: #1c3a4b;
+$band: #e6efee;
+$box-border: #cbc3a7;
+$rule: #d9d3c1;
+$label: #2b2b2b;
+$muted: #8a8a8a;
+
+.document {
+  background: #ffffff;
+  color: #161616;
+  font-family: Arial, Helvetica, sans-serif;
+  font-size: 0.8125rem;
+  line-height: 1.35;
+  max-width: 52rem;
+  margin: 0 auto;
+  padding: 0 1.5rem 1rem;
+}
+
+.topBar {
+  height: 0.5rem;
+  background: $teal;
+  margin: 0 -1.5rem 1rem;
+}
+
+.header {
+  padding-bottom: 0.25rem;
+}
+
+.letterhead {
+  display: grid;
+  grid-template-columns: 5.5rem minmax(0, 1fr) 5.5rem;
+  align-items: center;
+  gap: 1rem;
+  padding-bottom: 0.75rem;
+  margin-bottom: 0.75rem;
+  border-bottom: 2px solid $teal;
+  text-align: center;
+
+  p {
+    margin: 0;
+  }
+}
+
+.logoSlot img {
+  max-width: 100%;
+  max-height: 5rem;
+  object-fit: contain;
+}
+
+.headerLine {
+  color: $navy;
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.facilityName {
+  color: $navy;
+  font-size: 1.125rem;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+.contactLine {
+  color: #3d3d3d;
+  font-size: 0.6875rem;
+}
+
+.title {
+  margin: 0;
+  color: $navy;
+  font-size: 1.375rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.01em;
+}
+
+.subtitle {
+  margin: 0.125rem 0 0.75rem;
+  color: $teal;
+  font-size: 0.8125rem;
+}
+
+/* Patient strip repeated at the top of PDF pages 2+; never shown on screen or page 1. */
+.repeatStrip {
+  display: none;
+  padding-bottom: 0.25rem;
+}
+
+.repeatTitle {
+  margin: 0 0 0.5rem;
+  color: $navy;
+  font-size: 0.875rem;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+.section {
+  padding-top: 0.5rem;
+}
+
+.band {
+  margin: 0 0 0.5rem;
+  padding: 0.375rem 0.75rem;
+  background: $band;
+  border-radius: 4px;
+  color: $navy;
+  font-size: 0.875rem;
+  font-weight: 700;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: 0.5rem 0.75rem;
+}
+
+.field {
+  min-width: 0;
+}
+
+.label {
+  margin-bottom: 0.25rem;
+  color: $label;
+  font-size: 0.6875rem;
+  font-weight: 700;
+
+  &:empty {
+    display: none;
+  }
+}
+
+.box {
+  min-height: 1.875rem;
+  padding: 0.375rem 0.5rem;
+  border: 1px solid $box-border;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.tall {
+  min-height: 6rem;
+}
+
+.sign {
+  min-height: 3.5rem;
+}
+
+.muted {
+  color: $muted;
+  font-style: italic;
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+
+  th {
+    background: $navy;
+    color: #ffffff;
+    font-size: 0.6875rem;
+    font-weight: 700;
+    text-align: left;
+    padding: 0.375rem 0.5rem;
+  }
+
+  td {
+    border: 1px solid $rule;
+    padding: 0.375rem 0.5rem;
+    vertical-align: top;
+    overflow-wrap: anywhere;
+    height: 1.75rem;
+  }
+}
+
+.footer {
+  margin-top: 1rem;
+  padding-top: 0.375rem;
+  border-top: 1px solid #b4bec8;
+  color: #5a5a5a;
+  font-size: 0.6875rem;
+}
+
+.actions {
+  display: flex;
+  gap: 0.5rem;
+  justify-content: flex-end;
+  margin-bottom: 1rem;
+}
+
+/* A lab panel under its test row: name/value pairs, three per line */
+.table tr.hasDetail td {
+  border-bottom: none;
+}
+
+.table tr.detailRow > td {
+  padding-top: 0;
+}
+
+.table .labPanel {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  font-variant-numeric: tabular-nums;
+
+  th,
+  td {
+    height: auto;
+    padding: 2px 6px;
+    border: 1px solid $rule;
+    font-size: 0.6875rem;
+    text-align: start;
+    background: none;
+    color: inherit;
+  }
+
+  th {
+    width: 20%;
+    font-weight: 400;
+    background: #f4f6f8;
+  }
+
+  td {
+    width: 13.33%;
+    font-weight: 600;
+  }
+}
+
+@media print {
+  .labPanel {
+    break-inside: avoid;
+  }
+
+  .table .labPanel th {
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+}
+
+@media print {
+  .document {
+    max-width: none;
+    padding: 0;
+  }
+
+  .topBar {
+    margin: 0 0 1rem;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+
+  .section,
+  .header {
+    break-inside: avoid;
+  }
+
+  .band,
+  .table th {
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+}

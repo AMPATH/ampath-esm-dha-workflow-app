@@ -3,16 +3,16 @@ import { ClaimIntervention, type Intervention, type ServiceType, type VisitType 
 
 export const getConsentToken = (activeVisit: Visit | null | undefined) => {
   const consentToken =
-    activeVisit?.attributes?.find((atr) => atr?.attributeType?.uuid === '4962a633-c4f8-474c-857c-5c68c72fbbe3')?.value ??
-    '';
+    activeVisit?.attributes?.find((atr) => atr?.attributeType?.uuid === '4962a633-c4f8-474c-857c-5c68c72fbbe3')
+      ?.value ?? '';
   return consentToken;
 };
 
-export const getPaymentMode = (activeVisit: Visit) => {
-  const consentToken =
-    activeVisit?.attributes?.find((atr) => atr?.attributeType?.uuid === '8553afa0-bdb9-4d3c-8a98-05fa9350aa85')?.value ??
-    '';
-  return consentToken;
+export const getPaymentMode = (activeVisit: Visit): string => {
+  const paymentMode =
+    activeVisit?.attributes?.find((atr) => atr?.attributeType?.uuid === '8553afa0-bdb9-4d3c-8a98-05fa9350aa85')
+      ?.value ?? '';
+  return typeof paymentMode === 'string' ? paymentMode : (paymentMode?.uuid ?? '');
 };
 
 export const getServiceType = (
@@ -31,7 +31,7 @@ export const getServiceType = (
   if (paymentMechanism.trim().toUpperCase() === 'CAPITATION') {
     return 'CAPITATION';
   }
-  if (["PER DIEM", "PER_DIEM"].includes(paymentMechanism.trim().toUpperCase())) {
+  if (['PER DIEM', 'PER_DIEM'].includes(paymentMechanism.trim().toUpperCase())) {
     return 'INPATIENT';
   }
   if (accessPoint.trim().toUpperCase() === 'IP') {

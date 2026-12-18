@@ -1,5 +1,4 @@
 import React, { forwardRef } from 'react';
-import { type VisitIntervention } from '../../types';
 import styles from './attachments.scss';
 
 interface FinalBillComponentProps {

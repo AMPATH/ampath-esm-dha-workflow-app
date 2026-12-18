@@ -44,7 +44,6 @@ const LabOrdersComponent = forwardRef<HTMLDivElement, LabOrdersComponentProps>((
   const session = useSession();
   const locationUuid = session?.sessionLocation?.uuid;
   const locationName = session?.sessionLocation?.display;
-  const user = session?.user?.display;
   const formatDate = (date?: string | Date | null): string => {
     if (!date) return '—';
 

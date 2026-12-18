@@ -70,23 +70,92 @@
   line-height: 1.15rem;
   text-align: center;
 }
-.filterRow{
+.filterRow {
     display: flex;
-    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 0.75rem 1rem;
     width: 100%;
-    column-gap: 15px;
-    padding-top: 5px;
-    padding-bottom: 5px;
-   .filter{
-      width: 35%;
-   }
-   .actionCol{
-      width: 25%;
-      display: flex;
-      flex-direction: row;
-      justify-content: flex-end;
-      column-gap: 5px;
-      align-items: center;
-      padding-top: 10px;
-   }
+    margin-block: 0 0.75rem;
+
+    /* Fields share the row; the buttons sit at its end, on the fields' baseline */
+    .filter {
+        flex: 1 1 14rem;
+        min-width: 10rem;
+    }
+
+    .actionCol {
+        display: flex;
+        gap: 0.5rem;
+        margin-left: auto;
+    }
+}
+
+
+/* Facility bills table: same cell rules as the SHA claims table. Scoped under .tableCard:
+   Carbon's cell alignment rule is one step more specific than a single class. */
+.tableCard .numCol {
+  width: 3rem;
+  color: var(--cds-text-secondary, #525252);
+  font-variant-numeric: tabular-nums;
+}
+
+.tableCard .nowrap {
+  white-space: nowrap;
+}
+
+.tableCard .rowAction {
+  width: 1%;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.none {
+  color: var(--cds-text-placeholder, #a8a8a8);
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/* Patient name opens the bill drawer, like View */
+.patientLink {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--brand-01, #0f62fe);
+  font: inherit;
+  font-weight: 600;
+  text-align: start;
+  cursor: pointer;
+
+  &:hover {
+    text-decoration: underline;
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--cds-focus, #0f62fe);
+    outline-offset: 2px;
+  }
+}
+
+/* One line per heading; a long patient name may take two lines so View stays in view */
+.tableCard th {
+  white-space: nowrap;
+}
+
+/* View: label and arrow sit close together; Carbon reserves a wide gutter for the icon */
+.tableCard .rowAction :global(.cds--btn) {
+  padding-inline: 0.5rem;
+  column-gap: 0.25rem;
+}
+
+.tableCard .rowAction :global(.cds--btn__icon) {
+  position: static;
+  margin-inline-start: 0.25rem;
 }

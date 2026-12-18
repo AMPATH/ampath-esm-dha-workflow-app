@@ -1,16 +1,32 @@
-.radioButton {
-    margin: 2rem;
-}
-.visitDetailsLayout{
-    display: flex;
-    flex-direction: column;
-    row-gap: 5px;
-    margin-top: 10px;
+@use '@carbon/layout';
+@use '@carbon/type';
+@use '../../../../shared/styles/tabbed-section';
+
+.visitDetailsLayout {
+  display: flex;
+  flex-direction: column;
+  gap: layout.$spacing-05;
+
+  /* 16px under the tab row, nothing stacked on top of it */
+  @include tabbed-section.sub-tab-panels;
+
+  /* Panels sit on the drawer's white, not Carbon's grey contained-tab layer */
+  :global(.cds--tab-content) {
+    background: transparent;
+  }
 }
 
-.billFinalizationActions {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.5rem;
-    margin: 0.5rem 0;
+.openBill {
+  display: flex;
+  flex-direction: column;
+  gap: layout.$spacing-05;
+}
+
+.billSwitcher {
+  max-width: 20rem;
+}
+
+/* Sub-tabs: standard 2.5rem height and brand colours (see tabbed-section) */
+.subTabs {
+  @include tabbed-section.sub-tabs;
 }

@@ -14,6 +14,7 @@ import { createBill, createOrderBillInHie } from '../../../shared/services/billi
 import { type ConfigObject } from '../../../config-schema';
 import { type CreateBillDto, type CreateOrderEncounterDto } from '../../../shared/types';
 
+import modalStyles from '../../../shared/ui/modal-standard/modal-standard.scss';
 const NON_INSURANCE_PAYMENT_MODES = /cash|mpesa|m-pesa|waiver/i;
 
 function decodeHtmlEntities(value: string): string {
@@ -312,6 +313,7 @@ const UnIdentifiedEmergencyComponent: React.FC<UnidentifiedEmergencyComponentPro
 
   return (
     <Modal
+      className={modalStyles.standardModal}
       size="lg"
       aria-label="Unidentified emergency patient details"
       modalHeading="Patient visit details"

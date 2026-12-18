@@ -1,4 +1,4 @@
-import { openmrsFetch, showSnackbar } from '@openmrs/esm-framework';
+import { openmrsFetch } from '@openmrs/esm-framework';
 import { getEtlBaseUrl, getHieBaseUrl } from '../../shared/utils/get-base-url';
 import { type AddProtocalDto } from '../../billing/dashboard/v3/types';
 import { type identifyUnknownPatientDto } from './type';
@@ -163,71 +163,7 @@ export async function addEmergencyProtocal(addProtocalDto: AddProtocalDto): Prom
   const data = await response.json();
 
   if (!response.ok) {
-    const errorText = data.message || 'Failed to created claim protocal';
     return data;
-  }
-
-  return data;
-}
-
-export async function addEmergencyClaimDoctor(
-  consentToken: string,
-  idnetificationNumber: string,
-  identificationType: string,
-  regulationBody: number,
-  locationUuid: string,
-): Promise<any> {
-  const hieBaseUrl = await getHieBaseUrl();
-
-  const payload = {
-    consentToken: [consentToken],
-    idnetificationNumber: idnetificationNumber,
-    identificationType: identificationType,
-    regulationBody: regulationBody,
-    locationUuid: locationUuid,
-  };
-  const url = `${hieBaseUrl}/emergency/claim/doctors`;
-  const response = await openmrsFetch(url, {
-    method: 'POST',
-    headers: {
-      Accept: 'application/json',
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify(payload),
-  });
-
-  const data = await response.json();
-
-  if (!response.ok) {
-    const errorText = data.message || 'Failed to add claim doctor';
-    throw new Error(`Request failed with ${response.status}: ${errorText}`);
-  }
-
-  return data;
-}
-
-export async function deleteEmergencyClaimDoctor(consentToken: string, locationUuid: string): Promise<any> {
-  const hieBaseUrl = await getHieBaseUrl();
-
-  const payload = {
-    consentToken: [consentToken],
-    locationUuid: locationUuid,
-  };
-  const url = `${hieBaseUrl}/emergency/claim/doctors`;
-  const response = await openmrsFetch(url, {
-    method: 'POST',
-    headers: {
-      Accept: 'application/json',
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify(payload),
-  });
-
-  const data = await response.json();
-
-  if (!response.ok) {
-    const errorText = data.message || 'Failed to add claim doctor';
-    throw new Error(`Request failed with ${response.status}: ${errorText}`);
   }
 
   return data;
@@ -260,7 +196,6 @@ export async function submitEmergencyClaim(
   const data = await response.json();
 
   if (!response.ok) {
-    const errorText = data.message || 'Failed to submit emergency claim';
     return data;
   }
 
@@ -283,7 +218,6 @@ export async function identifyUnidentifiedPatient(unIdentifiedPatientDto: identi
   const data = await response.json();
 
   if (!response.ok) {
-    const errorText = data.message || 'Failed to submit emergency claim';
     return data;
   }
 

@@ -1,0 +1,168 @@
+@use '../../styles/brand';
+@use '@carbon/layout';
+@use '@carbon/type';
+@use '@carbon/colors';
+@use '@openmrs/esm-styleguide/src/vars' as *;
+
+/* Grey inner panel, like the Search client form box */
+.summaries {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin: 0;
+  padding: 0 layout.$spacing-03;
+  border: 1px solid $ui-03;
+  border-radius: 0;
+  background-color: $ui-01;
+}
+
+.summary {
+  display: flex;
+  flex-direction: column;
+  row-gap: layout.$spacing-01;
+  min-width: 0;
+  padding: layout.$spacing-03 layout.$spacing-04;
+
+  /* light dividers between cells */
+  &:not(:nth-child(3n + 1)) {
+    border-left: 1px solid $ui-03;
+  }
+
+  &:nth-child(n + 4) {
+    border-top: 1px solid $ui-03;
+  }
+
+  dd {
+    margin: 0;
+  }
+}
+
+.label {
+  @include type.type-style('label-01');
+  color: $text-02;
+}
+
+.value {
+  @include type.type-style('heading-03');
+  color: $ui-05;
+  white-space: nowrap;
+}
+
+.note {
+  @include type.type-style('label-01');
+  color: $text-02;
+}
+
+/* Clickable value: looks like the plain value, brand + underline on hover */
+.valueButton {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+
+  &:hover {
+    color: brand.$brand-dark;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+
+  &:focus-visible {
+    outline: 2px solid brand.$brand;
+    outline-offset: 2px;
+  }
+}
+
+.valueSkeleton {
+  width: 3.5rem !important;
+  height: 1.75rem !important;
+  margin: 0 !important;
+}
+
+.noteSkeleton {
+  width: 7rem !important;
+  margin: layout.$spacing-01 0 0 !important;
+}
+
+.attention .value {
+  color: colors.$orange-60;
+}
+
+/* Label, then value · note on one baseline. When the note (e.g. a large KES amount) doesn't fit
+   beside the value it moves to its own line instead of being cut off, so figures always show. */
+.inline .summary {
+  display: flex;
+  flex-direction: row; /* the base cell stacks in a column */
+  flex-wrap: wrap;
+  align-items: baseline;
+  align-content: center; /* centred when the row is stretched to a taller neighbour */
+  column-gap: layout.$spacing-03;
+  row-gap: 0;
+
+  .label {
+    flex: 0 0 100%;
+  }
+
+  .value {
+    @include type.type-style('heading-compact-02');
+    font-variant-numeric: tabular-nums;
+  }
+
+  .note {
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .valueSkeleton {
+    height: 1.25rem !important;
+  }
+}
+
+/* Four to a row (wider screens only; phones use the 2-column rules below) */
+@media (min-width: 42.0625rem) {
+  .cols4 {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+
+    .summary {
+      &:not(:nth-child(3n + 1)) {
+        border-left: 0;
+      }
+
+      &:nth-child(n + 4) {
+        border-top: 0;
+      }
+
+      &:not(:nth-child(4n + 1)) {
+        border-left: 1px solid $ui-03;
+      }
+
+      &:nth-child(n + 5) {
+        border-top: 1px solid $ui-03;
+      }
+    }
+  }
+}
+
+@media (max-width: 42rem) {
+  .summaries {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .summary {
+    &:not(:nth-child(3n + 1)) {
+      border-left: 0;
+    }
+
+    &:nth-child(n + 4) {
+      border-top: 0;
+    }
+
+    &:nth-child(even) {
+      border-left: 1px solid $ui-03;
+    }
+
+    &:nth-child(n + 3) {
+      border-top: 1px solid $ui-03;
+    }
+  }
+}

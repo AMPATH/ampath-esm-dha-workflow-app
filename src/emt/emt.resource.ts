@@ -1,14 +1,7 @@
 import useSWR from 'swr';
 import { openmrsFetch } from '@openmrs/esm-framework';
 import { getHieBaseUrl } from '../shared/utils/get-base-url';
-import {
-  EmtApiError,
-  type EmtReferral,
-  type EmtReferralListResponse,
-  type InitiateHandoverRequest,
-  type InitiateHandoverResponse,
-  type VerifyHandoverRequest,
-} from './types/emt.types';
+import { EmtApiError, type EmtReferralListResponse, type InitiateHandoverRequest, type InitiateHandoverResponse, type VerifyHandoverRequest } from './types/emt.types';
 
 /**
  * EMT / Referral data source.

@@ -1,21 +1,10 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { type PatientPayment, type PatientFacilityBillDetails, type ClaimsVisit } from '../../types';
 import styles from './bill-details.scss';
-import {
-  Button,
-  OverflowMenu,
-  OverflowMenuItem,
-  RadioButton,
-  RadioButtonGroup,
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-  Tag,
-} from '@carbon/react';
-import { formatDate, parseDate, showSnackbar } from '@openmrs/esm-framework';
+import SectionHeading from '../../shared/section-heading.component';
+import { formatKes, humanize, payerTagType } from '../../../v2/shared/table-format';
+import { Button, Table, TableBody, TableCell, TableHead, TableHeader, TableRow, Tag } from '@carbon/react';
+import { ExtensionSlot, formatDate, parseDate, showSnackbar, useConfig } from '@openmrs/esm-framework';
 import BillItemPaymentModal from '../modals/bill-item-payment/bill-item-payment.modal';
 import AddClaimLineModal from '../modals/add-claim-line/add-claim-line.modal';
 import { type AmrsVisitDiagnosis } from '../../../../types';
@@ -24,11 +13,14 @@ import {
   useInvalidatePatientBillDetails,
   useInvalidateProviderClaimPreview,
 } from '../../../../billing-claims.resource';
-import { setEffectiveCoverage, type PomsfCoveragePayload } from '../../../../../registry/drawer/pomsf-balance.util';
+import { isPomsfActive, setEffectiveCoverage, type PomsfCoveragePayload } from '../../../../../registry/drawer/pomsf-balance.util';
 import { getClientEligibityStatus } from '../../../../../shared/services/eligibility.resource';
 import { type Scheme } from '../../../../../registry/types';
 import { fetchPomsfBalance } from '../../../../../claims/claims.resource';
 import SetEffectivePomsfCoverageModal from '../modals/pomsf/set-effective-pomsf-coverage.component';
+import { type ConfigObject } from '../../../../../config-schema';
+import { useRecurringBillableService } from '../../../../modals/recurring-billable-service-modal/recurring-billable-service-modal.resource';
+import { hasActiveClaimLine, isCaseBased, normalizeInterventionCode } from '../claim-line-utils';
 
 interface billDetailsProps {
   patientBillDetails: PatientFacilityBillDetails[];
@@ -36,10 +28,17 @@ interface billDetailsProps {
   amrsVisitDiagnosis: AmrsVisitDiagnosis[];
   consentToken: string;
   locationUuid: string;
-  claimsVisit: ClaimsVisit;
+  claimsVisit?: ClaimsVisit;
+  billUuid: string;
+  patientUuid: string;
+  visitUuid: string;
+  isInpatientVisit: boolean;
+  admissionDate?: string;
+  dischargeDate?: string;
+  defaultPaymentModeName?: string;
+  alreadyBilledServiceNames?: string[];
+  onBillItemsAdded?: () => void;
 }
-
-type BillingScope = 'OPD' | 'INPATIENT';
 const BillDetails: React.FC<billDetailsProps> = ({
   patientBillDetails,
   patientPayments,
@@ -47,7 +46,18 @@ const BillDetails: React.FC<billDetailsProps> = ({
   consentToken,
   locationUuid,
   claimsVisit,
+  billUuid,
+  patientUuid,
+  visitUuid,
+  isInpatientVisit,
+  admissionDate,
+  dischargeDate,
+  defaultPaymentModeName,
+  alreadyBilledServiceNames,
+  onBillItemsAdded,
 }) => {
+  const { recurringBillableServiceTypeUuid } = useConfig<ConfigObject>();
+  const { billableservices: recurringBillableServices } = useRecurringBillableService(recurringBillableServiceTypeUuid);
   const [showPaymentModal, setShowPaymentModal] = useState<boolean>(false);
   const [showAddClaimLineModal, setShowAddClaimLineModal] = useState<boolean>(false);
   const [showEffectiveCoverageModal, setShowEffectiveCoverageModal] = useState<boolean>(false);
@@ -58,40 +68,62 @@ const BillDetails: React.FC<billDetailsProps> = ({
   const [schemes, setSchemes] = useState<Scheme[]>([]);
 
   const scopedBillDetails = patientBillDetails;
+  const recurringServiceNames = useMemo(
+    () =>
+      new Set(
+        (recurringBillableServices ?? [])
+          .flatMap((service) => [service.name, service.display])
+          .filter((name): name is string => Boolean(name))
+          .map((name) => name.trim().toLowerCase()),
+      ),
+    [recurringBillableServices],
+  );
+  const inpatientReferenceBillItem = scopedBillDetails.find((item) => {
+    const serviceName = item.billable_service?.trim().toLowerCase() ?? '';
+    return (
+      !recurringServiceNames.has(serviceName) &&
+      item.service_type?.trim().toLowerCase() === 'inpatient' &&
+      Boolean(item.intervention_code?.trim())
+    );
+  });
   const scopedPayments = patientPayments;
   const scopedDiagnosis = amrsVisitDiagnosis;
   const activePomsfSchemes = schemes.filter(
     (scheme) => /^(pomsf(?:[-\s].*)?|usalama|tsc)$/i.test(scheme.schemeName.trim()) && scheme.coverage?.status === '1',
   );
+  const hasActivePomsf = isPomsfActive(activePomsfSchemes);
   const defaultPolicyNumber = activePomsfSchemes[0]?.policy?.number ?? '';
   const setCoverage = useCallback(
     async (principalCrId: string, policyNumber: string) => {
       try {
         const response = await fetchPomsfBalance(principalCrId, locationUuid);
-        if (response) {
-          const payload: PomsfCoveragePayload = {
-            principalCrId,
-            consentToken,
-            policyNumber,
-            locationUuid,
-          };
-          const result = await setEffectiveCoverage(payload);
-          if (result.success) {
-            showSnackbar({
-              kind: 'success',
-              title: 'Effective coverage set successfully',
-            });
-          } else {
-            showSnackbar({
-              kind: 'error',
-              title: 'Error setting effective coverage',
-              subtitle: result.message || 'An error occurred while setting effective coverage.',
-            });
-          }
-        } else {
+        if (!response?.memberPolicies?.length) {
+          showSnackbar({
+            kind: 'error',
+            title: 'Unable to set effective coverage',
+            subtitle: 'Kindly contact HIE to have memberPolicies configured correctly.',
+          });
+          return;
+        }
+
+        const payload: PomsfCoveragePayload = {
+          principalCrId,
+          consentToken,
+          policyNumber,
+          locationUuid,
+        };
+        const result = await setEffectiveCoverage(payload);
+        if (result.success) {
           showSnackbar({
             kind: 'success',
             title: 'Effective coverage set successfully',
+          });
+        } else {
+          showSnackbar({
+            kind: 'error',
+            title: 'Error setting effective coverage',
+            subtitle:
+              ('message' in result && result.message) || 'An error occurred while setting effective coverage.',
           });
         }
       } catch (error: any) {
@@ -177,7 +209,9 @@ const BillDetails: React.FC<billDetailsProps> = ({
     setShowEffectiveCoverageModal(false);
   }
   function handleEffectiveCoverageSuccess(selectedPolicyNumber: string) {
-    void setCoverage(claimsVisit?.member_number, selectedPolicyNumber);
+    if (claimsVisit?.member_number) {
+      void setCoverage(claimsVisit.member_number, selectedPolicyNumber);
+    }
   }
   function getConsultationBillIntervantionCode() {
     if (!patientBillDetails || patientBillDetails.length === 0) {
@@ -189,7 +223,8 @@ const BillDetails: React.FC<billDetailsProps> = ({
     if (consultationBill) {
       return consultationBill.intervention_code;
     } else {
-      return patientBillDetails[0].intervention_code ?? '';
+      const firstIntervention = patientBillDetails?.find((i) => !!i.intervention_code);
+      return firstIntervention?.intervention_code ?? '';
     }
   }
   function onSuccess() {
@@ -199,63 +234,114 @@ const BillDetails: React.FC<billDetailsProps> = ({
   }
 
   function interventionAddedToClaimLine(b: PatientFacilityBillDetails) {
-    if (b.intervention_code && b.has_claim_line === 0) {
-      // if (claimsVisit && claimsVisit.invoices) {
-      //   const lineExists = claimsVisit.invoices.some((inv) =>
-      //     inv.lines.some(l => l.intervention_code === b.intervention_code)
-      //   );
-      //   return lineExists;
-      // }
-      return false;
-    }
-    return true;
+    return !b.intervention_code || b.has_claim_line !== 0;
   }
+
+  function hasCaseBasedClaimLine(b: PatientFacilityBillDetails) {
+    const code = normalizeInterventionCode(b.intervention_code);
+    const intervention = claimsVisit?.interventions?.find(
+      (item) => normalizeInterventionCode(item.intervention_code) === code,
+    );
+    return Boolean(
+      code && b.service_type !== 'EMERGENCY' &&
+      isCaseBased(intervention?.intervention_payment_mechanism ?? '') &&
+      hasActiveClaimLine(claimsVisit?.invoices, code),
+    );
+  }
+
+  const addBillItemButton = isInpatientVisit && billUuid ? (
+    <ExtensionSlot
+      state={{
+        billUuid,
+        patientUuid,
+        visitUuid,
+        locationUuid,
+        consentToken,
+        preferredInterventionCode: inpatientReferenceBillItem?.intervention_code,
+        existingInterventionLines: scopedBillDetails
+          .filter((item) => item.cashier_bill_line_item_uuid && item.intervention_code?.trim())
+          .map((item) => ({ lineItemUuid: item.cashier_bill_line_item_uuid, interventionCode: item.intervention_code })),
+        admissionDate,
+        dischargeDate,
+        defaultPaymentModeName,
+        alreadyBilledServiceNames,
+        onBillItemsAdded,
+      }}
+      name="add-bill-item-button-slot"
+    />
+  ) : null;
 
   const billDetailsLayout = (
     <div className={styles.billDetailsLayout}>
       {scopedBillDetails.length > 0 ? (
         <div className={styles.billRow}>
-          <div>
-            <h6>Bill Items</h6>
-          </div>
-          <div>
-            <Table aria-label="bill details" size="sm">
+          <SectionHeading title="Bill items" count={scopedBillDetails.length} />
+          <div className={styles.tableCard}>
+            <Table aria-label="Bill items" size="sm" useZebraStyles>
               <TableHead>
                 <TableRow>
-                  <TableHeader>No</TableHeader>
-                  <TableHeader>Bill Item</TableHeader>
-                  <TableHeader>Intervention Code</TableHeader>
-                  <TableHeader>Order No</TableHeader>
-                  <TableHeader>Service Type</TableHeader>
+                  <TableHeader className={styles.numCol}>#</TableHeader>
+                  <TableHeader>Bill item</TableHeader>
+                  <TableHeader>Intervention code</TableHeader>
+                  <TableHeader>Order no.</TableHeader>
+                  <TableHeader>Service type</TableHeader>
                   <TableHeader>Payer</TableHeader>
-                  <TableHeader>Payment Status</TableHeader>
-                  <TableHeader>Quantity</TableHeader>
-                  <TableHeader>Total</TableHeader>
-                  <TableHeader>Actions</TableHeader>
+                  <TableHeader>Payment status</TableHeader>
+                  <TableHeader className={styles.amountCol}>Qty</TableHeader>
+                  <TableHeader className={styles.amountCol}>Total</TableHeader>
+                  <TableHeader className={styles.rowAction}>
+                    <span className={styles.srOnly}>Actions</span>
+                  </TableHeader>
                 </TableRow>
               </TableHead>
               <TableBody>
-                {scopedBillDetails.map((b, index) => (
-                  <TableRow key={b.patient_uuid}>
-                    <TableCell>{index + 1}</TableCell>
+                {scopedBillDetails.map((b, index) => {
+                  const billableServiceName = b.billable_service?.trim().toLowerCase() ?? '';
+                  const isRecurringBillableService = recurringServiceNames.has(billableServiceName);
+                  const displayedInterventionCode = isRecurringBillableService
+                    ? inpatientReferenceBillItem?.intervention_code || b.intervention_code
+                    : b.intervention_code;
+                  const displayedServiceType = isRecurringBillableService
+                    ? inpatientReferenceBillItem?.service_type || b.service_type
+                    : b.service_type;
+
+                  return (
+                  <TableRow key={b.cashier_bill_line_item_uuid || `${b.patient_uuid}-${index}`}>
+                    <TableCell className={styles.numCol}>{index + 1}</TableCell>
                     <TableCell>{b.billable_service}</TableCell>
-                    <TableCell>{b.intervention_code ?? ''}</TableCell>
-                    <TableCell>{b.order_no ?? ''}</TableCell>
-                    <TableCell>{b.service_type ?? ''}</TableCell>
-                    <TableCell>{b.payment_scheme}</TableCell>
-                    <TableCell>{b.payment_status}</TableCell>
-                    <TableCell>{b.item_quantity}</TableCell>
-                    <TableCell>Ksh {b.item_total_price}</TableCell>
+                    <TableCell className={styles.nowrap}>{displayedInterventionCode || '—'}</TableCell>
+                    <TableCell className={styles.nowrap}>{b.order_no || '—'}</TableCell>
+                    <TableCell>{humanize(displayedServiceType)}</TableCell>
                     <TableCell>
-                      {!(b.status == 'PAID' || b.paid_status == 'PAID') && !b.intervention_code && (
+                      {b.payment_scheme ? (
+                        <Tag size="sm" type="teal">
+                          {b.payment_scheme}
+                        </Tag>
+                      ) : (
+                        '—'
+                      )}
+                    </TableCell>
+                    <TableCell>
+                      {b.payment_status ? (
+                        <Tag size="sm" type={payerTagType(b.payment_status)}>
+                          {humanize(b.payment_status)}
+                        </Tag>
+                      ) : (
+                        '—'
+                      )}
+                    </TableCell>
+                    <TableCell className={styles.amountCol}>{b.item_quantity}</TableCell>
+                    <TableCell className={styles.amountCol}>{formatKes(b.item_total_price)}</TableCell>
+                    <TableCell className={styles.rowAction}>
+                      {!isRecurringBillableService && !(b.status == 'PAID' || b.paid_status == 'PAID') && !b.intervention_code && (
                         <Button size="sm" kind="tertiary" onClick={() => handleBillItemPayment(b)}>
                           Pay
                         </Button>
                       )}
-                      {b.intervention_code ? (
+                      {(!isRecurringBillableService || hasActivePomsf) && b.intervention_code?.trim() ? (
                         claimsVisit ? (
                           claimsVisit.workflow_state === 'DRAFT' ? (
-                            !interventionAddedToClaimLine(b) && (
+                            !interventionAddedToClaimLine(b) && !hasCaseBasedClaimLine(b) && (
                               <Button
                                 size="sm"
                                 kind="tertiary"
@@ -269,7 +355,7 @@ const BillDetails: React.FC<billDetailsProps> = ({
                               </Button>
                             )
                           ) : (
-                            <Tag>{claimsVisit.workflow_state}</Tag>
+                            <Tag size="sm">{humanize(claimsVisit.workflow_state)}</Tag>
                           )
                         ) : (
                           <></>
@@ -279,7 +365,8 @@ const BillDetails: React.FC<billDetailsProps> = ({
                       )}
                     </TableCell>
                   </TableRow>
-                ))}
+                  );
+                })}
               </TableBody>
             </Table>
           </div>
@@ -288,28 +375,26 @@ const BillDetails: React.FC<billDetailsProps> = ({
 
       {scopedPayments.length > 0 ? (
         <div className={styles.billRow}>
-          <div>
-            <h6>Bill Payments</h6>
-          </div>
-          <div>
-            <Table aria-label="bill details" size="sm">
+          <SectionHeading title="Payments" count={scopedPayments.length} />
+          <div className={styles.tableCard}>
+            <Table aria-label="Payments" size="sm" useZebraStyles>
               <TableHead>
                 <TableRow>
-                  <TableHeader>No</TableHeader>
-                  <TableHeader>Payment Type</TableHeader>
-                  <TableHeader>Amount</TableHeader>
-                  <TableHeader>Amount Tendered</TableHeader>
-                  <TableHeader>Date / Time</TableHeader>
+                  <TableHeader className={styles.numCol}>#</TableHeader>
+                  <TableHeader>Payment type</TableHeader>
+                  <TableHeader className={styles.amountCol}>Amount</TableHeader>
+                  <TableHeader className={styles.amountCol}>Amount tendered</TableHeader>
+                  <TableHeader>Date / time</TableHeader>
                 </TableRow>
               </TableHead>
               <TableBody>
                 {scopedPayments.map((p, index) => (
                   <TableRow key={p.cashier_bill_payment_uuid}>
-                    <TableCell>{index + 1}</TableCell>
+                    <TableCell className={styles.numCol}>{index + 1}</TableCell>
                     <TableCell>{p.payment_mode}</TableCell>
-                    <TableCell>Ksh {p.amount}</TableCell>
-                    <TableCell>Ksh {p.amount_tendered}</TableCell>
-                    <TableCell>{formatDate(parseDate(p.payment_time))}</TableCell>
+                    <TableCell className={styles.amountCol}>{formatKes(p.amount)}</TableCell>
+                    <TableCell className={styles.amountCol}>{formatKes(p.amount_tendered)}</TableCell>
+                    <TableCell className={styles.nowrap}>{formatDate(parseDate(p.payment_time))}</TableCell>
                   </TableRow>
                 ))}
               </TableBody>
@@ -320,10 +405,8 @@ const BillDetails: React.FC<billDetailsProps> = ({
 
       {scopedDiagnosis.length > 0 ? (
         <div className={styles.billRow}>
-          <div>
-            <h6>Patient Dignosis</h6>
-          </div>
-          <div>
+          <SectionHeading title="Diagnosis" count={scopedDiagnosis.length} />
+          <div className={styles.tableCard}>
             <VisitDiagnosisDetails
               amrsVisitDiagnosis={scopedDiagnosis}
               consentToken={consentToken}
@@ -339,6 +422,8 @@ const BillDetails: React.FC<billDetailsProps> = ({
 
   return (
     <>
+      {addBillItemButton}
+
       {billDetailsLayout}
 
       {showPaymentModal && selectedBillItem && (
@@ -357,9 +442,13 @@ const BillDetails: React.FC<billDetailsProps> = ({
           onSuccess={onSuccess}
           locationUuid={locationUuid}
           consentToken={consentToken}
+          memberNumber={claimsVisit?.member_number}
+          visitIntervention={claimsVisit?.interventions?.find(
+            (intervention) => normalizeInterventionCode(intervention.intervention_code) === normalizeInterventionCode(selectedBillItem.intervention_code),
+          )}
         />
       )}
-      {showEffectiveCoverageModal && (
+      {showEffectiveCoverageModal && claimsVisit && (
         <SetEffectivePomsfCoverageModal
           open={showEffectiveCoverageModal}
           onClose={handleCloseEffectiveCoverageModal}

@@ -28,12 +28,18 @@ import dayjs from 'dayjs';
 import {
   cancelPreauth,
   createPreauth,
+  DISABLE_DUPLICATE_PREAUTH_CHECK,
   extractHieErrorMessage,
+  extractPreauthDoctorIdentifiers,
   fetchShaInterventionByCode,
   findExistingPreauthForCrAndShaCode,
+  getPreauthPreview,
   getServiceType,
+  isPreauthResubmittable,
   pollPreauthUntilSubmitted,
   preauthAttachmentFieldName,
+  removePreauthDoctor,
+  unwrapPreauthPreviewItems,
   type ExistingPreauthMatch,
   type PreauthFormPayload,
 } from '../../../../claims/claims.resource';
@@ -48,7 +54,8 @@ import {
 } from './elective/elective-authorize.resource';
 import { addClaimDiagnosis, fetchPatientDiagnosesForBilling, preferredDiagnosisForPreauth } from '../../../billing-claims.resource';
 import { ensureInterventionOnVisit } from '../../../../claims/interventions.resource';
-import type { ConfigObject } from '../../../../config-schema';
+import type { ConfigObject, ShaPaymentModes } from '../../../../config-schema';
+import { isShaPaymentModeUuid } from '../../../../registry/insurance-payment-mode.util';
 import { type AmrsVisitDiagnosis } from '../../../types';
 import { type PatientFacilityBillDetails } from '../types';
 import PreauthAttachments, { type PreauthAttachmentRow } from './preauth-attachments.component';
@@ -73,6 +80,7 @@ import {
   type PreauthFormFieldKey,
   type PreauthInterventionProps,
 } from './preauth.resource';
+import { getOtpSendFailure, readableOtpRequestError } from '../../../../shared/utils/otp-response';
 import styles from './preauth.workspace.scss';
 
 export type { PreauthInterventionProps };
@@ -92,11 +100,11 @@ type BillableServiceOption = {
 
 function unitPriceFromBillableService(
   item: BillableServiceOption | null | undefined,
-  shaPaymentModeUuid: string,
+  shaPaymentModes: ShaPaymentModes,
 ): string {
   const prices = item?.servicePrices ?? [];
   if (!prices.length) return '';
-  const sha = prices.find((sp) => sp.paymentMode?.uuid === shaPaymentModeUuid);
+  const sha = prices.find((sp) => isShaPaymentModeUuid(sp.paymentMode?.uuid, shaPaymentModes));
   const pick = sha ?? prices[0];
   if (pick?.price == null || Number.isNaN(Number(pick.price))) return '';
   return String(pick.price);
@@ -180,6 +188,8 @@ interface PreauthWorkspaceProps {
     patient_uuid?: string;
     cr_no?: string;
     service_type?: string;
+    order_no?: string;
+    sub_benefit_code?: string;
   };
   intervention: PreauthInterventionProps;
   onSuccess?: (result: { consentToken: string; preauthCode?: string; status: string }) => void;
@@ -257,7 +267,7 @@ const PreauthForm: React.FC<PreauthFormProps> = ({
 }) => {
   const { t } = useTranslation();
   const session = useSession();
-  const { shaPaymentModeUuid } = useConfig<ConfigObject>();
+  const { shaPaymentModes } = useConfig<ConfigObject>();
   const { lineItems: billableItems, isLoading: loadingBillableItems } = usePreauthBillableServices();
   const [dirty, setDirty] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -330,7 +340,7 @@ const PreauthForm: React.FC<PreauthFormProps> = ({
     String(billItem.item_price ?? billItem.item_total_price ?? '').trim(),
   );
   const [billPriceLookupDone, setBillPriceLookupDone] = useState(false);
-  const [hasBillUnitPrice, setHasBillUnitPrice] = useState(() =>
+  const [, setHasBillUnitPrice] = useState(() =>
     Boolean(String(billItem.item_price ?? billItem.item_total_price ?? '').trim()),
   );
   const [selectedBillableService, setSelectedBillableService] = useState<BillableServiceOption | null>(null);
@@ -402,7 +412,17 @@ const PreauthForm: React.FC<PreauthFormProps> = ({
 
   const patientName = billItem.patient_name ?? '';
   const crNo = billItem.cr_no ?? '';
-  const billableService = billItem.billable_service ?? intervention.name ?? intervention.code;
+  const interventionCode = (intervention.code || billItem.intervention_code || '').trim();
+  /** Prefer a human SHA/billable name over repeating the intervention code. */
+  const [serviceDisplayName, setServiceDisplayName] = useState(() => {
+    const fromBill = String(billItem.billable_service ?? '').trim();
+    const fromIntervention = String(intervention.name ?? '').trim();
+    const code = (intervention.code || billItem.intervention_code || '').trim();
+    if (fromBill && fromBill.toUpperCase() !== code.toUpperCase()) return fromBill;
+    if (fromIntervention && fromIntervention.toUpperCase() !== code.toUpperCase()) return fromIntervention;
+    return fromBill || fromIntervention || code;
+  });
+  const billableService = serviceDisplayName || interventionCode;
 
   const [attachments, setAttachments] = useState<PreauthAttachmentRow[]>(() => {
     const required = requiredDocs.map((document_type) => ({
@@ -476,6 +496,11 @@ const PreauthForm: React.FC<PreauthFormProps> = ({
 
   // Detect an existing active preauth for the same CR + SHA intervention code.
   useEffect(() => {
+    if (DISABLE_DUPLICATE_PREAUTH_CHECK) {
+      setExistingPreauth(null);
+      setCheckingExistingPreauth(false);
+      return;
+    }
     const patientId = (billItem.cr_no ?? '').trim();
     const code = (intervention.code || billItem.intervention_code || '').trim();
     const patientIdUuid = (patientUuid || billItem.patient_uuid || '').trim();
@@ -521,12 +546,13 @@ const PreauthForm: React.FC<PreauthFormProps> = ({
   useEffect(() => {
     const patientId = (billItem.cr_no ?? '').trim();
     const code = (intervention.code || billItem.intervention_code || '').trim();
+    const subBenefit = String(billItem.sub_benefit_code ?? '').trim();
     if (!patientId || !locationUuid || !code) return;
 
     let cancelled = false;
     (async () => {
       try {
-        const sha = await fetchShaInterventionByCode(patientId, locationUuid, code);
+        const sha = await fetchShaInterventionByCode(patientId, locationUuid, code, subBenefit || undefined);
         if (cancelled || !sha) return;
         const fromSha = readSpecialtyFlags(sha);
         setSpecialty((prev) => {
@@ -542,6 +568,11 @@ const PreauthForm: React.FC<PreauthFormProps> = ({
           }
           return next;
         });
+
+        const shaName = String(sha.name ?? '').trim();
+        if (shaName && shaName.toUpperCase() !== code.toUpperCase()) {
+          setServiceDisplayName(shaName);
+        }
 
         const shaRequired = [...new Set((sha.requiredPreauthDocumentTypes ?? []).filter(Boolean))];
         const shaApplicable = [...new Set((sha.applicableDocumentTypes ?? []).filter(Boolean))];
@@ -606,7 +637,9 @@ const PreauthForm: React.FC<PreauthFormProps> = ({
     }
   };
 
-  // Prefill from visit + maternity + encounter diagnoses (ETL) — fallback when no encounter.diagnoses[].
+  // Prefill from visit + maternity + encounter diagnoses (ETL).
+  // Runs for elective too — hold encounters often lack ICD-11 until concept enrich, and ETL is the
+  // reliable rank-1 source. Encounter prefill may win first via encounterDxAppliedRef.
   useEffect(() => {
     const uuid = patientUuid || billItem.patient_uuid;
     if (!uuid || !locationUuid) return;
@@ -692,8 +725,13 @@ const PreauthForm: React.FC<PreauthFormProps> = ({
     }, 300);
   };
   // Resolve unit_price from patient facility bill lines (match intervention + service name).
-  // Elective holds often have no bill line yet — fall back to billable-service catalog picker.
+  // Elective holds usually have no bill line yet — skip ETL and use the catalog picker.
   useEffect(() => {
+    if (isElective) {
+      setHasBillUnitPrice(false);
+      setBillPriceLookupDone(true);
+      return;
+    }
     const uuid = patientUuid || billItem.patient_uuid;
     const code = (intervention.code || billItem.intervention_code || '').trim();
     if (!uuid || !locationUuid || !code) {
@@ -734,6 +772,7 @@ const PreauthForm: React.FC<PreauthFormProps> = ({
       cancelled = true;
     };
   }, [
+    isElective,
     patientUuid,
     billItem.patient_uuid,
     billItem.bill_date,
@@ -744,6 +783,42 @@ const PreauthForm: React.FC<PreauthFormProps> = ({
     locationUuid,
     specialty.requiresRenalPreauth,
   ]);
+
+  // HWR for launch/hold doctor — run immediately in parallel with encounter prefill.
+  useEffect(() => {
+    const natId = (initialDoctorNationalId ?? '').trim();
+    if (!natId || !locationUuid || providerPrefillAppliedRef.current) return;
+    providerPrefillAppliedRef.current = true;
+    setDoctorId(natId);
+    if (initialProviderDisplay) {
+      setSelectedProvider({
+        uuid: 'prefill',
+        display: initialProviderDisplay,
+        nationalId: natId,
+      });
+    }
+    let cancelled = false;
+    (async () => {
+      try {
+        const results = await searchHealthWorkerRegistry({
+          identifierType: DEFAULT_DOCTOR_ID_TYPE,
+          identifierValue: natId,
+          locationUuid,
+        });
+        if (cancelled || !results[0]) return;
+        setHwrHit(results[0]);
+        setRegulationBody(normalizeRegulationBody(results[0].membership?.licensing_body));
+        if (results[0].contacts?.email) {
+          setProviderEmail(results[0].contacts.email);
+        }
+      } catch {
+        // soft-fail HWR
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [initialDoctorNationalId, initialProviderDisplay, locationUuid]);
 
   // Elective preauth usually has no patient bill yet — always offer the catalog picker.
   const needsBillableServicePicker = isElective;
@@ -835,22 +910,24 @@ const PreauthForm: React.FC<PreauthFormProps> = ({
 
       const preferredDx = model?.diagnoses?.[0];
       if (preferredDx?.conceptUuid) {
-        encounterDxAppliedRef.current = true;
         const hit: DiagnosisConceptHit = {
           uuid: preferredDx.conceptUuid,
           display: preferredDx.display || preferredDx.icd11Code || preferredDx.conceptUuid,
           icd11Code: preferredDx.icd11Code || '',
         };
-        applyDiagnosisPick(conceptDxPick(hit), { fromUser: false });
         setConceptDxHits((prev) => {
           if (prev.some((p) => p.uuid === hit.uuid)) return prev;
           return [hit, ...prev];
         });
+        // Prefer encounter only when it has ICD-11; otherwise leave ETL rank-1 to fill.
+        if (hit.icd11Code.trim()) {
+          encounterDxAppliedRef.current = true;
+          applyDiagnosisPick(conceptDxPick(hit), { fromUser: false });
+        }
       }
 
-      const natId =
-        (model?.providerNationalId || initialDoctorNationalId || '').trim() ||
-        (initialDoctorNationalId ?? '').trim();
+      // Doctor / HWR may already be loading from launch props (parallel effect).
+      const natId = (model?.providerNationalId || initialDoctorNationalId || '').trim();
       if (natId && !providerPrefillAppliedRef.current) {
         providerPrefillAppliedRef.current = true;
         setDoctorId(natId);
@@ -913,6 +990,7 @@ const PreauthForm: React.FC<PreauthFormProps> = ({
   }, [
     patientUuid,
     billItem.patient_uuid,
+    encounterUuidProp,
     isPlainNormalPreauth,
     specialty.requiresSurgicalPreauth,
     specialty.requiresRenalPreauth,
@@ -1073,22 +1151,28 @@ const PreauthForm: React.FC<PreauthFormProps> = ({
           interventionCode: intervention.code,
           beneficiaryContactId: selectedContactId || undefined,
         });
-        if ((response as any)?.message?.includes('OTP') || response) {
-          setOtpSent(true);
-          setConsentDone(false);
-          showSnackbar({ kind: 'success', title: 'OTP sent' });
+        const failure = getOtpSendFailure(response);
+        if (failure) {
+          showSnackbar({ kind: 'error', title: 'Failed to send OTP', subtitle: failure });
+          return;
         }
+        setOtpSent(true);
+        setConsentDone(false);
+        showSnackbar({ kind: 'success', title: 'OTP sent' });
       } else {
         // Do not cancelAllPendingAuthorizations — that can wipe in-flight consent for this CR.
         const response = await sendClaimsOTP(crNo, locationUuid, intervention.code);
-        if (response?.message?.includes('OTP') || response) {
-          setOtpSent(true);
-          setConsentDone(false);
-          showSnackbar({ kind: 'success', title: 'OTP sent' });
+        const failure = getOtpSendFailure(response);
+        if (failure) {
+          showSnackbar({ kind: 'error', title: 'Failed to send OTP', subtitle: failure });
+          return;
         }
+        setOtpSent(true);
+        setConsentDone(false);
+        showSnackbar({ kind: 'success', title: 'OTP sent' });
       }
     } catch (e: any) {
-      showSnackbar({ kind: 'error', title: 'Failed to send OTP', subtitle: String(e?.message ?? e) });
+      showSnackbar({ kind: 'error', title: 'Failed to send OTP', subtitle: readableOtpRequestError(e) });
     } finally {
       setSendingOtp(false);
     }
@@ -1323,6 +1407,46 @@ const PreauthForm: React.FC<PreauthFormProps> = ({
     return payload;
   };
 
+  /** Drop doctors on the HIE preauth then cancel — avoids multi-primary when re-raising. */
+  const clearPreauthDoctorsThenCancel = async (token: string, code: string) => {
+    try {
+      const preview = await getPreauthPreview(token, locationUuid, { force: true });
+      const items = unwrapPreauthPreviewItems(preview);
+      const match =
+        items.find((item) => {
+          const interventionData = (item.interventionData ?? item.intervention_data ?? {}) as Record<
+            string,
+            unknown
+          >;
+          const itemCode = String(
+            item.interventionCode ?? item.intervention_code ?? interventionData.code ?? '',
+          )
+            .trim()
+            .toUpperCase();
+          return itemCode === code.toUpperCase();
+        }) ?? items[0];
+      for (const reg of extractPreauthDoctorIdentifiers(match)) {
+        try {
+          await removePreauthDoctor({
+            consentToken: token,
+            interventionCode: code,
+            practitionerRegistrationNumber: reg,
+            locationUuid,
+          });
+        } catch {
+          // Continue removing / cancel even if one doctor delete fails.
+        }
+      }
+    } catch {
+      // Preview may 404 after partial cleanup — still attempt cancel.
+    }
+    await cancelPreauth({
+      consentToken: token,
+      interventionCode: code,
+      locationUuid,
+    });
+  };
+
   const handleCancelExistingPreauth = async () => {
     const code = String(intervention.code || billItem.intervention_code || '').trim();
     const token = String(
@@ -1338,11 +1462,7 @@ const PreauthForm: React.FC<PreauthFormProps> = ({
     }
     setCancellingExistingPreauth(true);
     try {
-      await cancelPreauth({
-        consentToken: token,
-        interventionCode: code,
-        locationUuid,
-      });
+      await clearPreauthDoctorsThenCancel(token, code);
       setExistingPreauth(null);
       showSnackbar({
         kind: 'success',
@@ -1470,6 +1590,46 @@ const PreauthForm: React.FC<PreauthFormProps> = ({
           consent_token: tokenForPreauth,
         }));
       }
+
+      // Replace a live (not yet approved) preauth on this token+intervention before create:
+      // re-raise after doctor remove, or switch primary doctor. Skip terminal/cancelled rows
+      // and skip ACTIVE / FINALISED (already approved).
+      try {
+        const preview = await getPreauthPreview(tokenForPreauth, locationUuid, { force: true });
+        const items = unwrapPreauthPreviewItems(preview);
+        const codeUpper = interventionForSubmit.code.trim().toUpperCase();
+        const match = items.find((item) => {
+          const interventionData = (item.interventionData ?? item.intervention_data ?? {}) as Record<
+            string,
+            unknown
+          >;
+          const itemCode = String(
+            item.interventionCode ?? item.intervention_code ?? interventionData.code ?? '',
+          )
+            .trim()
+            .toUpperCase();
+          return itemCode === codeUpper;
+        });
+        const existingStatus = String(match?.status ?? match?.preauth_status ?? '')
+          .trim()
+          .toUpperCase();
+        const approved =
+          existingStatus === 'ACTIVE' ||
+          existingStatus === 'APPROVED' ||
+          existingStatus === 'FINALISED' ||
+          existingStatus === 'FINALIZED';
+        const shouldReplace =
+          Boolean(match) &&
+          Boolean(existingStatus) &&
+          !approved &&
+          !isPreauthResubmittable(existingStatus);
+        if (shouldReplace) {
+          await clearPreauthDoctorsThenCancel(tokenForPreauth, interventionForSubmit.code);
+        }
+      } catch {
+        // No existing preview — proceed to create.
+      }
+
       if (isElective) {
         await createElectivePreauth(
           payload,
@@ -1498,15 +1658,29 @@ const PreauthForm: React.FC<PreauthFormProps> = ({
         );
       }
 
+      // Create already succeeded — poll confirms status; do not block hold update on poll failure.
       setPolling(true);
-      const polled = await pollPreauthUntilSubmitted(
-        tokenForPreauth,
-        locationUuid,
-        intervention.code,
-        { signal: abortRef.current.signal },
-      );
-      const status = polled.status;
-      const preauthCode = polled.preauthCode;
+      let status = 'PENDING_DOCTOR_APPROVAL';
+      let preauthCode: string | undefined;
+      try {
+        const polled = await pollPreauthUntilSubmitted(
+          tokenForPreauth,
+          locationUuid,
+          intervention.code,
+          { signal: abortRef.current.signal },
+        );
+        status = polled.status;
+        preauthCode = polled.preauthCode;
+      } catch (pollErr) {
+        showSnackbar({
+          kind: 'warning',
+          title: 'Preauth created — status pending',
+          subtitle: extractHieErrorMessage(
+            pollErr,
+            'Could not confirm SHA status yet. Check the Preauthorizations Status tab.',
+          ),
+        });
+      }
 
       if (preauthCode) {
         storePreauthCode(tokenForPreauth, intervention.code, preauthCode);
@@ -1583,7 +1757,16 @@ const PreauthForm: React.FC<PreauthFormProps> = ({
           <div>
             <h4>{t('raisePreauth', 'Raise preauth')}</h4>
             <p className={styles.muted}>
-              {patientName} · {intervention.code} · {billableService}
+              {[
+                patientName || crNo || null,
+                interventionCode || null,
+                billableService &&
+                billableService.toUpperCase() !== interventionCode.toUpperCase()
+                  ? billableService
+                  : null,
+              ]
+                .filter(Boolean)
+                .join(' · ')}
             </p>
           </div>
           <Tag type={isElective ? 'magenta' : 'blue'} size="md">
@@ -1821,7 +2004,7 @@ const PreauthForm: React.FC<PreauthFormProps> = ({
                     markDirty();
                     const item = (selectedItem as BillableServiceOption | null) ?? null;
                     setSelectedBillableService(item);
-                    const price = unitPriceFromBillableService(item, shaPaymentModeUuid);
+                    const price = unitPriceFromBillableService(item, shaPaymentModes);
                     setUnitPrice(price);
                     if (price) {
                       setCostPerSession((prev) => (prev.trim() ? prev : price));

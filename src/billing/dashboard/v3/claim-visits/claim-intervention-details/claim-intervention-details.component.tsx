@@ -1,5 +1,5 @@
-import React from 'react';
-import { ApplicableDocumentType, type PatientFacilityBillDetails, type VisitIntervention } from '../../types';
+import React, { useState } from 'react';
+import { type ClaimAttachment, type PatientFacilityBillDetails, type VisitIntervention } from '../../types';
 import {
   MenuButton,
   MenuItem,
@@ -11,7 +11,13 @@ import {
   TableRow,
   Tag,
 } from '@carbon/react';
-import { launchWorkspace2, showSnackbar, useSession } from '@openmrs/esm-framework';
+import { CheckmarkFilled, WarningAltFilled } from '@carbon/react/icons';
+import { showSnackbar, useSession } from '@openmrs/esm-framework';
+import { launchWorkspaceReturningToCurrent } from '../../../../../shared/utils/workspace-window';
+import { useInvalidateProviderClaimPreview } from '../../../../billing-claims.resource';
+import { requiredDocumentsFor } from './required-documents';
+import AttachmentPreviewModal from '../claim-documents/attachment-preview.modal';
+import styles from './claim-intervention-details.component.scss';
 
 import { invalidatePreauthPreview, parseDocTypes, readSpecialtyFlags } from '../../../v2/preauth/preauth.resource';
 import { resolvePatientUuidFromCr } from '../../preauth/preauth.resource';
@@ -32,6 +38,11 @@ interface claimInterventionDetailsProps {
   onSwitchSuccess?: () => void;
   billingDate: string;
   hasDeathReportingFormEncounter?: boolean;
+  lineItems?: PatientFacilityBillDetails[];
+  /** Attachments already on the claim, to tell attached documents from missing ones. */
+  claimAttachments?: ClaimAttachment[];
+  /** Whether the claim still takes documents (draft, or sent back for documents). */
+  canEditDocuments?: boolean;
 }
 
 const isActiveIntervention = (iv: VisitIntervention) => (iv.workflow_state ?? '').toUpperCase() === 'ACTIVE';
@@ -45,9 +56,14 @@ const ClaimInterventionDetails: React.FC<claimInterventionDetailsProps> = ({
   canSwitchIntervention = false,
   onSwitchSuccess,
   billingDate,
-  hasDeathReportingFormEncounter
+  hasDeathReportingFormEncounter,
+  lineItems,
+  claimAttachments = [],
+  canEditDocuments = false,
 }) => {
   const session = useSession();
+  const [preview, setPreview] = useState<{ attachments: ClaimAttachment[]; index: number } | null>(null);
+  const invalidateProviderClaimPreview = useInvalidateProviderClaimPreview();
   const locationUuid = session?.sessionLocation?.uuid;
   const { preview: preauthPreview } = usePreauthPreview(consentToken, locationUuid);
 
@@ -56,20 +72,25 @@ const ClaimInterventionDetails: React.FC<claimInterventionDetailsProps> = ({
   }
 
   const handleAddAttachment = (ci: any) => {
-    launchWorkspace2('upload-intervention-attachments-workspace', {
+    launchWorkspaceReturningToCurrent('upload-intervention-attachments-workspace', {
       consentToken: consentToken,
       claimInterventions: ci,
-      bill: patientBillDetails,
+      bill: lineItems,
+      claimAttachments,
+      onAttached: invalidateProviderClaimPreview,
+      onRegenerate: () => handleGenerateAttachment(ci),
     });
   };
 
   const handleGenerateAttachment = (ci: any) => {
-    launchWorkspace2('generate-intervention-attachments-workspace', {
+    launchWorkspaceReturningToCurrent('generate-intervention-attachments-workspace', {
       consentToken: consentToken,
       claimInterventions: ci,
-      bill: patientBillDetails,
+      bill: lineItems,
       patientUuid: patientBillDetails?.patient_uuid,
       billingDate: billingDate,
+      claimAttachments,
+      onAttached: invalidateProviderClaimPreview,
     });
   };
 
@@ -99,7 +120,7 @@ const ClaimInterventionDetails: React.FC<claimInterventionDetailsProps> = ({
     if (!canSwitchFor(intervention)) {
       return;
     }
-    launchWorkspace2('switch-intervention-workspace', {
+    launchWorkspaceReturningToCurrent('switch-intervention-workspace', {
       consentToken: consentToken,
       currentInterventions: [intervention],
       patientId: patientBillDetails?.cr_no,
@@ -163,7 +184,7 @@ const ClaimInterventionDetails: React.FC<claimInterventionDetailsProps> = ({
     }
 
     // Fresh raise and failure-state resubmit both reopen the same preauth form.
-    launchWorkspace2('preauth-form-workspace', {
+    launchWorkspaceReturningToCurrent('preauth-form-workspace', {
       consentToken,
       patientUuid,
       locationUuid,
@@ -190,19 +211,6 @@ const ClaimInterventionDetails: React.FC<claimInterventionDetailsProps> = ({
       },
     });
   };
-  function formatDocuments(documentTypes: ApplicableDocumentType[]){
-    if(!documentTypes || documentTypes.length === 0){
-       return;
-    }
-       return <>
-         <ul>
-            { documentTypes?.map((d)=>{
-          return <li>{d}</li>
-       })}
-         </ul>
-       </>  
-  }
-
   return (
     <>
       <Table size="sm">
@@ -217,17 +225,19 @@ const ClaimInterventionDetails: React.FC<claimInterventionDetailsProps> = ({
             <TableHeader>State</TableHeader>
             <TableHeader>Sub Benefit Code</TableHeader>
             <TableHeader>Fund</TableHeader>
-            <TableHeader>Applicable Documents</TableHeader>
+            <TableHeader>Required Documents</TableHeader>
             <TableHeader>Attachments</TableHeader>
             <TableHeader>Actions</TableHeader>
           </TableRow>
         </TableHead>
         <TableBody>
           {claimInterventions &&
-            claimInterventions.map((ci,index) => {
+            claimInterventions.map((ci, index) => {
               const canSwitch = canSwitchFor(ci);
               const canRaise = canRaisePreauthFor(ci);
-              const hasAttachments = (ci.applicable_document_types ?? []).length > 0 || hasDeathReportingFormEncounter;
+              const docs = requiredDocumentsFor(ci, claimAttachments, hasDeathReportingFormEncounter);
+              const missingCount = docs.filter((doc) => !doc.attached).length;
+              const needsDocuments = isActiveIntervention(ci) && missingCount > 0;
               return (
                 <TableRow key={ci.id}>
                   <TableCell>{index + 1}</TableCell>
@@ -239,21 +249,82 @@ const ClaimInterventionDetails: React.FC<claimInterventionDetailsProps> = ({
                   <TableCell>{ci.workflow_state}</TableCell>
                   <TableCell>{ci.sub_benefit_code}</TableCell>
                   <TableCell>{ci.intervention_fund}</TableCell>
-                  <TableCell>{formatDocuments(ci.applicable_document_types)}</TableCell>
                   <TableCell>
-                    {hasAttachments ? (
-                      <MenuButton label="Attachments" kind="ghost" size="sm">
-                        <MenuItem label="Generate" onClick={() => handleGenerateAttachment(ci)} />
-                        <MenuItem label="Upload" onClick={() => handleAddAttachment(ci)} />
-                      </MenuButton>
+                    {docs.length > 0 ? (
+                      <ul className={styles.docList}>
+                        {docs.map((doc) => (
+                          <li
+                            key={doc.docType}
+                            className={doc.attached ? styles.docAttached : styles.docMissing}
+                            title={doc.attached ? `${doc.label} attached` : `${doc.label} not attached yet`}
+                          >
+                            {doc.attached ? <CheckmarkFilled size={14} /> : <WarningAltFilled size={14} />}
+                            {doc.attachment?.data ? (
+                              <button
+                                type="button"
+                                className={styles.docLink}
+                                title={`Preview ${doc.label}`}
+                                onClick={() => {
+                                  const attached = docs.flatMap((d) => (d.attachment?.data ? [d.attachment] : []));
+                                  setPreview({ attachments: attached, index: attached.indexOf(doc.attachment) });
+                                }}
+                              >
+                                {doc.label}
+                              </button>
+                            ) : (
+                              <span>{doc.label}</span>
+                            )}
+                          </li>
+                        ))}
+                      </ul>
                     ) : (
-                      <Tag type="gray">Not Required</Tag>
+                      <Tag type="gray" size="sm">
+                        None
+                      </Tag>
+                    )}
+                  </TableCell>
+                  <TableCell>
+                    {docs.length > 0 ? (
+                      <div className={styles.attachCell}>
+                        <Tag size="sm" type={missingCount === 0 ? 'green' : 'red'}>
+                          {missingCount === 0
+                            ? `All ${docs.length} attached`
+                            : `${missingCount} of ${docs.length} missing`}
+                        </Tag>
+                        {canEditDocuments ? (
+                          // All attached: still a real (outlined) button, since a draft's documents can
+                          // be changed; the menu says what each option does to them.
+                          <MenuButton
+                            label={needsDocuments ? 'Attach documents' : 'Update documents'}
+                            kind={needsDocuments ? 'primary' : 'tertiary'}
+                            size="sm"
+                            className={styles.attachMenu}
+                          >
+                            <MenuItem
+                              label={needsDocuments ? 'Generate from EMR' : 'Regenerate from EMR'}
+                              onClick={() => handleGenerateAttachment(ci)}
+                            />
+                            <MenuItem
+                              label={needsDocuments ? 'Upload file' : 'Change uploaded file'}
+                              onClick={() => handleAddAttachment(ci)}
+                            />
+                          </MenuButton>
+                        ) : null}
+                      </div>
+                    ) : (
+                      <Tag type="gray" size="sm">
+                        Not required
+                      </Tag>
                     )}
                   </TableCell>
                   <TableCell>
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '0.15rem', padding: '0.15rem' }}>
-                      <Tag type='outline' disabled={!canRaise} onClick={() => void handleRaisePreauth(ci)}>{raisePreauthLabel(ci)}</Tag>
-                      <Tag type='outline' disabled={!canSwitch} onClick={() => handleSwitchIntervention(ci)}>Switch intervention</Tag>
+                      <Tag type="outline" disabled={!canRaise} onClick={() => void handleRaisePreauth(ci)}>
+                        {raisePreauthLabel(ci)}
+                      </Tag>
+                      <Tag type="outline" disabled={!canSwitch} onClick={() => handleSwitchIntervention(ci)}>
+                        Switch intervention
+                      </Tag>
                     </div>
                   </TableCell>
                 </TableRow>
@@ -261,6 +332,11 @@ const ClaimInterventionDetails: React.FC<claimInterventionDetailsProps> = ({
             })}
         </TableBody>
       </Table>
+      <AttachmentPreviewModal
+        attachments={preview?.attachments ?? []}
+        index={preview ? preview.index : null}
+        onIndexChange={(index) => setPreview((current) => (index === null || !current ? null : { ...current, index }))}
+      />
     </>
   );
 };

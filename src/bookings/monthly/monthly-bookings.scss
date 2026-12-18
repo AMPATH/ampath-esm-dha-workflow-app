@@ -1,0 +1,294 @@
+@use '@carbon/layout';
+@use '@carbon/type';
+@use '@carbon/colors';
+@use '@openmrs/esm-styleguide/src/vars' as *;
+@use '../../shared/styles/brand';
+
+.monthlyLayout {
+  @include brand.carbon-tokens;
+
+  display: flex;
+  flex-direction: column;
+  row-gap: layout.$spacing-05;
+}
+
+/* "December 2026" between the arrows: a boxed read-only field, same height as the buttons */
+.monthBox {
+  @include type.type-style('body-compact-01');
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 12rem;
+  height: 2.5rem;
+  border: 1px solid $ui-04;
+  background-color: $ui-02;
+  color: $ui-05;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+/* Small filter row: the month box matches the 2rem buttons */
+.compactMonth {
+  height: 2rem;
+}
+
+/* ---------- Calendar ---------- */
+.calendar {
+  background-color: $ui-02;
+  border: 1px solid $ui-03;
+}
+
+.calendarHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: layout.$spacing-03 layout.$spacing-05;
+  padding: layout.$spacing-04 layout.$spacing-05;
+  border-bottom: 1px solid $ui-03;
+}
+
+.calendarTitle {
+  @include type.type-style('heading-compact-02');
+  margin: 0;
+  color: $ui-05;
+}
+
+/* Month totals double as the colour key */
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: layout.$spacing-02 layout.$spacing-05;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.legendItem {
+  @include type.type-style('body-compact-01');
+  display: inline-flex;
+  align-items: center;
+  column-gap: layout.$spacing-02;
+  color: $text-02;
+
+  strong {
+    color: $ui-05;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+.dot {
+  width: 0.625rem;
+  height: 0.625rem;
+  border-radius: 50%;
+}
+
+.gridScroll {
+  overflow-x: auto;
+}
+
+.grid {
+  display: flex;
+  flex-direction: column;
+}
+
+.weekdays,
+.days {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+}
+
+.weekday {
+  @include type.type-style('label-01');
+  padding: layout.$spacing-03;
+  border-bottom: 1px solid $ui-03;
+  background-color: $ui-01;
+  color: $text-02;
+  font-weight: 600;
+  text-align: center;
+  text-transform: uppercase;
+}
+
+.day {
+  display: flex;
+  flex-direction: column;
+  row-gap: layout.$spacing-02;
+  min-height: 6.5rem;
+  min-width: 0;
+  padding: layout.$spacing-03;
+  border-right: 1px solid $ui-03;
+  border-bottom: 1px solid $ui-03;
+
+  &:nth-child(7n) {
+    border-right: 0;
+  }
+}
+
+.weekend {
+  background-color: #fafafa;
+}
+
+.outside {
+  background-color: $ui-01;
+
+  .dayNumber {
+    color: $ui-04;
+  }
+}
+
+.dayNumber {
+  @include type.type-style('label-01');
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.5rem;
+  height: 1.5rem;
+  color: $ui-05;
+  font-weight: 600;
+}
+
+/* Today: tinted cell with a brand outline, number in a filled circle and a "Today" tag */
+.today {
+  position: relative;
+  background-color: brand.$brand-tint-10;
+  box-shadow: inset 0 0 0 2px brand.$brand;
+
+  .dayNumber {
+    border-radius: 50%;
+    background-color: brand.$brand;
+    color: $ui-02;
+  }
+
+  &::after {
+    @include type.type-style('label-01');
+    content: 'Today';
+    position: absolute;
+    top: layout.$spacing-03;
+    right: layout.$spacing-03;
+    color: brand.$brand-dark;
+    font-weight: 600;
+  }
+}
+
+/* Loading: grey pills the size of the real counts */
+.pillSkeleton {
+  width: 100%;
+  height: 1.375rem;
+}
+
+.pillSkeletonShort {
+  width: 70%;
+}
+
+.legendSkeleton {
+  display: inline-block;
+  width: 2rem;
+  height: 0.875rem;
+  vertical-align: middle;
+}
+
+.counts {
+  display: flex;
+  flex-direction: column;
+  row-gap: 3px;
+}
+
+/* A count: coloured pill, label left, number right; opens that day's list */
+.count {
+  @include type.type-style('label-01');
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  column-gap: layout.$spacing-02;
+  width: 100%;
+  min-height: 1.375rem;
+  padding: 0 layout.$spacing-03;
+  border: 0;
+  cursor: pointer;
+  text-align: left;
+
+  &:hover {
+    filter: brightness(0.95);
+    text-decoration: underline;
+  }
+
+  &:focus-visible {
+    outline: 2px solid brand.$brand;
+    outline-offset: 1px;
+  }
+}
+
+.countLabel {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.countValue {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Old POC colours: Appointments blue · Visits green · Not returned yellow */
+.blue {
+  background-color: colors.$blue-10;
+  color: colors.$blue-70;
+
+  &.dot {
+    background-color: colors.$blue-60;
+  }
+}
+
+.green {
+  background-color: colors.$green-10;
+  color: colors.$green-70;
+
+  &.dot {
+    background-color: colors.$green-50;
+  }
+}
+
+.yellow {
+  background-color: colors.$yellow-20;
+  color: #684e00;
+
+  &.dot {
+    background-color: colors.$yellow-30;
+  }
+}
+
+.hint {
+  @include type.type-style('label-01');
+  margin: 0;
+  padding: layout.$spacing-03 layout.$spacing-05;
+  color: $text-02;
+}
+
+/* Phones: the calendar keeps its desktop look at a readable width and scrolls sideways;
+   the heading, totals and hint stay in place */
+@media (max-width: 42rem) {
+  .monthBox {
+    flex: 1 1 auto;
+    width: auto;
+  }
+
+  .grid {
+    min-width: 63rem; /* 9rem a day: full "Appointments 34" labels */
+  }
+
+  .day {
+    min-height: 5.5rem;
+  }
+
+  .calendarHead {
+    padding: layout.$spacing-04;
+  }
+}
+
+/* The Daily message sits inside the full-width tab band, hence its page-gutter margin; here it
+   lines up with the panel above instead. */
+.message {
+  margin: 0;
+}

@@ -1,7 +1,5 @@
 import React, { forwardRef } from 'react';
-import { type VisitIntervention } from '../../types';
 import styles from './invoice.scss';
-import { useSession } from '@openmrs/esm-framework';
 
 interface InvoiceComponentProps {
   bill?: any;
@@ -22,8 +20,6 @@ function formatDate(value?: string) {
 }
 
 const InvoiceComponent = forwardRef<HTMLDivElement, InvoiceComponentProps>(({ bill }, ref) => {
-  const session = useSession();
-  const locationUuid = session?.sessionLocation?.uuid;
   if (!bill) {
     return (
       <div ref={ref} className={styles.invRoot}>

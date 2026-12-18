@@ -1,10 +1,10 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { DataTableSkeleton } from '@carbon/react';
 import { type BedLayout, type FacilityAdmissionRequest } from '../../../../admissions/types';
 import { fetchFacilityAdmissionRequests, getAdmittedPatientsData } from '../../../../admissions/admissions.resource';
 import AdmissionsRequestList from '../../../../admissions/admission-request-list/admission-request-list';
 import EmptyState from '../shared/empty-state.component';
 import styles from '../facility-bills/facility-bills.component.scss';
+import TableSkeleton from '../shared/table-skeleton.component';
 
 interface AdmissionRequestsTabProps {
   locationUuid: string;
@@ -54,24 +54,19 @@ const AdmissionRequestsTab: React.FC<AdmissionRequestsTabProps> = ({ locationUui
   }, [load]);
 
   if (loading) {
-    return (
-      <div className={styles.panel}>
-        <div className={styles.tableCard}>
-          <DataTableSkeleton role="progressbar" showHeader={false} showToolbar={false} />
-        </div>
-      </div>
-    );
+    return <TableSkeleton columns={6} />;
+  }
+
+  // Empty: the box stands on its own, like the other tabs, not inside the list's panel
+  if (!admissionRequests.length) {
+    return <EmptyState message="No admission requests" hint="Requests to admit a patient appear here." />;
   }
 
   return (
     <div className={styles.panel}>
-      {admissionRequests.length ? (
-        // `refresh` is how the list reloads after admitting or cancelling one, so it is
-        // wired to the same fetch rather than to a no-op.
-        <AdmissionsRequestList admissionRequests={admissionRequests} bedLayouts={bedLayouts} refresh={load} />
-      ) : (
-        <EmptyState message="No admission requests at this facility." />
-      )}
+      {/* `refresh` is how the list reloads after admitting or cancelling one, so it is
+          wired to the same fetch rather than to a no-op. */}
+      
     </div>
   );
 };

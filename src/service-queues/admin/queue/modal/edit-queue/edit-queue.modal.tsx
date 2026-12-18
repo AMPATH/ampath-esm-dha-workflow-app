@@ -6,6 +6,7 @@ import { QUEUE_SERVICE_UUIDS } from '../../../../../shared/constants/concepts';
 import { showSnackbar, useSession } from '@openmrs/esm-framework';
 import { editQueue } from '../../../../service-queues.resource';
 
+import modalStyles from '../../../../../shared/ui/modal-standard/modal-standard.scss';
 interface EditQueueModalProps {
   open: boolean;
   queue: Queue;
@@ -83,6 +84,7 @@ const EditQueueModal: React.FC<EditQueueModalProps> = ({ open, queue, onModalClo
   return (
     <>
       <Modal
+        className={modalStyles.standardModal}
         open={open}
         size="md"
         onSecondarySubmit={() => onModalClose()}
@@ -172,10 +174,10 @@ const EditQueueModal: React.FC<EditQueueModalProps> = ({ open, queue, onModalClo
                     <SelectItem value={QUEUE_SERVICE_UUIDS.ICU_CONSULTATION_SERVICE_UUID} text="ICU Consultation" />
                     <SelectItem value={QUEUE_SERVICE_UUIDS.HDU_TRIAGE_SERVICE_UUID} text="HDU Triage" />
                     <SelectItem value={QUEUE_SERVICE_UUIDS.HDU_CONSULTATION_SERVICE_UUID} text="HDU Consultation" />
-                    <SelectItem value={QUEUE_SERVICE_UUIDS.NICU_NBU_TRIAGE_SERVICE_UUID} text="NICU/NBU Triage" />
+                    <SelectItem value={QUEUE_SERVICE_UUIDS.NICU_NBU_TRIAGE_SERVICE_UUID} text="NICU Triage" />
                     <SelectItem
                       value={QUEUE_SERVICE_UUIDS.NICU_NBU_CONSULTATION_SERVICE_UUID}
-                      text="NICU/NBU Consultation"
+                      text="NICU Consultation"
                     />
                     <SelectItem value={QUEUE_SERVICE_UUIDS.PICU_TRIAGE_SERVICE_UUID} text="PICU Triage" />
                     <SelectItem value={QUEUE_SERVICE_UUIDS.PICU_CONSULTATION_SERVICE_UUID} text="PICU Consultation" />

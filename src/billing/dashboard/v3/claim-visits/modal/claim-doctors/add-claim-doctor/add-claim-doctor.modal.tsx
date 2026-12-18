@@ -1,7 +1,8 @@
 import React from 'react';
-import styles from './add-claim-doctor.modal.scss';
-import { Button, Modal, ModalBody, TextInput } from '@carbon/react';
+import { Button, TextInput } from '@carbon/react';
 import { type ClaimDoctor } from '../../../../types';
+import ConfirmModal from '../../../../../../../shared/ui/confirm-modal/confirm-modal.component';
+import styles from './add-claim-doctor.modal.scss';
 
 interface claimInvoiceLinesModalProps {
   open: boolean;
@@ -9,41 +10,34 @@ interface claimInvoiceLinesModalProps {
   claimDoctors: ClaimDoctor[];
   consentToken: string;
 }
-const AddClaimDoctorModal: React.FC<claimInvoiceLinesModalProps> = ({ open, handleClose, claimDoctors, consentToken }) => {
-  function handleDoctorChange(natId: string){
-  }
-  function handleDoctorSearch(){
 
-  }
+// Search and Add are not wired to the server yet: they do nothing, as before.
+const AddClaimDoctorModal: React.FC<claimInvoiceLinesModalProps> = ({ open, handleClose }) => {
+  function handleDoctorChange(natId: string) {}
+  function handleDoctorSearch() {}
+
   return (
-    <>
-        <Modal
-          modalHeading="Add Claim Doctor"
-          open={open}
-          size="md"
-          onSecondarySubmit={() => {}}
-          onRequestClose={handleClose}
-          onRequestSubmit={() => {}}
-          primaryButtonText="Add"
-          secondaryButtonText="Close"
-        >
-          <ModalBody>
-           <div className={styles.addClaimDoctorModalLayout}>
-            <div className={styles.addClaimDoctorlRow}>
-              <TextInput
-                id="doctor-national-id"
-                labelText="Doctor National ID"
-                type='number'
-                onChange={(e)=>handleDoctorChange(e.target?.value ?? '')}
-              />
-            </div>
-            <div className={styles.addClaimDoctorlRow}>
-                <Button onClick={handleDoctorSearch}>Search</Button>
-            </div>
-            </div>
-          </ModalBody>
-        </Modal>
-    </>
+    <ConfirmModal
+      open={open}
+      label="SHA claim"
+      title="Add doctor"
+      confirmText="Add"
+      onConfirm={() => {}}
+      onCancel={handleClose}
+    >
+      <div className={styles.searchRow}>
+        <TextInput
+          id="doctor-national-id"
+          labelText="Doctor's national ID"
+          type="number"
+          onChange={(e) => handleDoctorChange(e.target?.value ?? '')}
+        />
+        <Button kind="tertiary" size="md" onClick={handleDoctorSearch}>
+          Search
+        </Button>
+      </div>
+    </ConfirmModal>
   );
 };
+
 export default AddClaimDoctorModal;

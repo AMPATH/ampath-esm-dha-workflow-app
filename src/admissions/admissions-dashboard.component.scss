@@ -1,15 +1,123 @@
-.admissionsLayout{
-    display: flex;
-    flex-direction: column;
-    width: 100%;
-    row-gap: 10px;
-    padding: 2% 2%;
+@use '@carbon/layout';
+@use '@carbon/type';
+@use '@openmrs/esm-styleguide/src/vars' as *;
+@use '../shared/styles/page-layout' as page;
+@use '../shared/styles/tabbed-section';
+
+/* Same frame as the Triage page: header, overview bar + tiles, then an edge-to-edge tab band */
+.admissionsLayout {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  padding: page.$page-padding;
 }
 
-.statsSection{
-    display: flex;
-    flex-direction: row;
-    width: 100%;
-    column-gap: 15px;
-    margin-bottom: 15px;
+.overview {
+  display: flex;
+  flex-direction: column;
+  row-gap: layout.$spacing-05;
+  margin-bottom: layout.$spacing-05;
+}
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: layout.$spacing-03 layout.$spacing-04;
+}
+
+.titleGroup {
+  display: flex;
+  align-items: center;
+  gap: layout.$spacing-03;
+  min-width: 0;
+}
+
+.sectionTitle {
+  @include type.type-style('heading-compact-01');
+  margin: 0;
+  color: $text-02;
+}
+
+/* Same as the Triage tiles: the beds breakdown takes half, occupancy and requests share the rest */
+.statsSection {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr);
+  gap: layout.$spacing-05;
+}
+
+.aggregate {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+@media (max-width: 56rem) {
+  .statsSection {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .aggregate {
+    grid-column: 1 / -1;
+  }
+}
+
+.contentSection {
+  @include tabbed-section.section;
+  @include tabbed-section.full-bleed;
+}
+
+.tabCount {
+  @include tabbed-section.tab-count;
+}
+
+/* Each list sits inside the band with the page gutter, bordered and scrollable like the queue table */
+.tablePanel {
+  margin: layout.$spacing-05 page.$page-gutter 0;
+  overflow-x: auto;
+  border: 1px solid $ui-03;
+}
+
+/* First load: a tab-shaped bar and table rows where the tabs will be */
+.tabSkeleton {
+  display: flex;
+  align-items: center;
+  height: 2.5rem;
+  padding: 0 layout.$spacing-05;
+  background-color: $ui-02;
+  border-top: 2px solid $ui-03;
+}
+
+.tabSkeletonText {
+  width: 12rem !important;
+  margin: 0 !important;
+}
+
+.tablePanel :global(.cds--data-table-container) {
+  padding-top: 0;
+}
+
+/* Phones: keep each row on one line and let the list scroll sideways inside its border,
+   rather than squeezing dates and names into tall wrapped cells */
+@media (max-width: 42rem) {
+  .tablePanel :global(.cds--data-table) {
+    th,
+    td {
+      white-space: nowrap;
+    }
+  }
+}
+
+/* Row action menus (⋮): wide enough for the longest item ("Fill General Discharge…").
+   Global because Carbon renders the menu outside the table. */
+:global(.cds--overflow-menu-options.admissions-action-menu) {
+  inline-size: max-content;
+  min-inline-size: 10rem;
+  max-inline-size: 20rem;
+
+  /* Carbon caps each item at 11.25rem, which held the menu at that width too */
+  :global(.cds--overflow-menu-options__btn) {
+    max-inline-size: none;
+  }
 }

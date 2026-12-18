@@ -87,7 +87,7 @@ const GeneralDischargeSummary = forwardRef<HTMLDivElement, GeneralDischargeSumma
   ({ summary = DEMO_SUMMARY, patientUuid }, ref) => {
     const s = summary;
     const [dischargeSummary, setDischargeSummary] = useState<VisitSummaryResponse>();
-    const [vitals, setVitals] = useState<VitalReading[]>();
+    const [, setVitals] = useState<VitalReading[]>();
     const session = useSession();
     const locationUuid = session?.sessionLocation?.uuid;
     const locationName = session?.sessionLocation?.display;

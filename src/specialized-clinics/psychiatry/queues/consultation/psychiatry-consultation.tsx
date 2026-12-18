@@ -7,7 +7,12 @@ const PsychiatryConsultation: React.FC<PsychiatryConsultationProps> = () => {
   return (
     <>
       <div>
-        <ServiceQueueComponent serviceTypeUuid={QUEUE_SERVICE_UUIDS.PSYCHIATRY_CONSULTATION_SERVICE_UUID} title="Psychiatry Consultation" />
+        <ServiceQueueComponent
+          serviceTypeUuid={QUEUE_SERVICE_UUIDS.PSYCHIATRY_CONSULTATION_SERVICE_UUID}
+          title="Psychiatry Consultation"
+          showTitle={false}
+          fullBleed
+        />
       </div>
     </>
   );

@@ -6,9 +6,6 @@ import {
   FileUploaderItem,
   FormLabel,
   InlineLoading,
-  Modal,
-  ProgressIndicator,
-  ProgressStep,
   RadioButton,
   RadioButtonGroup,
   Table,
@@ -21,24 +18,23 @@ import {
 } from '@carbon/react';
 import {
   ArrowRight,
-  CheckboxCheckedFilled,
-  CheckmarkOutline,
+  CheckmarkFilled,
   CloudUpload,
-  Close,
-  // FingerprintRecognition,
+  Hospital,
   Information,
   PendingFilled,
   Renew,
-  // ScanDisabled,
   WarningAltFilled,
 } from '@carbon/react/icons';
 import { type Patient, showSnackbar } from '@openmrs/esm-framework';
+import { FooterActions, FooterSlotContext } from './footer-actions';
+import ConfirmModal from '../../shared/ui/confirm-modal/confirm-modal.component';
 import styles from './workflow-drawer.component.scss';
 import { type HieClient, type RequestCustomOtpDto, type Scheme } from '../types';
 import { getClientEligibityStatus } from '../../shared/services/eligibility.resource';
-import { maskCrNumber, maskExceptFirstAndLast } from '../utils/mask-data';
+import { isActiveScheme } from '../insurance-payment-mode.util';
+import { maskCrNumber } from '../utils/mask-data';
 import OtpVerificationStep from './otp-verification-step.component';
-import EmrCompare from './emr-compare.component';
 import EmrCreatePreview from './emr-create-preview.component';
 import {
   // getBiometricCaptureUrl,
@@ -61,11 +57,10 @@ type Phase =
   // | 'biometric-not-setup'
   'otp-gate' | 'whitelist-request' | 'whitelist-pending' | 'otp' | 'consent' | 'visit';
 
-type Method = 'cash' | 'insurance';
+type Method = 'cash' | 'mobile-money' | 'insurance';
 
 type RequiredField = 'visitType' | 'room' | 'insurance';
 
-const STEPS = ['Verify & consent', 'Start visit'];
 // Retained for the commented biometric/OTP whitelist workflow below.
 const BIOMETRIC_MAX_ATTEMPTS = 3;
 
@@ -83,10 +78,6 @@ const OTP_EXPIRY_SECONDS = 300; // 5 minutes
 // Where the patient is sent first, and the rooms available for each category.
 const PATIENT_CATEGORIES = ['Triage', 'Walk-in', 'CCC'];
 const WALK_IN_ROOMS = [];
-
-// Payment modes that are direct payment (not insurance schemes) — excluded from
-// the insurance-scheme list.
-const NON_INSURANCE_PAYMENT_MODES = /cash|mpesa|m-pesa|waiver/i;
 
 // OpenMRS visit types (searchable).
 const VISIT_TYPE_OPTIONS = ['Outpatient', 'Inpatient', 'Emergency'];
@@ -169,18 +160,7 @@ const WHITELIST_REASONS = [
   'Other',
 ];
 
-const phaseToIndex: Record<Phase, number> = {
-  // biometric: 0,
-  // 'biometric-not-setup': 0,
-  'otp-gate': 0,
-  'whitelist-request': 0,
-  'whitelist-pending': 0,
-  otp: 0,
-  consent: 0,
-  visit: 1,
-};
-
-interface WorkflowDrawerProps {
+export interface WorkflowDrawerProps {
   open: boolean;
   client?: HieClient;
   clientType?: string;
@@ -191,6 +171,11 @@ interface WorkflowDrawerProps {
   amrsPatient?: Patient | null;
   amrsChecked?: boolean;
   syncingAmrs?: boolean;
+  /** A create-in-EMR request is running. */
+  creatingAmrs?: boolean;
+  /** The EMR lookup failed; the panel offers a retry instead of a result. */
+  amrsLookupFailed?: boolean;
+  onRetryAmrsLookup?: () => void;
   onCreatePatient?: () => void;
   onSyncPatient?: () => void;
   onClose: () => void;
@@ -219,6 +204,9 @@ const WorkflowDrawer: React.FC<WorkflowDrawerProps> = ({
   amrsPatient,
   amrsChecked,
   syncingAmrs,
+  creatingAmrs,
+  amrsLookupFailed,
+  onRetryAmrsLookup,
   onCreatePatient,
   onSyncPatient,
   onClose,
@@ -226,12 +214,13 @@ const WorkflowDrawer: React.FC<WorkflowDrawerProps> = ({
 }) => {
   const [phase, setPhase] = useState<Phase>('otp');
   const [pendingEmrAction, setPendingEmrAction] = useState<'create' | 'sync' | null>(null);
-  const [isOtpWhitelisted, setIsOtpWhitelisted] = useState(false);
+  const [, setIsOtpWhitelisted] = useState(false);
   const [consent, setConsent] = useState(false);
+  const [otpSkipped, setOtpSkipped] = useState(false);
   // const [launchingBiometric, setLaunchingBiometric] = useState(false);
   // const [biometricUrl, setBiometricUrl] = useState<string | null>(null);
   // Retained for the commented biometric/OTP whitelist workflow below.
-  const [failCount, setFailCount] = useState(0);
+  const [failCount] = useState(0);
   const [checkingWhitelist, setCheckingWhitelist] = useState(false);
   const [submittingWhitelist, setSubmittingWhitelist] = useState(false);
   const [showWhitelistForm, setShowWhitelistForm] = useState(false);
@@ -250,10 +239,9 @@ const WorkflowDrawer: React.FC<WorkflowDrawerProps> = ({
   // Maps each triage room label to its service-queue uuid, needed to enqueue the patient.
   const [triageQueueByRoom, setTriageQueueByRoom] = useState<Record<string, string>>({});
   const [loadingRooms, setLoadingRooms] = useState(false);
-  const [insuranceSchemes, setInsuranceSchemes] = useState<string[]>([]);
-  const [loadingSchemes, setLoadingSchemes] = useState(false);
   const [hasCashPoint, setHasCashPoint] = useState<boolean | null>(null);
   const [hasCashMode, setHasCashMode] = useState<boolean | null>(null);
+  const [hasMobileMoneyMode, setHasMobileMoneyMode] = useState<boolean | null>(null);
   const [schemes, setSchemes] = useState<Scheme[]>([]);
   const [loadingEligibility, setLoadingEligibility] = useState(false);
   const [eligibilityChecked, setEligibilityChecked] = useState(false);
@@ -269,6 +257,8 @@ const WorkflowDrawer: React.FC<WorkflowDrawerProps> = ({
   const [emergencyForm, setEmergencyForm] = useState<EmergencyFormData>();
   const [emergencyFormValid, setEmergencyFormValid] = useState(false);
   const [startingVisit, setStartingVisit] = useState(false);
+  const [footerSlot, setFooterSlot] = useState<HTMLDivElement | null>(null);
+  const drawerRef = useRef<HTMLDivElement>(null);
   const markTouched = (field: RequiredField) => () =>
     setTouched((prev) => (prev[field] ? prev : { ...prev, [field]: true }));
 
@@ -278,6 +268,7 @@ const WorkflowDrawer: React.FC<WorkflowDrawerProps> = ({
       setPendingEmrAction(null);
       setIsOtpWhitelisted(false);
       setConsent(false);
+      setOtpSkipped(false);
       // setLaunchingBiometric(false);
       // setBiometricUrl(null);
       // setFailCount(0);
@@ -294,9 +285,9 @@ const WorkflowDrawer: React.FC<WorkflowDrawerProps> = ({
       setInsuranceError('');
       setTriageRooms([]);
       setTriageQueueByRoom({});
-      setInsuranceSchemes([]);
       setHasCashPoint(null);
       setHasCashMode(null);
+      setHasMobileMoneyMode(null);
       setEligibilityChecked(false);
       setTouched({ visitType: false, room: false, insurance: false });
       setStartingVisit(false);
@@ -420,13 +411,12 @@ const WorkflowDrawer: React.FC<WorkflowDrawerProps> = ({
 
   // Payment modes are global; cash points are what's tied to a location. So we
   // (1) check the logged-in location has a cash point (can it collect payment),
-  // and (2) load the global insurance schemes for the dropdown.
+  // and (2) whether direct payment modes are configured on the backend.
   useEffect(() => {
     if (!open || !locationUuid) {
       return;
     }
     let active = true;
-    setLoadingSchemes(true);
     Promise.all([fetchCashPoints(), fetchPaymentModes()])
       .then(([cashPoints, modes]) => {
         if (!active) {
@@ -435,13 +425,8 @@ const WorkflowDrawer: React.FC<WorkflowDrawerProps> = ({
         const facilityCashPoints = (cashPoints ?? []).filter((cp) => !cp.retired && cp.location?.uuid === locationUuid);
         setHasCashPoint(facilityCashPoints.length > 0);
 
-        // Whether a "cash" payment mode is configured on the backend.
         setHasCashMode((modes ?? []).some((m) => !m.retired && /cash/i.test(m.name ?? '')));
-
-        const schemes = (modes ?? [])
-          .filter((m) => !m.retired && m.name && !NON_INSURANCE_PAYMENT_MODES.test(m.name))
-          .map((m) => decodeHtmlEntities(m.name));
-        setInsuranceSchemes(Array.from(new Set(schemes)));
+        setHasMobileMoneyMode((modes ?? []).some((m) => !m.retired && /mobile[\s-]?money|m-?pesa/i.test(m.name ?? '')));
       })
       .catch((err) => {
         if (active) {
@@ -450,11 +435,6 @@ const WorkflowDrawer: React.FC<WorkflowDrawerProps> = ({
             title: 'Couldn’t load payment options',
             subtitle: getReadableErrorMessage(err, 'Please try again.'),
           });
-        }
-      })
-      .finally(() => {
-        if (active) {
-          setLoadingSchemes(false);
         }
       });
     return () => {
@@ -509,69 +489,16 @@ const WorkflowDrawer: React.FC<WorkflowDrawerProps> = ({
     return null;
   }
 
-  const fullName = `${client.first_name} ${maskExceptFirstAndLast(client.middle_name)} ${maskExceptFirstAndLast(
-    client.last_name,
-  )}`;
-
-  // Selected person shown as a patient header: initials avatar (colour-coded by
-  // type) + name and type on one line, CR number on a subtle second line.
-  const isPrincipal = clientType === 'Principal';
-  const initials = `${client.first_name?.[0] ?? ''}${client.last_name?.[0] ?? ''}`.toUpperCase();
-  const clientStrip = (
-    <div className={styles.patientStrip}>
-      <span className={`${styles.patientAvatar} ${isPrincipal ? styles.avatarPrincipal : styles.avatarDependant}`}>
-        {initials}
-      </span>
-      <div className={styles.patientInfo}>
-        <div className={styles.patientLine1}>
-          <span className={styles.patientName}>{fullName}</span>
-          {clientType ? (
-            <Tag type={isPrincipal ? 'blue' : 'teal'} size="sm">
-              {clientType}
-            </Tag>
-          ) : null}
-        </div>
-        <span className={styles.patientCr}>CR · {maskCrNumber(client.id)}</span>
-      </div>
-    </div>
-  );
-
-  // The single action button on the EMR status card. Clicking it opens a focused
-  // confirmation dialog (emrConfirmModal) rather than expanding the card inline.
-  const emrActionArea = (kind: 'create' | 'sync') => {
-    const handler = kind === 'create' ? onCreatePatient : onSyncPatient;
-    if (!handler) {
-      return null;
-    }
-    return kind === 'create' ? (
-      <Button kind="primary" size="sm" onClick={() => setPendingEmrAction('create')}>
-        Create in EMR
-      </Button>
-    ) : (
-      <Button
-        kind="tertiary"
-        size="sm"
-        renderIcon={Renew}
-        disabled={syncingAmrs}
-        onClick={() => setPendingEmrAction('sync')}
-      >
-        {syncingAmrs ? 'Syncing…' : 'Sync'}
-      </Button>
-    );
-  };
-
   // Focused confirmation dialog for the create / sync EMR actions.
   const emrConfirmModal = (
-    <Modal
+    <ConfirmModal
       open={pendingEmrAction !== null}
-      size="sm"
-      modalHeading={pendingEmrAction === 'create' ? 'Create patient in the EMR?' : 'Sync EMR record?'}
-      primaryButtonText={pendingEmrAction === 'create' ? 'Yes, create' : 'Yes, sync'}
-      secondaryButtonText="Cancel"
-      primaryButtonDisabled={syncingAmrs}
-      onRequestClose={() => setPendingEmrAction(null)}
-      onSecondarySubmit={() => setPendingEmrAction(null)}
-      onRequestSubmit={() => {
+      label="Client Registry → EMR"
+      title={pendingEmrAction === 'create' ? 'Create patient in the EMR?' : 'Sync EMR record?'}
+      confirmText={pendingEmrAction === 'create' ? 'Yes, create' : 'Yes, sync'}
+      confirmDisabled={!!syncingAmrs}
+      onCancel={() => setPendingEmrAction(null)}
+      onConfirm={() => {
         const action = pendingEmrAction;
         setPendingEmrAction(null);
         if (action === 'create') {
@@ -590,12 +517,42 @@ const WorkflowDrawer: React.FC<WorkflowDrawerProps> = ({
               client.id,
             )} will be updated with the latest registry details so their information is current before they are attended to.`}
       </p>
-    </Modal>
+    </ConfirmModal>
   );
 
   // Shows the EMR lookup result for the client and lets the user act on it:
   // create the patient in the EMR (not found) or sync an existing record (found).
-  const emrStatusCard = !amrsChecked ? null : amrsPatient ? (
+  // Until the lookup (or a create) has actually finished, say so: never show "not found, create it"
+  // while the answer is still on its way.
+  const emrBusy = (!amrsChecked && !amrsLookupFailed) || !!syncingAmrs || !!creatingAmrs;
+  const emrStatusCard = amrsLookupFailed ? (
+    <div className={`${styles.emrStatus} ${styles.emrStatusMissing}`} role="alert">
+      <span className={styles.emrStatusIcon}>
+        <WarningAltFilled size={20} />
+      </span>
+      <div className={styles.emrStatusBody}>
+        <span className={styles.emrStatusTitle}>Couldn&apos;t check the EMR</span>
+        <span className={styles.emrStatusText}>
+          We couldn&apos;t look up CR {maskCrNumber(client.id)}. Check the connection and try again.
+        </span>
+      </div>
+      <Button kind="tertiary" size="sm" renderIcon={Renew} onClick={() => onRetryAmrsLookup?.()}>
+        Try again
+      </Button>
+    </div>
+  ) : emrBusy ? (
+    <div className={`${styles.emrStatus} ${styles.emrStatusChecking}`} role="status" aria-live="polite">
+      <InlineLoading className={styles.emrStatusLoader} />
+      <div className={styles.emrStatusBody}>
+        <span className={styles.emrStatusTitle}>{creatingAmrs ? 'Creating the EMR record…' : 'Checking the EMR…'}</span>
+        <span className={styles.emrStatusText}>
+          {creatingAmrs
+            ? `Adding CR ${maskCrNumber(client.id)} to the EMR. This takes a few seconds.`
+            : `Looking for an existing record for CR ${maskCrNumber(client.id)}.`}
+        </span>
+      </div>
+    </div>
+  ) : amrsPatient ? (
     <div>
       {/* <div className={`${styles.emrStatus} ${styles.emrStatusFound}`}> */}
       {/* <span className={styles.emrStatusIcon}>
@@ -714,7 +671,32 @@ const WorkflowDrawer: React.FC<WorkflowDrawerProps> = ({
   const handleStartVisit = async () => {
     const usingInsurance = method === 'insurance';
 
-    if (!room || !visitType || (usingInsurance && !insurance)) {
+    // The button is always clickable; a click with something missing shows every field's
+    // message and takes the worker to the first problem instead of starting the visit.
+    const fieldsMissing = !room || !visitType || (usingInsurance && !insurance);
+    const paymentNotSetUp =
+      hasCashPoint === false ||
+      (method === 'cash' && hasCashMode === false) ||
+      (method === 'mobile-money' && hasMobileMoneyMode === false);
+    const emergencyIncomplete = visitType === 'Emergency' && !emergencyFormValid;
+
+    if (fieldsMissing || paymentNotSetUp || emergencyIncomplete) {
+      setTouched({ visitType: true, room: true, insurance: true });
+      if (emergencyIncomplete && !fieldsMissing) {
+        showSnackbar({
+          kind: 'error',
+          title: 'Complete the emergency details',
+          subtitle: 'Fill in the emergency fields before starting the visit.',
+        });
+      }
+      // After the messages render, bring the first problem into view.
+      requestAnimationFrame(() => {
+        const root = drawerRef.current;
+        const invalidInput = root?.querySelector<HTMLElement>('[data-invalid="true"] input');
+        const target = invalidInput ?? root?.querySelector<HTMLElement>(`.${styles.errorNote}`);
+        target?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+        invalidInput?.focus({ preventScroll: true });
+      });
       return;
     }
     setStartingVisit(true);
@@ -779,9 +761,6 @@ const WorkflowDrawer: React.FC<WorkflowDrawerProps> = ({
   const insuranceInvalidText =
     insuranceError || (method === 'insurance' && touched.insurance && !insurance ? 'Select an insurance scheme' : '');
 
-  // A scheme is active/eligible when its coverage status is '1'.
-  const isActiveScheme = (s: Scheme) => s.coverage?.status === '1';
-
   // Balance for the benefit line matching the current Visit type, picked from
   // the POMSF balance response fetched above — see pomsf-balance.util.ts for the
   // PMF-07/PMF-12 mapping and the rest of the gating rules.
@@ -800,22 +779,16 @@ const WorkflowDrawer: React.FC<WorkflowDrawerProps> = ({
   // has at least one active scheme.
   const shaActive = eligibleSchemes.length > 0;
 
-  // Insurance dropdown items. SHA carries its eligibility in the name and is not
-  // selectable unless the patient is eligible (has an active eligible scheme).
-  const insuranceItems = insuranceSchemes.map((name) => {
-    const isSha = /sha|shif|phc/i.test(name);
-    if (!isSha) {
-      return { id: name, label: name, isSha: false, eligible: true, disabled: false };
-    }
-    const suffix = loadingEligibility
-      ? ' · checking eligibility…'
-      : shaActive
-        ? ' · eligible'
-        : eligibilityChecked
-          ? ' · not eligible'
-          : ' · eligibility unknown';
-    return { id: name, label: `${name}${suffix}`, isSha: true, eligible: shaActive, disabled: !shaActive };
-  });
+  // Insurance dropdown items include only active names returned by the eligibility request.
+  const insuranceItems = eligibleSchemes
+    .filter((scheme) => scheme.schemeName)
+    .map(({ schemeName }) => {
+      const isSha = /sha|shif|phc/i.test(schemeName);
+      if (!isSha) {
+        return { id: schemeName, label: schemeName, isSha: false, eligible: true, disabled: false };
+      }
+      return { id: schemeName, label: schemeName, isSha: true, eligible: shaActive, disabled: !shaActive };
+    });
 
   const shaEligibilityTag = loadingEligibility ? (
     <InlineLoading className={styles.eligibilityLoading} description="Checking SHA eligibility…" />
@@ -853,137 +826,117 @@ const WorkflowDrawer: React.FC<WorkflowDrawerProps> = ({
     ) : null;
 
   return (
-    <>
-      {/* Overlay does NOT close on click — the user must use Close or Cancel */}
-      <div className={styles.overlay} />
-      <aside className={styles.drawer} role="dialog" aria-label="Registration workflow">
-        <header className={styles.header}>
-          <h4 className={styles.title}>Patient registration</h4>
-          <Button kind="ghost" size="sm" hasIconOnly iconDescription="Close" renderIcon={Close} onClick={onClose} />
-        </header>
-
+    <FooterSlotContext.Provider value={footerSlot}>
+      {/* Rendered inside the standard OpenMRS workspace, which gives it its title bar and ✕ */}
+      <div ref={drawerRef} className={styles.drawer} aria-label="Registration workflow">
         <div className={styles.body}>
-          {/* The stepper scrolls with the content */}
-          <div className={styles.stepper}>
-            <div className={styles.stepperCard}>
-              <ProgressIndicator currentIndex={phaseToIndex[phase]} spaceEqually>
-                {STEPS.map((label) => (
-                  <ProgressStep key={label} label={label} />
-                ))}
-              </ProgressIndicator>
-              <p className={styles.stepCaption}>
-                Step {phaseToIndex[phase] + 1} of {STEPS.length}: <strong>{STEPS[phaseToIndex[phase]]}</strong>
-              </p>
-            </div>
-          </div>
-
           <div className={styles.bodyInner}>
             {/*
-            ---- Step 1: Verify — biometric ----
-            {phase === 'biometric' ? (
-              <div className={styles.verifyContent}>
-                {!biometricUrl && clientStrip}
-                {!biometricUrl ? (
-                  <>
-                    <div className={styles.biometricArea}>
-                      <button
-                        type="button"
-                        className={styles.biometricLaunch}
-                        onClick={launchBiometric}
-                        disabled={launchingBiometric}
-                      >
-                        <span className={styles.biometricIcon}>
-                          <FingerprintRecognition size={48} />
-                        </span>
-                        <span className={styles.biometricLaunchText}>
-                          {launchingBiometric ? 'Starting scanner…' : 'Tap to scan fingerprint'}
-                        </span>
-                        <span className={styles.biometricLaunchHint}>Confirm the patient&apos;s identity</span>
-                      </button>
-                      {failCount > 0 ? (
-                        <p className={styles.failNote}>
-                          Attempt {failCount} of {BIOMETRIC_MAX_ATTEMPTS} failed. Please try again.
-                        </p>
-                      ) : (
-                        <></>
-                      )}
-                    </div>
-                    <div className={styles.guidePanel}>
-                      <div className={styles.guideHead}>
-                        <Information size={18} className={styles.guideHeadIcon} />
-                        How verification works
-                      </div>
-                      <ol className={styles.guideSteps}>
-                        <li>Scan the patient&apos;s fingerprint to confirm their identity.</li>
-                        <li>If the fingerprint fails {BIOMETRIC_MAX_ATTEMPTS} times, switch to an OTP code.</li>
-                        <li>If OTP isn&apos;t allowed for this patient yet, request OTP whitelisting.</li>
-                        <li>Once approved (or if already allowed), verify with the OTP sent to their phone.</li>
-                      </ol>
-                    </div>
-                  </>
-                ) : (
-                  <div className={styles.biometricFrameWrap}>
-                    <iframe title="Fingerprint capture" src={biometricUrl} className={styles.biometricFrame} />
-                    <div className={styles.capturePrompt}>
-                      <span className={styles.capturePromptText}>Did the fingerprint match the patient?</span>
-                      <span className={styles.capturePromptHint}>
-                        {failCount > 0
-                          ? `Attempt ${failCount + 1} of ${BIOMETRIC_MAX_ATTEMPTS}. After ${BIOMETRIC_MAX_ATTEMPTS} tries you'll switch to OTP.`
-                          : `You have ${BIOMETRIC_MAX_ATTEMPTS} tries before switching to OTP.`}
+          ---- Step 1: Verify — biometric ----
+          {phase === 'biometric' ? (
+            <div className={styles.verifyContent}>
+              {!biometricUrl && clientStrip}
+              {!biometricUrl ? (
+                <>
+                  <div className={styles.biometricArea}>
+                    <button
+                      type="button"
+                      className={styles.biometricLaunch}
+                      onClick={launchBiometric}
+                      disabled={launchingBiometric}
+                    >
+                      <span className={styles.biometricIcon}>
+                        <FingerprintRecognition size={48} />
                       </span>
-                      <div className={styles.captureActions}>
-                        <Button kind="secondary" size="sm" renderIcon={Renew} onClick={handleBiometricFailed}>
-                          No, try again
-                        </Button>
-                        <Button
-                          kind="primary"
-                          size="sm"
-                          renderIcon={CheckmarkOutline}
-                          onClick={() => {
-                            setConsent(true);
-                            setPhase('consent');
-                          }}
-                        >
-                          Yes, identified
-                        </Button>
-                      </div>
+                      <span className={styles.biometricLaunchText}>
+                        {launchingBiometric ? 'Starting scanner…' : 'Tap to scan fingerprint'}
+                      </span>
+                      <span className={styles.biometricLaunchHint}>Confirm the patient&apos;s identity</span>
+                    </button>
+                    {failCount > 0 ? (
+                      <p className={styles.failNote}>
+                        Attempt {failCount} of {BIOMETRIC_MAX_ATTEMPTS} failed. Please try again.
+                      </p>
+                    ) : (
+                      <></>
+                    )}
+                  </div>
+                  <div className={styles.guidePanel}>
+                    <div className={styles.guideHead}>
+                      <Information size={18} className={styles.guideHeadIcon} />
+                      How verification works
+                    </div>
+                    <ol className={styles.guideSteps}>
+                      <li>Scan the patient&apos;s fingerprint to confirm their identity.</li>
+                      <li>If the fingerprint fails {BIOMETRIC_MAX_ATTEMPTS} times, switch to an OTP code.</li>
+                      <li>If OTP isn&apos;t allowed for this patient yet, request OTP whitelisting.</li>
+                      <li>Once approved (or if already allowed), verify with the OTP sent to their phone.</li>
+                    </ol>
+                  </div>
+                </>
+              ) : (
+                <div className={styles.biometricFrameWrap}>
+                  <iframe title="Fingerprint capture" src={biometricUrl} className={styles.biometricFrame} />
+                  <div className={styles.capturePrompt}>
+                    <span className={styles.capturePromptText}>Did the fingerprint match the patient?</span>
+                    <span className={styles.capturePromptHint}>
+                      {failCount > 0
+                        ? `Attempt ${failCount + 1} of ${BIOMETRIC_MAX_ATTEMPTS}. After ${BIOMETRIC_MAX_ATTEMPTS} tries you'll switch to OTP.`
+                        : `You have ${BIOMETRIC_MAX_ATTEMPTS} tries before switching to OTP.`}
+                    </span>
+                    <div className={styles.captureActions}>
+                      <Button kind="secondary" size="sm" renderIcon={Renew} onClick={handleBiometricFailed}>
+                        No, try again
+                      </Button>
+                      <Button
+                        kind="primary"
+                        size="sm"
+                        renderIcon={CheckmarkOutline}
+                        onClick={() => {
+                          setConsent(true);
+                          setPhase('consent');
+                        }}
+                      >
+                        Yes, identified
+                      </Button>
                     </div>
                   </div>
-                )}
-              </div>
-            ) : (
-              <></>
-            )}
-            */}
+                </div>
+              )}
+            </div>
+          ) : (
+            <></>
+          )}
+          */}
 
             {/*
-            ---- Step 1: Verify — biometric not configured ----
-            {phase === 'biometric-not-setup' ? (
-              <div className={styles.verifyContent}>
-                {clientStrip}
-                <div className={`${styles.statusCard} ${styles.statusCardDanger}`}>
-                  <span className={`${styles.statusBadge} ${styles.statusBadgeDanger}`}>
-                    <ScanDisabled size={20} />
-                  </span>
-                  <h5 className={styles.statusTitle}>Biometric not detected</h5>
-                  <p className={styles.statusText}>
-                    We couldn&apos;t detect a fingerprint scanner on this workstation. You can proceed by verifying the
-                    patient with a one-time PIN (OTP) sent to their phone.
-                  </p>
-                  <Button
-                    kind="primary"
-                    size="sm"
-                    renderIcon={ArrowRight}
-                    onClick={() => setPhase(isOtpWhitelisted ? 'otp' : 'otp-gate')}
-                  >
-                    Use OTP instead
-                  </Button>
-                </div>
+          ---- Step 1: Verify — biometric not configured ----
+          {phase === 'biometric-not-setup' ? (
+            <div className={styles.verifyContent}>
+              {clientStrip}
+              <div className={`${styles.statusCard} ${styles.statusCardDanger}`}>
+                <span className={`${styles.statusBadge} ${styles.statusBadgeDanger}`}>
+                  <ScanDisabled size={20} />
+                </span>
+                <h5 className={styles.statusTitle}>Biometric not detected</h5>
+                <p className={styles.statusText}>
+                  We couldn&apos;t detect a fingerprint scanner on this workstation. You can proceed by verifying the
+                  patient with a one-time PIN (OTP) sent to their phone.
+                </p>
+                <Button
+                  kind="primary"
+                  size="sm"
+                  renderIcon={ArrowRight}
+                  onClick={() => setPhase(isOtpWhitelisted ? 'otp' : 'otp-gate')}
+                >
+                  Use OTP instead
+                </Button>
               </div>
-            ) : (
-              <></>
-            )}
-            */}
+            </div>
+          ) : (
+            <></>
+          )}
+          */}
 
             {/* ---- Step 1: Verify — checking whitelist ---- */}
             {phase === 'otp-gate' ? (
@@ -1009,7 +962,7 @@ const WorkflowDrawer: React.FC<WorkflowDrawerProps> = ({
                       This patient isn&apos;t whitelisted to receive a One-Time Password. Request whitelisting from the
                       SHA team to continue verifying by OTP.
                     </p>
-                    <div className={styles.statusActions}>
+                    <FooterActions>
                       <Button
                         kind="tertiary"
                         size="sm"
@@ -1026,12 +979,12 @@ const WorkflowDrawer: React.FC<WorkflowDrawerProps> = ({
                       >
                         Request whitelisting
                       </Button>
-                    </div>
+                    </FooterActions>
                   </div>
                 ) : (
-                  <div className={styles.panel}>
-                    <div className={styles.panelHead}>Request OTP whitelisting</div>
-                    <div className={styles.panelBody}>
+                  <section className={styles.formGroup}>
+                    <h5 className={styles.formGroupTitle}>Request OTP whitelisting</h5>
+                    <div className={styles.formGroupBody}>
                       <div className={styles.infoNote}>
                         <Information size={20} className={styles.infoNoteIcon} />
                         <p className={styles.infoNoteText}>
@@ -1126,17 +1079,18 @@ const WorkflowDrawer: React.FC<WorkflowDrawerProps> = ({
                         ) : null}
                         {imageError ? <p className={styles.fieldError}>{imageError}</p> : null}
                       </div>
-                      <Button
-                        className={styles.submitBtn}
-                        kind="primary"
-                        size="sm"
-                        disabled={submittingWhitelist || !reason.trim() || !failedImage}
-                        onClick={submitWhitelistRequest}
-                      >
-                        {submittingWhitelist ? 'Submitting…' : 'Submit request'}
-                      </Button>
+                      <FooterActions>
+                        <Button
+                          kind="primary"
+                          size="sm"
+                          disabled={submittingWhitelist || !reason.trim() || !failedImage}
+                          onClick={submitWhitelistRequest}
+                        >
+                          {submittingWhitelist ? 'Submitting…' : 'Submit request'}
+                        </Button>
+                      </FooterActions>
                     </div>
-                  </div>
+                  </section>
                 )}
               </div>
             ) : (
@@ -1154,9 +1108,16 @@ const WorkflowDrawer: React.FC<WorkflowDrawerProps> = ({
                   <p className={styles.statusText}>
                     Your OTP whitelisting request is pending approval. Check back to see if it has been approved.
                   </p>
-                  <Button kind="primary" size="sm" disabled={checkingWhitelist} onClick={() => checkWhitelistStatus()}>
-                    {checkingWhitelist ? 'Checking…' : 'Check whitelist status'}
-                  </Button>
+                  <FooterActions>
+                    <Button
+                      kind="primary"
+                      size="sm"
+                      disabled={checkingWhitelist}
+                      onClick={() => checkWhitelistStatus()}
+                    >
+                      {checkingWhitelist ? 'Checking…' : 'Check whitelist status'}
+                    </Button>
+                  </FooterActions>
                 </div>
               </div>
             ) : (
@@ -1171,7 +1132,8 @@ const WorkflowDrawer: React.FC<WorkflowDrawerProps> = ({
                   phoneNumber={phoneNumber ?? ''}
                   timerSeconds={OTP_EXPIRY_SECONDS}
                   biometricFailedCount={failCount}
-                  onVerified={() => {
+                  onVerified={(skipped) => {
+                    setOtpSkipped(skipped);
                     setConsent(true);
                     setPhase('consent');
                   }}
@@ -1184,18 +1146,28 @@ const WorkflowDrawer: React.FC<WorkflowDrawerProps> = ({
             {/* ---- Step 2: Consent ---- */}
             {phase === 'consent' ? (
               <div className={styles.verifyContent}>
-                <div className={styles.consentConfirmed}>
-                  <CheckboxCheckedFilled size={20} className={styles.consentConfirmedIcon} />
-                  <span className={styles.consentConfirmedText}>
-                    The patient has consented to you accessing their details. You can now proceed.
+                {/* Same heading style as the OTP step; honest about a skipped OTP */}
+                <div className={styles.stepHeader}>
+                  <span className={otpSkipped ? styles.stepHeaderIconWarning : styles.stepHeaderIconSuccess}>
+                    {otpSkipped ? <WarningAltFilled size={20} /> : <CheckmarkFilled size={20} />}
                   </span>
+                  <div>
+                    <h4 className={styles.stepHeaderTitle}>
+                      {otpSkipped ? 'OTP verification skipped' : 'Identity verified'}
+                    </h4>
+                    <p className={styles.stepHeaderText}>
+                      {otpSkipped
+                        ? "You confirmed the patient's identity another way. Check the details below match the patient, then continue."
+                        : 'The patient confirmed the OTP and consented to you viewing their details. Check them below, then continue.'}
+                    </p>
+                  </div>
                 </div>
 
                 {consent ? (
                   <>
-                    <div className={styles.panel}>
-                      <div className={styles.panelHead}>Patient details</div>
-                      <div className={styles.panelBody}>
+                    <section className={styles.formGroup}>
+                      <h5 className={styles.formGroupTitle}>Patient details</h5>
+                      <div className={styles.formGroupBody}>
                         <dl className={styles.detailGrid}>
                           <div className={`${styles.detailRow} ${styles.detailFull}`}>
                             <dt>Full name</dt>
@@ -1223,7 +1195,7 @@ const WorkflowDrawer: React.FC<WorkflowDrawerProps> = ({
 
                         {eligibleSchemesList}
                       </div>
-                    </div>
+                    </section>
                     {emrStatusCard}
                     {emrConfirmModal}
                   </>
@@ -1238,31 +1210,59 @@ const WorkflowDrawer: React.FC<WorkflowDrawerProps> = ({
             {/* ---- Step 3: Start visit ---- */}
             {phase === 'visit' ? (
               <div className={styles.verifyContent}>
-                <div className={`${styles.panelBody} ${styles.scrollBody}`}>
-                  <div {...lockSelection(!!visitType)} onBlurCapture={markTouched('visitType')}>
-                    <ComboBox
-                      id="visit-type"
-                      titleText={
-                        <span>
-                          Visit type<span className={styles.required}>*</span>
-                        </span>
-                      }
-                      placeholder="Search or select a visit type"
-                      items={VISIT_TYPE_OPTIONS}
-                      itemToString={(item) => item ?? ''}
-                      shouldFilterItem={filterByLabel<string>((item) => item ?? '', visitType)}
-                      selectedItem={visitType || null}
-                      invalid={!!visitTypeInvalidText}
-                      invalidText={visitTypeInvalidText}
-                      onChange={({ selectedItem }) => {
-                        setVisitType((selectedItem as string) ?? '');
-                      }}
-                    />
+                <div className={styles.stepHeader}>
+                  <span className={styles.stepHeaderIcon}>
+                    <Hospital size={20} />
+                  </span>
+                  <div>
+                    <h4 className={styles.stepHeaderTitle}>Start the visit</h4>
+                    <p className={styles.stepHeaderText}>
+                      Choose the visit type, where the patient goes next and how they will pay.
+                    </p>
                   </div>
-                  <div className={styles.formSection}>
-                    <h6 className={styles.sectionLabel}>Patient category</h6>
+                </div>
+
+                <section className={styles.formGroup}>
+                  <div className={styles.formGroupBody}>
+                    <div {...lockSelection(!!visitType)} onBlurCapture={markTouched('visitType')}>
+                      <ComboBox
+                        id="visit-type"
+                        titleText={
+                          <span>
+                            Visit type<span className={styles.required}>*</span>
+                          </span>
+                        }
+                        placeholder="Search or select a visit type"
+                        items={VISIT_TYPE_OPTIONS}
+                        itemToString={(item) => item ?? ''}
+                        shouldFilterItem={filterByLabel<string>((item) => item ?? '', visitType)}
+                        selectedItem={visitType || null}
+                        invalid={!!visitTypeInvalidText}
+                        invalidText={visitTypeInvalidText}
+                        onChange={({ selectedItem }) => {
+                          setVisitType((selectedItem as string) ?? '');
+                        }}
+                      />
+                    </div>
+                  </div>
+                </section>
+
+                {visitType === 'Emergency' ? (
+                  <section className={styles.formGroup}>
+                    <div className={styles.formGroupBody}>
+                      <EmergencySlotComponent
+                        client={client}
+                        onFormChange={setEmergencyForm}
+                        onValidationChange={setEmergencyFormValid}
+                      />
+                    </div>
+                  </section>
+                ) : null}
+
+                <section className={styles.formGroup}>
+                  <div className={`${styles.formGroupBody} ${styles.choiceRow}`}>
                     <RadioButtonGroup
-                      legendText="Patient destination"
+                      legendText="Send the patient to"
                       name="patient-category-group"
                       orientation="horizontal"
                       valueSelected={patientCategory}
@@ -1307,9 +1307,10 @@ const WorkflowDrawer: React.FC<WorkflowDrawerProps> = ({
                       />
                     </div>
                   </div>
+                </section>
 
-                  <div className={styles.formSection}>
-                    {!isCccPatient ? <h6 className={styles.sectionLabel}>Payment</h6> : <></>}
+                <section className={styles.formGroup}>
+                  <div className={`${styles.formGroupBody} ${styles.choiceRow}`}>
                     {hasCashPoint === false ? (
                       <div className={styles.errorNote}>
                         <WarningAltFilled size={20} className={styles.errorNoteIcon} />
@@ -1327,8 +1328,7 @@ const WorkflowDrawer: React.FC<WorkflowDrawerProps> = ({
                       disabled={isCccPatient || hasCashPoint === false}
                       onChange={(v) => {
                         // Switching payment method clears any preselected
-                        // insurance so it can't carry into the payer mapping —
-                        // insurance→cash and cash→insurance both start fresh.
+                        // insurance so it can't carry into the payer mapping.
                         setMethod(v as Method);
                         setInsurance('');
                         setInsuranceError('');
@@ -1336,6 +1336,7 @@ const WorkflowDrawer: React.FC<WorkflowDrawerProps> = ({
                     >
                       <RadioButton id="method-insurance" labelText="Insurance" value="insurance" />
                       <RadioButton id="method-cash" labelText="Cash" value="cash" />
+                      <RadioButton id="method-mobile-money" labelText="Mobile-Money" value="mobile-money" />
                     </RadioButtonGroup>
 
                     {method === 'cash' && hasCashMode === false ? (
@@ -1347,8 +1348,21 @@ const WorkflowDrawer: React.FC<WorkflowDrawerProps> = ({
                       </div>
                     ) : null}
 
+                    {method === 'mobile-money' && hasMobileMoneyMode === false ? (
+                      <div className={styles.errorNote}>
+                        <WarningAltFilled size={20} className={styles.errorNoteIcon} />
+                        <p className={styles.errorNoteText}>
+                          Mobile-Money payment mode is not set. Contact your system administrator.
+                        </p>
+                      </div>
+                    ) : null}
+
                     {method === 'insurance' && !isCccPatient ? (
-                      <div {...lockSelection(!!insurance)} onBlurCapture={markTouched('insurance')}>
+                      <div
+                        className={styles.insuranceSchemeDropdown}
+                        {...lockSelection(!!insurance)}
+                        onBlurCapture={markTouched('insurance')}
+                      >
                         <ComboBox
                           id="insurance-scheme"
                           titleText={
@@ -1357,9 +1371,9 @@ const WorkflowDrawer: React.FC<WorkflowDrawerProps> = ({
                             </span>
                           }
                           placeholder={
-                            loadingSchemes
+                            loadingEligibility
                               ? 'Loading insurance schemes…'
-                              : insuranceSchemes.length === 0
+                              : insuranceItems.length === 0
                                 ? 'No insurance schemes available'
                                 : 'Search or select insurance scheme'
                           }
@@ -1380,11 +1394,13 @@ const WorkflowDrawer: React.FC<WorkflowDrawerProps> = ({
                                   {item.label}
                                 </span>
                               ) : (
-                                <span>{item.label}</span>
+                                <span className={`${styles.schemePill} ${styles.schemePillEligible}`}>
+                                  {item.label}
+                                </span>
                               )
                             ) : null
                           }
-                          disabled={loadingSchemes || insuranceSchemes.length === 0}
+                          disabled={loadingEligibility || insuranceItems.length === 0}
                           selectedItem={insuranceItems.find((i) => i.id === insurance) ?? null}
                           invalid={!!insuranceInvalidText}
                           invalidText={insuranceInvalidText}
@@ -1429,8 +1445,8 @@ const WorkflowDrawer: React.FC<WorkflowDrawerProps> = ({
                         {eligibleSchemes.map((s, i) => (
                           <Tag key={`${s.schemeName}-${i}`} size="sm" type="green">
                             {/* POMSF's tag additionally carries its balance for the current Visit
-                                type (see pomsf-balance.util.ts), once one is picked — this row
-                                lists every active scheme regardless of which one is selected above. */}
+                              type (see pomsf-balance.util.ts), once one is picked — this row
+                              lists every active scheme regardless of which one is selected above. */}
                             {/pomsf/i.test(s.schemeName) && pomsfDisplayBalance !== null
                               ? `${s.schemeName} · Active · ${formatKes(pomsfDisplayBalance)}`
                               : `${s.schemeName} · Active`}
@@ -1463,25 +1479,25 @@ const WorkflowDrawer: React.FC<WorkflowDrawerProps> = ({
                       </div>
                     ) : null}
                   </div>
-                </div>
+                </section>
               </div>
             ) : (
               <></>
             )}
-            <div className={styles.formSection}>
-              {visitType === 'Emergency' && (
-                <EmergencySlotComponent
-                  client={client}
-                  onFormChange={setEmergencyForm}
-                  onValidationChange={setEmergencyFormValid}
-                />
-              )}
-            </div>
           </div>
         </div>
 
         <footer className={styles.footer}>
-          {phase === 'consent' && amrsChecked && !amrsPatient ? (
+          {phase === 'consent' && emrBusy ? (
+            <span className={styles.footerHintMuted}>
+              {creatingAmrs ? 'Creating the EMR record…' : 'Checking the EMR…'}
+            </span>
+          ) : phase === 'consent' && amrsLookupFailed ? (
+            <span className={styles.footerHint}>
+              <WarningAltFilled size={16} className={styles.footerHintIcon} />
+              Retry the EMR check to continue.
+            </span>
+          ) : phase === 'consent' && amrsChecked && !amrsPatient ? (
             <span className={styles.footerHint}>
               <WarningAltFilled size={16} className={styles.footerHintIcon} />
               Create the patient in the EMR to continue.
@@ -1493,13 +1509,15 @@ const WorkflowDrawer: React.FC<WorkflowDrawerProps> = ({
             <Button kind="secondary" size="sm" onClick={onClose} disabled={startingVisit}>
               Cancel
             </Button>
+            {/* The current step's own buttons (Send OTP, Verify, …) are rendered here */}
+            <div ref={setFooterSlot} className={styles.footerSlot} />
             {phase === 'consent' ? (
               <Button
                 kind="primary"
                 size="sm"
                 renderIcon={ArrowRight}
                 // Block continuing until the patient exists in the EMR (found or created).
-                disabled={!consent || !amrsPatient}
+                disabled={!consent || !amrsPatient || emrBusy || amrsLookupFailed}
                 onClick={() => setPhase('visit')}
               >
                 Continue
@@ -1512,15 +1530,7 @@ const WorkflowDrawer: React.FC<WorkflowDrawerProps> = ({
                 kind="primary"
                 size="sm"
                 renderIcon={ArrowRight}
-                disabled={
-                  startingVisit ||
-                  !room ||
-                  !visitType ||
-                  hasCashPoint === false ||
-                  (method === 'cash' && hasCashMode === false) ||
-                  (method === 'insurance' && !insurance) ||
-                  (visitType === 'Emergency' && !emergencyFormValid)
-                }
+                disabled={startingVisit}
                 onClick={handleStartVisit}
               >
                 {startingVisit ? (
@@ -1534,8 +1544,8 @@ const WorkflowDrawer: React.FC<WorkflowDrawerProps> = ({
             )}
           </div>
         </footer>
-      </aside>
-    </>
+      </div>
+    </FooterSlotContext.Provider>
   );
 };
 

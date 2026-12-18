@@ -1,0 +1,66 @@
+@use '@carbon/layout';
+@use '@openmrs/esm-styleguide/src/vars' as *;
+@use '../../styles/brand';
+@use '../../styles/page-layout' as page;
+
+/* Service switcher: equal-width contained tabs in the brand colour, then the queue on the page
+   background (so it looks exactly like the Triage page under the tabs).
+   Every rule is scoped with ">" to this switcher's own tab row and panels: the queues inside
+   have their own room tabs, which must keep their own look. */
+.serviceTabs {
+  @include brand.carbon-tokens;
+
+  > :global(.cds--tabs) {
+    /* Edge to edge, like the room tabs: cancel the page gutter so the first tab touches the left */
+    margin-inline: calc(-1 * #{page.$page-gutter});
+    width: auto; /* Carbon sets 100%, which would only shift the bar instead of widening it */
+    /* A line under the band so the tabs read as a switcher for everything below */
+    border-bottom: 1px solid $ui-03;
+
+    min-height: 2.5rem;
+
+    /* Standard tab height across the app: 2.5rem (Carbon's default is 3rem) */
+    :global(.cds--tabs__nav-item) {
+      height: 2.5rem;
+      min-height: 2.5rem;
+      padding-block: 0;
+      width: 10rem;
+      min-width: 10rem;
+      justify-content: center;
+    }
+
+    :global(.cds--tabs__nav-item-label-wrapper) {
+      justify-content: center;
+      width: 100%;
+    }
+
+    :global(.cds--tabs__nav-item--selected) {
+      color: brand.$brand-dark;
+      font-weight: 600;
+    }
+
+    :global(.cds--tabs__nav-item:not(.cds--tabs__nav-item--selected):hover) {
+      color: brand.$brand;
+    }
+  }
+
+  > :global(.cds--tab-content) {
+    padding: layout.$spacing-05 0 0;
+    background: transparent;
+  }
+}
+
+/* Phones: share the width instead of fixed tab widths */
+@media (max-width: 42rem) {
+  .serviceTabs > :global(.cds--tabs) {
+    :global(.cds--tab--list) {
+      width: 100%;
+    }
+
+    :global(.cds--tabs__nav-item) {
+      flex: 1 1 0;
+      width: auto;
+      min-width: 0;
+    }
+  }
+}

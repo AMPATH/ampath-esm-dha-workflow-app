@@ -1,20 +1,20 @@
-import { type Encounter, fhirBaseUrl, FHIRResource, openmrsFetch, restBaseUrl } from '@openmrs/esm-framework';
+import { type Encounter, fhirBaseUrl, openmrsFetch, restBaseUrl } from '@openmrs/esm-framework';
 import { useMemo } from 'react';
 import useSWR from 'swr';
-import { VisitTypeUuids } from '../shared/constants/visit-types';
 import {
   type AdmitPatientDto,
-  type AdmittedListData,
   type AssignBedToPatientDto,
-  type BedLayout,
+  type TransferPatientDto,
   type BedSwapDto,
+  type TransferWard,
+  type ScopedBedData,
+  type BedLayout,
   type CancelAdmissionDto,
   type DischargePatientDto,
-  type Disposition,
   type FacilityBillsEncounterResponse,
   type FacilityEncounterBill,
+  type FhirEncounter,
   type FhirEncounterBundle,
-  type TransferPatientDto,
   type UnAssignBedDto,
   type AdmissionLocationData,
   type AwaitingDischargePatientList,
@@ -23,6 +23,62 @@ import { getEtlBaseUrl } from '../shared/utils/get-base-url';
 
 const customRep =
   'custom:(ward,totalBeds,occupiedBeds,bedLayouts:(rowNumber,columnNumber,bedNumber,bedId,bedUuid,status,location,patients:(person:full,identifiers,uuid)))';
+
+/**
+ * The location and its child locations (wards), `depth` levels down, retired ones excluded.
+ * The dashboard runs at the login location (e.g. the hospital) but patients are admitted to wards below it.
+ */
+export async function getLocationAndDescendantUuids(locationUuid: string, depth: number): Promise<string[]> {
+  let rep = 'uuid,retired';
+  for (let i = 0; i < depth; i++) {
+    rep = `uuid,retired,childLocations:(${rep})`;
+  }
+  const { data } = await openmrsFetch<LocationNode>(`${restBaseUrl}/location/${locationUuid}?v=custom:(${rep})`);
+  const uuids: string[] = [];
+  const walk = (node: LocationNode | undefined) => {
+    if (!node || node.retired || uuids.includes(node.uuid)) return;
+    uuids.push(node.uuid);
+    (node.childLocations ?? []).forEach(walk);
+  };
+  walk(data);
+  return uuids.length ? uuids : [locationUuid];
+}
+
+interface LocationNode {
+  uuid: string;
+  retired?: boolean;
+  childLocations?: LocationNode[];
+}
+
+/** The locations the admissions dashboard covers: the login location, plus its wards when configured. */
+export function useAdmissionLocationScope(locationUuid: string, includeChildren: boolean, depth: number) {
+  const { data, error } = useSWR<string[]>(
+    locationUuid && includeChildren ? ['admission-location-scope', locationUuid, depth] : null,
+    () => getLocationAndDescendantUuids(locationUuid, depth),
+    { revalidateOnFocus: false },
+  );
+  return useMemo(() => {
+    if (!locationUuid) return { locationUuids: [] as string[], isLoading: false };
+    if (!includeChildren || error) return { locationUuids: [locationUuid], isLoading: false };
+    return { locationUuids: data ?? [], isLoading: !data };
+  }, [locationUuid, includeChildren, data, error]);
+}
+
+/** Runs a single-location ETL query for every location and merges the rows, dropping duplicates. */
+export async function acrossLocations<T>(
+  locationUuids: string[],
+  fetchOne: (locationUuid: string) => Promise<T[]>,
+  keyOf: (row: T) => string,
+): Promise<T[]> {
+  const perLocation = await Promise.all(locationUuids.map((uuid) => fetchOne(uuid)));
+  const seen = new Set<string>();
+  return perLocation.flat().filter((row) => {
+    const key = keyOf(row);
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
 
 export async function getPatientByUuid(patientUuid: string) {
   if (!patientUuid) {
@@ -48,21 +104,6 @@ export async function getAdmissionLoactionData(locationUuid: string): Promise<Ad
   return result ?? null;
 }
 
-export async function getAdmissionRequests(locationUuid: string): Promise<Disposition[]> {
-  const admissionRep =
-    'custom:(dispositionLocation,dispositionType,disposition,dispositionEncounter:full,patient:(uuid,identifiers,voided,person:(uuid,display,gender,age,birthdate,birthtime,preferredName,preferredAddress,dead,deathDate)),dispositionObsGroup,visit)';
-  const params = {
-    v: admissionRep,
-    dispositionLocation: locationUuid,
-    dispositionType: 'ADMIT,TRANSFER',
-  };
-  const queryString = new URLSearchParams(params).toString();
-  const admissionRequestUrl = `${restBaseUrl}/emrapi/inpatient/request?${queryString}`;
-  const response = await openmrsFetch(admissionRequestUrl);
-  const result = await response.json();
-  return result.results ?? null;
-}
-
 export async function fetchFacilityAdmissionRequests(locationUuid: string): Promise<[]> {
   const etlBaseUrl = await getEtlBaseUrl();
   const admissionRequestsUrl = `${etlBaseUrl}/admissions/requests?locationUuid=${locationUuid}`;
@@ -79,6 +120,23 @@ export async function getAdmittedPatientsData(locationUuid: string): Promise<Bed
   } else {
     return [];
   }
+}
+
+/**
+ * Beds across every location in scope (a ward, or the whole facility and its wards), each tagged with the
+ * location it belongs to. A location with no beds, or one whose bed data fails to load, adds nothing.
+ */
+export async function getScopedBedData(locationUuids: string[]): Promise<ScopedBedData> {
+  const results = await Promise.allSettled(locationUuids.map((uuid) => getAdmissionLoactionData(uuid)));
+  const merged: ScopedBedData = { totalBeds: 0, occupiedBeds: 0, bedLayouts: [] };
+  results.forEach((result, i) => {
+    if (result.status !== 'fulfilled' || !result.value) return;
+    const { totalBeds, occupiedBeds, bedLayouts } = result.value;
+    merged.totalBeds += totalBeds ?? 0;
+    merged.occupiedBeds += occupiedBeds ?? 0;
+    (bedLayouts ?? []).forEach((bed) => merged.bedLayouts.push({ ...bed, locationUuid: locationUuids[i] }));
+  });
+  return merged;
 }
 
 export async function postRequest(url: string, dto: any) {
@@ -101,14 +159,29 @@ export async function assignBedToPatient(bedId: number, assignBedToPatientDto: A
   return postRequest(assignBedUrl, assignBedToPatientDto);
 }
 
+/**
+ * The wards under `parentLocationUuid` (the login location) that carry `wardTag`, with their numeric location ids.
+ * A transfer request must store the destination's location id, not its uuid, for the ETL requests list to find it.
+ */
+export async function fetchTransferWards(parentLocationUuid: string, wardTag: string): Promise<TransferWard[]> {
+  const rep = 'custom:(uuid,childLocations:(uuid,display,locationId,retired,tags:(display)))';
+  const response = await openmrsFetch(`${restBaseUrl}/location/${parentLocationUuid}?v=${rep}`);
+  const children: Array<TransferWard & { retired?: boolean; tags?: Array<{ display: string }> }> =
+    response.data?.childLocations ?? [];
+  return children
+    .filter((l) => !l.retired && l.locationId != null && (l.tags ?? []).some((t) => t.display === wardTag))
+    .map(({ uuid, display, locationId }) => ({ uuid, display, locationId }));
+}
+
+/** Creates the bed-assignment encounter that a bed swap's new bed assignment is recorded against. */
+export async function bedSwapRequest(bedSwapDto: BedSwapDto): Promise<Encounter> {
+  const bedAssignmentUrl = `${restBaseUrl}/encounter`;
+  return postRequest(bedAssignmentUrl, bedSwapDto);
+}
+
 export async function cancelAdmissionRequest(cancelAdmissionDto: CancelAdmissionDto) {
   const cancelAdmissionUrl = `${restBaseUrl}/encounter`;
   return postRequest(cancelAdmissionUrl, cancelAdmissionDto);
-}
-
-export async function bedSwapRequest(bedSwapDto: BedSwapDto) {
-  const cancelAdmissionUrl = `${restBaseUrl}/encounter`;
-  return postRequest(cancelAdmissionUrl, bedSwapDto);
 }
 
 export async function dischargePatientFromWard(dischargePatientDto: DischargePatientDto) {
@@ -131,69 +204,47 @@ export async function admitPatientElseWhere(transferPatientDto: TransferPatientD
   const transferUrl = `${restBaseUrl}/encounter`;
   return postRequest(transferUrl, transferPatientDto);
 }
-export async function getDichargedEncounters(
-  encounterTypeUuid: string,
-  locationUuid: string,
-): Promise<FhirEncounterBundle> {
-  const params = {
-    _summary: 'data',
-    type: encounterTypeUuid,
-    location: locationUuid,
-    _count: '100',
-    _getpagesoffset: '0',
-  };
-  const queryString = new URLSearchParams(params).toString();
-  const encountersUrl = `${fhirBaseUrl}/Encounter?${queryString}`;
-  const resp = await openmrsFetch(encountersUrl);
-  const result = await resp.json();
-  return result;
+export interface DischargeEncounterPage {
+  encounters: FhirEncounter[];
+  /** More encounters matched than `maxEncounters`: the list is incomplete. */
+  truncated: boolean;
 }
 
-export async function getActiveVisitEncountersUuids(locationUuid: string): Promise<string[]> {
-  const rep = 'custom:(uuid,visitType:(uuid,display),encounters:(uuid))';
-  const params = {
-    location: locationUuid,
-    includeInactive: 'false',
-    v: rep,
-  };
-  const queryString = new URLSearchParams(params).toString();
-  const visitsUrl = `${restBaseUrl}/visit?${queryString}`;
-  const resp = await openmrsFetch(visitsUrl);
-  const data = await resp.json();
-
-  const encounterUuids: string[] = [];
-  if (data.results && Array.isArray(data.results)) {
-    data.results?.forEach((visit: any) => {
-      if (visit.visitType?.uuid !== VisitTypeUuids.INPATIENT_VISIT_TYPE_UUID) {
-        return;
-      }
-      if (visit.encounters && Array.isArray(visit.encounters)) {
-        visit.encounters?.forEach((encounter: any) => {
-          if (encounter.uuid) {
-            encounterUuids.push(encounter.uuid);
-          }
-        });
-      }
+/**
+ * Discharge encounters dated within [from, to] (whole days, inclusive), every page of them up to `maxEncounters`.
+ * `encounterTypeUuids` and `locationUuids` are comma-separated lists: FHIR matches any of them.
+ */
+export async function fetchDischargeEncountersInRange(
+  encounterTypeUuids: string,
+  locationUuids: string,
+  from: string,
+  to: string,
+  maxEncounters = 1000,
+): Promise<DischargeEncounterPage> {
+  const pageSize = 100;
+  const encounters: FhirEncounter[] = [];
+  let total = 0;
+  for (let offset = 0; offset < maxEncounters; offset += pageSize) {
+    const params = new URLSearchParams({
+      _summary: 'data',
+      type: encounterTypeUuids,
+      location: locationUuids,
+      _count: String(pageSize),
+      _getpagesoffset: String(offset),
     });
+    params.append('date', `ge${from}`);
+    params.append('date', `le${to}`);
+    const { data } = await openmrsFetch<FhirEncounterBundle>(`${fhirBaseUrl}/Encounter?${params.toString()}`);
+    const page = (data?.entry ?? [])
+      .map((e) => e.resource)
+      .filter((r): r is FhirEncounter => r?.resourceType === 'Encounter');
+    total = data?.total ?? 0;
+    encounters.push(...page);
+    if (page.length < pageSize || encounters.length >= total) {
+      break;
+    }
   }
-
-  return encounterUuids;
-}
-
-export function useActiveVisitEncounterUuids(locationUuid: string) {
-  const { data, error, isLoading } = useSWR<string[]>(
-    locationUuid ? `active-visit-encounters-${locationUuid}` : null,
-    () => getActiveVisitEncountersUuids(locationUuid),
-  );
-
-  return useMemo(
-    () => ({
-      activeVisitEncounterUuids: data ?? [],
-      isLoading,
-      error,
-    }),
-    [data, isLoading, error],
-  );
+  return { encounters, truncated: total > encounters.length };
 }
 
 export async function fetchFacilityEncounterBills(
@@ -214,14 +265,6 @@ export async function fetchLocationDetails(locationUuid: string) {
   const resp = await openmrsFetch(locationDetailsUrl);
   const data = await resp.json();
   return data ?? [];
-}
-
-export async function fetchAdmittedPatients(locationUuid: string): Promise<AdmittedListData[]> {
-  const etlBaseUrl = await getEtlBaseUrl();
-  const admittedListUrl = `${etlBaseUrl}/admissions/admitted?locationUuid=${locationUuid}`;
-  const resp = await openmrsFetch(admittedListUrl);
-  const data = await resp.json();
-  return data.results ?? [];
 }
 
 export async function fetchPatientsAwaitingDischarge(locationUuid: string): Promise<AwaitingDischargePatientList[]> {

@@ -1,40 +1,37 @@
 import React, { useMemo, useState } from 'react';
-import {
-  Button,
-  InlineNotification,
-  Modal,
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-  TableSelectAll,
-  TableSelectRow,
-  Tile,
-} from '@carbon/react';
+import { Button, InlineNotification, Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableSelectAll, TableSelectRow, Tile } from '@carbon/react';
 
 import { showSnackbar, Workspace2, type Workspace2DefinitionProps } from '@openmrs/esm-framework';
 import { type PendingLineItem } from '../types';
 
 import styles from './pay-cash.scss';
+import { useMaximizedWorkspace } from '../../../../shared/utils/workspace-window';
 import { payBillItem } from '../../../billing-claims.resource';
-import { getCashPaymentModeUuid } from '../../../../shared/utils/get-base-url';
 
 interface PayCashComponentProps {
   lineItems?: PendingLineItem[];
   billUuid: string;
-  cashModeUuid: string;
+  paymentModeUuid: string;
+  paymentMethod: string;
   onPaymentSuccess?: () => void;
+  /** Open the drawer maximised (Pending clearance); otherwise it opens at its normal width. */
+  openMaximized?: boolean;
 }
 
 const PayCashComponent: React.FC<Workspace2DefinitionProps<PayCashComponentProps>> = ({
   workspaceProps,
   closeWorkspace,
+  windowName,
 }) => {
-  const { lineItems = [], billUuid, cashModeUuid, onPaymentSuccess } = workspaceProps ?? ({} as PayCashComponentProps);
+  useMaximizedWorkspace(workspaceProps?.openMaximized ? windowName : undefined);
+  const {
+    lineItems = [],
+    billUuid,
+    paymentModeUuid,
+    paymentMethod,
+    onPaymentSuccess,
+  } = workspaceProps ?? ({} as PayCashComponentProps);
   const [selectedRows, setSelectedRows] = useState<number[]>([]);
-  const [amountTendered, setAmountTendered] = useState(0);
   const [isProcessing, setIsProcessing] = useState(false);
 
   const toggleRow = (index: number) => {
@@ -65,9 +62,8 @@ const PayCashComponent: React.FC<Workspace2DefinitionProps<PayCashComponentProps
     void closeWorkspace();
   };
   const payForBillItem = async (billItem: PendingLineItem) => {
-    const cashPaymentModeUuid = await getCashPaymentModeUuid();
     const payload = {
-      instanceType: cashPaymentModeUuid,
+      instanceType: paymentModeUuid,
       amountTendered: (billItem.quantity ?? 0) * (billItem.price ?? 0),
       amount: (billItem.quantity ?? 0) * (billItem.price ?? 0),
     };
@@ -80,10 +76,19 @@ const PayCashComponent: React.FC<Workspace2DefinitionProps<PayCashComponentProps
       return;
     }
 
+    if (!paymentModeUuid) {
+      showSnackbar({
+        kind: 'error',
+        title: 'Payment method unavailable',
+        subtitle: 'Could not determine the payment mode for this transaction.',
+      });
+      return;
+    }
+
     setIsProcessing(true);
 
     try {
-      const paymentResponses = await Promise.all(selectedLineItems.map((item) => payForBillItem(item)));
+      await Promise.all(selectedLineItems.map((item) => payForBillItem(item)));
 
       // const statusResponses = await Promise.all(
       //   selectedLineItems.map((item) => updateBillItemStatus(billUuid, item.bill_item_uuid, cashModeUuid)),
@@ -112,86 +117,100 @@ const PayCashComponent: React.FC<Workspace2DefinitionProps<PayCashComponentProps
   };
 
   return (
-    <Workspace2 title="Pay Cash">
+    <Workspace2 title={`Pay ${paymentMethod}`}>
       <div>
-      <Table aria-label="Pending cash bill items" size="sm">
-        <TableHead>
-          <TableRow>
-            <TableSelectAll
-              id="select-all-bill-items"
-              name="select-all-bill-items"
-              checked={lineItems.length > 0 && selectedRows.length === lineItems.length}
-              indeterminate={selectedRows.length > 0 && selectedRows.length < lineItems.length}
-              onSelect={toggleAllRows}
-            />
+        {!paymentModeUuid ? (
+          <InlineNotification
+            kind="error"
+            title="Payment method unavailable"
+            subtitle="Could not determine the payment mode for this transaction."
+            lowContrast
+            hideCloseButton
+          />
+        ) : null}
+        <Table aria-label={`Pending ${paymentMethod} bill items`} size="sm">
+          <TableHead>
+            <TableRow>
+              <TableSelectAll
+                id="select-all-bill-items"
+                name="select-all-bill-items"
+                checked={lineItems.length > 0 && selectedRows.length === lineItems.length}
+                indeterminate={selectedRows.length > 0 && selectedRows.length < lineItems.length}
+                onSelect={toggleAllRows}
+              />
 
-            <TableHeader>Index</TableHeader>
-            <TableHeader>Bill Item</TableHeader>
-            <TableHeader>Status</TableHeader>
-            <TableHeader>Quantity</TableHeader>
-            <TableHeader>Price</TableHeader>
-            <TableHeader>Total</TableHeader>
-          </TableRow>
-        </TableHead>
+              <TableHeader>Index</TableHeader>
+              <TableHeader>Bill Item</TableHeader>
+              <TableHeader>Status</TableHeader>
+              <TableHeader>Quantity</TableHeader>
+              <TableHeader>Price</TableHeader>
+              <TableHeader>Total</TableHeader>
+            </TableRow>
+          </TableHead>
 
-        <TableBody>
-          {lineItems.map((item, index) => {
-            const rowTotal = (item.quantity ?? 0) * (item.price ?? 0);
+          <TableBody>
+            {lineItems.map((item, index) => {
+              const rowTotal = (item.quantity ?? 0) * (item.price ?? 0);
 
-            return (
-              <TableRow key={index}>
-                <TableSelectRow
-                  id={`bill-item-${index}`}
-                  name={`bill-item-${index}`}
-                  checked={selectedRows.includes(index)}
-                  onSelect={() => toggleRow(index)}
-                />
+              return (
+                <TableRow key={index}>
+                  <TableSelectRow
+                    id={`bill-item-${index}`}
+                    name={`bill-item-${index}`}
+                    checked={selectedRows.includes(index)}
+                    onSelect={() => toggleRow(index)}
+                  />
 
-                <TableCell>{index + 1}</TableCell>
-                <TableCell>{item.billable_service}</TableCell>
-                <TableCell>{item.status}</TableCell>
-                <TableCell>{item.quantity ?? 0}</TableCell>
-                <TableCell>{item.price ?? 0}</TableCell>
-                <TableCell>{rowTotal}</TableCell>
-              </TableRow>
-            );
-          })}
-        </TableBody>
-      </Table>
+                  <TableCell>{index + 1}</TableCell>
+                  <TableCell>{item.billable_service}</TableCell>
+                  <TableCell>{item.status}</TableCell>
+                  <TableCell>{item.quantity ?? 0}</TableCell>
+                  <TableCell>{item.price ?? 0}</TableCell>
+                  <TableCell>{rowTotal}</TableCell>
+                </TableRow>
+              );
+            })}
+          </TableBody>
+        </Table>
 
-      {hasSelection && (
-        <Tile className={styles.summaryCard}>
-          <div className={styles.summaryRow}>
-            <span>Total Amount</span>
-            <strong>
-              KES{' '}
-              {totalAmount.toLocaleString(undefined, {
-                minimumFractionDigits: 2,
-              })}
-            </strong>
-          </div>
+        {hasSelection && (
+          <Tile className={styles.summaryCard}>
+            <div className={styles.summaryRow}>
+              <span>Total Amount</span>
+              <strong>
+                KES{' '}
+                {totalAmount.toLocaleString(undefined, {
+                  minimumFractionDigits: 2,
+                })}
+              </strong>
+            </div>
 
-          <div className={styles.summaryRow}>
-            <span>Amount Due</span>
-            <strong>
-              KES{' '}
-              {amountDue.toLocaleString(undefined, {
-                minimumFractionDigits: 2,
-              })}
-            </strong>
-          </div>
+            <div className={styles.summaryRow}>
+              <span>Amount Due</span>
+              <strong>
+                KES{' '}
+                {amountDue.toLocaleString(undefined, {
+                  minimumFractionDigits: 2,
+                })}
+              </strong>
+            </div>
 
-          <div className={styles.actions}>
-            <Button kind="secondary" size="sm" onClick={onCancel} disabled={isProcessing}>
-              Cancel
-            </Button>
+            <div className={styles.actions}>
+              <Button kind="secondary" size="sm" onClick={onCancel} disabled={isProcessing}>
+                Cancel
+              </Button>
 
-            <Button kind="primary" size="sm" disabled={!hasSelection || isProcessing} onClick={onProcessPayment}>
-              {isProcessing ? 'Processing...' : 'Process Payment'}
-            </Button>
-          </div>
-        </Tile>
-      )}
+              <Button
+                kind="primary"
+                size="sm"
+                disabled={!hasSelection || isProcessing || !paymentModeUuid}
+                onClick={onProcessPayment}
+              >
+                {isProcessing ? 'Processing...' : 'Process Payment'}
+              </Button>
+            </div>
+          </Tile>
+        )}
       </div>
     </Workspace2>
   );

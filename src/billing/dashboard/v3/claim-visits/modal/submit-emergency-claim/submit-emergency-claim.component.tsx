@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
 
 import styles from './submit-emergency.scss';
-import { InlineLoading, Modal, TextArea, TextInput } from '@carbon/react';
+import { TextArea, TextInput } from '@carbon/react';
+import ConfirmModal from '../../../../../../shared/ui/confirm-modal/confirm-modal.component';
 import { showSnackbar } from '@openmrs/esm-framework';
 import { submitEmergencyClaim } from '../../../../../../registry/emergency/emergency.resource';
 
@@ -56,35 +57,26 @@ const SubmitEmergencyClaimModal: React.FC<SubmitEmergencyClaimModalProps> = ({
     }
   }
   return (
-    <>
-      <Modal
-        aria-label="Modal content"
-        modalHeading="Submit Emergency Claim"
-        onRequestClose={onClose}
-        onRequestSubmit={postEmergencyClaim}
-        onSecondarySubmit={onClose}
-        open={open}
-        primaryButtonDisabled={isSubmitting}
-        primaryButtonText={isSubmitting ? 'Submitting...' : 'Submit'}
-        secondaryButtonText="Cancel"
-      >
-        <div className={styles.addClaimLineModalRow}>
-          <TextInput id="invoice-number" labelText="Invoice Number" value={invoiceNumber} readOnly={true} />
-        </div>
-        {/* <div className={styles.addClaimLineModalRow}>
-          <TextInput id="consent-token" labelText="Consent Token" value={consentToken} readOnly={true} />
-        </div> */}
-        <div className={styles.addClaimLineModalRow}>
-          <TextArea
-            id="reason-for-unknown-patient"
-            labelText="Reason for unknown patient (Optional)"
-            value={reasonForUnknownPatient}
-            onChange={(event) => setReasonForUnknownPatient(event.target.value)}
-          />
-        </div>
-        {isSubmitting && <InlineLoading status="active" description="Submitting emergency claim..." />}
-      </Modal>
-    </>
+    <ConfirmModal
+      open={open}
+      label="Emergency claim"
+      title="Submit emergency claim"
+      confirmText="Submit claim"
+      busyText="Submitting claim…"
+      busy={isSubmitting}
+      onConfirm={postEmergencyClaim}
+      onCancel={onClose}
+    >
+      <div className={styles.lead}>Send this emergency claim to SHA.</div>
+      <TextInput id="invoice-number" labelText="Invoice number" value={invoiceNumber} readOnly />
+      <TextArea
+        id="reason-for-unknown-patient"
+        labelText="Reason for unknown patient (optional)"
+        rows={3}
+        value={reasonForUnknownPatient}
+        onChange={(event) => setReasonForUnknownPatient(event.target.value)}
+      />
+    </ConfirmModal>
   );
 };
 

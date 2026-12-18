@@ -7,6 +7,7 @@ import { formatKes } from '../../../../../../registry/drawer/pomsf-balance.util'
 import { getSchemeBalance } from './pomsf-scheme-balance.util';
 import styles from './set-effective-pomsf-coverage.scss';
 
+import modalStyles from '../../../../../../shared/ui/modal-standard/modal-standard.scss';
 interface SetEffectivePomsfCoverageModalProps {
   open: boolean;
   onClose: () => void;
@@ -74,6 +75,7 @@ const SetEffectivePomsfCoverageModal: React.FC<SetEffectivePomsfCoverageModalPro
 
   return (
     <Modal
+      className={modalStyles.standardModal}
       modalHeading="Set Effective POMSF Coverage"
       open={open}
       size="md"

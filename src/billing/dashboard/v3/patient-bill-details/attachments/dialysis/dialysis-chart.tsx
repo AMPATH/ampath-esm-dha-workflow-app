@@ -1,348 +1,334 @@
 import React, { forwardRef, useEffect, useMemo, useState } from 'react';
-import styles from './dialysis-chart.scss';
-import { type VisitSummaryResponse, type VitalReading } from '../type';
 import { showSnackbar, useSession } from '@openmrs/esm-framework';
+import styles from './dialysis-chart.scss';
+import { type VisitSummaryResponse } from '../type';
 import { fetchCaseSummary } from '../../../../../billing-claims.resource';
-import { normalizeVitals } from '../case-summary/case-summary-helper';
-import { extractDialysisData } from './dialysis-helper';
+import { buildDialysisChart, formatDayTime } from './dialysis-helper';
 
-const DEMO_SESSION = {
-  facility: {
-    name: 'Sample Renal Unit',
-    hospital: 'Sample District Hospital',
-    address: 'Sample Town, P.O. Box 000-00000, Sample Town',
-    phone: '0700000000',
-    email: 'info@samplehospital.example',
-  },
-  patient: {
-    name: 'John A. Sample',
-    opNo: '000000',
-    insuranceNo: 'CR0000000000000-0',
-    date: '01-Jan-2026',
-    age: '60 years 0 months 0 weeks',
-    sex: 'Male',
-    contact: '0700000000',
-    clinic: 'Renal Unit',
-    diagnosis: 'Sample diagnosis code — Chronic kidney disease, stage 5',
-    address: 'Sample Ward',
-  },
-  preAssessment: {
-    weightBefore: '0.00 kg',
-    temperature: '36.5 °C',
-    pulse: '0.00 bpm',
-    bp: '0/0 mmHg',
-    respRate: '0.00',
-    oxygenSat: '0.00 %',
-    bloodSugar: '0.0',
-    accessType: 'Catheter',
-    accessSite: 'cvc',
-    doctor: 'Dr. Sample Nephrologist',
-  },
-  prescription: {
-    dialyzerType: 'synthetic',
-    bfr: '-',
-    dfr: '0.00 ml/min',
-    duration: '-',
-    ufGoal: '0.00 L',
-    heparinDose: '-',
-    dialysateComposition: 'sodium bicarbonate',
-  },
-  monitoring: [
-    { time: '0 min', bp: '0/0', pulse: '0', temp: '36.5', ufRemoved: '0', heparin: '0', remarks: 'pt is stable' },
-    { time: '60 min', bp: '0/0', pulse: '0', temp: '36.5', ufRemoved: '0mls', heparin: '0iu', remarks: 'pt is stable' },
-    {
-      time: '120 min',
-      bp: '0/0',
-      pulse: '0',
-      temp: '36.5',
-      ufRemoved: '0mls',
-      heparin: '0iu',
-      remarks: 'pt is stable',
-    },
-    {
-      time: '180 min',
-      bp: '0/0',
-      pulse: '0',
-      temp: '36.5',
-      ufRemoved: '0mls',
-      heparin: '0iu',
-      remarks: 'pt is stable',
-    },
-    {
-      time: '240 min',
-      bp: '0/0',
-      pulse: '0',
-      temp: '36.5',
-      ufRemoved: '0mls',
-      heparin: '0iu',
-      remarks: 'pt is stable',
-    },
-  ],
-  postAssessment: {
-    weightAfter: '0.00 kg',
-    totalUfAchieved: '-',
-    bp: '0/0',
-    pulse: '0.00 bpm',
-    temperature: '36.5 °C',
-    accessSite: 'Cleaned and dressed',
-    condition: 'Stable',
-    complications: 'None',
-  },
-  summary: {
-    prescribedDuration: '-',
-    actualDuration: '-',
-    adequacyAchieved: 'Yes',
-    toleratedProcedure: 'Yes',
-    comments: 'Sample discharge comment.',
-    nextSessionDate: '-',
-    additionalRemarks: '',
-  },
-  signoff: {
-    nurse: { name: 'Sample Nurse', regNo: '000000', date: '01-Jan-2026' },
-    doctor: { name: 'Dr. Sample Nephrologist', regNo: 'A0000', date: '01-Jan-2026' },
-  },
-};
+/*
+ * Haemodialysis monitoring chart, laid out like the renal unit's paper chart.
+ * Every value comes from the patient's case summary; anything not recorded stays blank.
+ */
 
-function Field({ label, value }) {
-  return (
-    <div className={styles.field}>
-      <div className={styles.fieldLabel}>{label}</div>
-      <div className={styles.fieldValue}>{value}</div>
-    </div>
-  );
-}
+const Field: React.FC<{ label: string; value?: React.ReactNode; wide?: boolean }> = ({ label, value, wide }) => (
+  <div className={`${styles.field} ${wide ? styles.fieldWide : ''}`}>
+    <div className={styles.label}>{label}</div>
+    <div className={styles.value}>{value || ' '}</div>
+  </div>
+);
 
-function SectionBlock({ number, title, children }) {
-  return (
-    <section className={styles['dc-section']}>
-      <h2 className={styles['dc-section-title']}>
-        <span className={styles['dc-section-num']}>{number}</span> {title}
-      </h2>
-      <div className={styles['dc-section-body']}>{children}</div>
-    </section>
-  );
-}
+const Card: React.FC<{ title: string; aside?: React.ReactNode; children: React.ReactNode }> = ({
+  title,
+  aside,
+  children,
+}) => (
+  <section className={styles.card} data-pdf-block>
+    <header className={styles.cardHeader}>
+      <h2 className={styles.cardTitle}>{title}</h2>
+      {aside ? <span className={styles.cardAside}>{aside}</span> : null}
+    </header>
+    <div className={styles.cardBody}>{children}</div>
+  </section>
+);
 
 interface DialysisChartProps {
-  session?: typeof DEMO_SESSION;
   patientUuid: string;
 }
 
-const DialysisChart = forwardRef<HTMLDivElement, DialysisChartProps>(({ session = DEMO_SESSION, patientUuid }, ref) => {
-  const s = session;
-
-  const [dialysisSummary, setDialysisSummary] = useState<VisitSummaryResponse>();
-  const [vitals, setVitals] = useState<VitalReading[]>();
-  // const p = patient;
-  const sessionL = useSession();
-  const locationUuid = sessionL?.sessionLocation?.uuid;
-  const locationName = sessionL?.sessionLocation?.display;
-  const user = sessionL?.user?.display;
-  const formatDate = (date?: string | Date | null): string => {
-    if (!date) return '—';
-
-    return new Intl.DateTimeFormat('en-KE', {
-      year: 'numeric',
-      month: 'short',
-      day: '2-digit',
-    }).format(new Date(date));
-  };
-
-  const getDialysisSummary = async (locationUuid: string) => {
-    try {
-      const res: VisitSummaryResponse = await fetchCaseSummary(locationUuid!, patientUuid);
-      setDialysisSummary(res);
-      const normalizedVitals = normalizeVitals(res.vitals);
-      setVitals(normalizedVitals);
-    } catch (err) {
-      showSnackbar({
-        kind: 'error',
-        title: 'An error occured while fetching Case summary',
-        subtitle: 'An error occured while fetching Case summary. Please try again!',
-      });
-    }
-  };
-
-  const extracted = useMemo(() => extractDialysisData(dialysisSummary?.clinicalNotes ?? []), [dialysisSummary]);
+const DialysisChart = forwardRef<HTMLDivElement, DialysisChartProps>(({ patientUuid }, ref) => {
+  const [summary, setSummary] = useState<VisitSummaryResponse | null>(null);
+  const session = useSession();
+  const locationUuid = session?.sessionLocation?.uuid;
+  const facilityName = session?.sessionLocation?.display ?? '';
 
   useEffect(() => {
-    if (!locationUuid) return;
-    getDialysisSummary(locationUuid);
-  }, [locationUuid, session]);
+    if (!locationUuid || !patientUuid) return;
+    let cancelled = false;
+    fetchCaseSummary(locationUuid, patientUuid)
+      .then((res) => !cancelled && setSummary(res ?? null))
+      .catch(() =>
+        showSnackbar({
+          kind: 'error',
+          title: 'Could not load the dialysis chart',
+          subtitle: 'The case summary could not be fetched. Please try again.',
+        }),
+      );
+    return () => {
+      cancelled = true;
+    };
+  }, [locationUuid, patientUuid]);
+
+  const chart = useMemo(() => buildDialysisChart(summary), [summary]);
+  const demographics = summary?.demographics;
+  const generatedAt = formatDayTime(new Date().toISOString());
 
   return (
-    <div className={styles['dc-root']} ref={ref}>
-      <div className={styles['dc-shell']}>
-        <header className={styles['dc-header']}>
-          <div className={styles['dc-header-bar']} />
-          <div className={styles['dc-header-info']}>
-            <h1 className={styles['dc-title']}>Renal Unit Haemodialysis Notes</h1>
-            <p className={styles['dc-hospital']}>{locationName}</p>
-            <p className={styles['dc-hospital-meta']}>
-              {/* {s.facility.address} · Tel: {s.facility.phone} · {s.facility.email} */}
-            </p>
-          </div>
-        </header>
-
-        <div className={styles['dc-identity']}>
-          <Field label="Patient Name" value={dialysisSummary?.demographics.name} />
-          <Field label="OP No" value={''} />
-          <Field label="Insurance No" value={dialysisSummary?.demographics.crNumber} />
-          <Field label="Date" value={dialysisSummary?.demographics.birthDate} />
-          <Field label="Age" value={dialysisSummary?.demographics.age} />
-          <Field label="Sex" value={dialysisSummary?.demographics.gender} />
-          <Field label="Contact" value={dialysisSummary?.demographics.contact} />
-          <Field label="Clinic" value={dialysisSummary?.demographics.clinic} />
-          <Field label="Diagnosis" value={dialysisSummary?.demographics.diagnosis} />
-          <Field label="Address" value={dialysisSummary?.demographics.address} />
+    <div className={styles.root} ref={ref}>
+      <header className={styles.header}>
+        <div className={styles.facility}>
+          <h1 className={styles.facilityName}>{facilityName}</h1>
         </div>
-
-        <SectionBlock number="1" title="Pre-Dialysis Assessment">
-          <div className={styles['dc-field-grid']}>
-            <Field label="Weight Before" value={''} />
-            <Field label="Temperature" value={dialysisSummary?.vitals?.temperature} />
-            <Field label="Pulse" value={dialysisSummary?.vitals?.pulse} />
-            <Field label="BP" value={dialysisSummary?.vitals?.bloodPressure} />
-            <Field label="Resp. Rate" value={dialysisSummary?.vitals?.respiratoryRate} />
-            <Field label="Oxygen Sat." value={dialysisSummary?.vitals?.spo2} />
-            <Field label="Blood Sugar" value={''} />
-            <Field label="Access Type" value={extracted?.preAssessment?.accessType} />
-            <Field label="Access Site" value={''} />
-            <Field label="Notes" value={extracted?.preAssessment?.notes} />
-            <Field label="Doctor/Nephrologist" value={''} />
+        <div className={styles.docMeta}>
+          <div className={styles.docTitle}>Haemodialysis monitoring chart</div>
+          <div className={styles.docRef}>&nbsp;</div>
+          <div className={styles.docDate}>{chart.recordedAt}</div>
+          <div className={styles.tags}>
+            <span className={styles.tagDept}>Renal and nephrology</span>
           </div>
-        </SectionBlock>
+        </div>
+      </header>
 
-        <SectionBlock number="2" title="Physician Prescription">
-          {/* <div className={styles['dc-field-grid']}>
-            <Field label="Dialyzer Type" value={s.prescription.dialyzerType} />
-            <Field label="BFR" value={s.prescription.bfr} />
-            <Field label="DFR" value={s.prescription.dfr} />
-            <Field label="Duration" value={s.prescription.duration} />
-            <Field label="UF Goal" value={s.prescription.ufGoal} />
-            <Field label="Heparin Dose" value={s.prescription.heparinDose} />
-            <Field label="Dialysate Composition" value={s.prescription.dialysateComposition} />
-          </div> */}
-          <div className={styles['dc-table']}>
-            <h4>Medications</h4>
-
-            {dialysisSummary?.medications?.length ? (
-              <table className={styles.medicationsTable}>
-                <thead>
-                  <tr>
-                    <th>Date</th>
-                    <th>Drug</th>
-                    <th>Dose</th>
-                    <th>Route</th>
-                    <th>Frequency</th>
-                    <th>Duration</th>
-                  </tr>
-                </thead>
-
-                <tbody>
-                  {dialysisSummary?.medications.map((medication, index) => (
-                    <tr key={index}>
-                      <td>{medication.date}</td>
-                      <td>{medication.drug}</td>
-                      <td>{medication.dose}</td>
-                      <td>{medication.route}</td>
-                      <td>{medication.frequency}</td>
-                      <td>{medication.duration}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            ) : (
-              <div className={styles.noMedications}>No medications prescribed</div>
-            )}
-          </div>
-        </SectionBlock>
-
-        <SectionBlock number="3" title="Intra-Dialytic Monitoring — Record Observations Every 60 Minutes">
-          <table className={styles['dc-table']}>
-            <thead>
-              <tr>
-                <th>Time</th>
-                <th>UF Removed</th>
-                <th>Heparin</th>
-                <th>Remarks</th>
-                <th>BP</th>
-                <th>Pulse</th>
-                <th>Temp</th>
-              </tr>
-            </thead>
-            <tbody>
-              {extracted?.monitoring?.map((row, i) => (
-                <tr key={i}>
-                  <td>{row.time}</td>
-                  <td>{row.ufRemoved}</td>
-                  <td>{row.heparin}</td>
-                  <td>{row.remarks}</td>
-                  <td>{''}</td>
-                  <td>{''}</td>
-                  <td>{''}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </SectionBlock>
-
-        <SectionBlock number="4" title="Post-Dialysis Assessment">
-          <div className={styles['dc-field-grid']}>
-            <Field label="Weight After" value={''} />
-            <Field label="Total UF Achieved" value={extracted?.postAssessment.totalUfAchieved} />
-            <Field label="BP" value={extracted?.postAssessment?.bloodPressure} />
-            <Field label="Pulse" value={''} />
-            <Field label="Temperature" value={extracted?.postAssessment?.temperature} />
-            <Field label="Access Site" value={extracted?.postAssessment?.accessSite} />
-            <Field label="Condition" value={extracted?.postAssessment?.condition} />
-            <Field label="Complications" value={extracted?.postAssessment?.complications} />
-          </div>
-        </SectionBlock>
-
-        <SectionBlock number="5" title="Dialysis Summary">
-          {/* <div className={styles['dc-field-grid']}>
-            <Field label="Prescribed Duration" value={s.summary.prescribedDuration} />
-            <Field label="Actual Duration" value={s.summary.actualDuration} />
-            <Field label="Adequacy Achieved" value={s.summary.adequacyAchieved} />
-            <Field label="Tolerated Procedure" value={s.summary.toleratedProcedure} />
-          </div> */}
-          <div className={styles['dc-notes']}>
-            <div className={styles['dc-field-label']}>Comments</div>
-            <p className={styles['dc-note-text']}>{extracted?.postAssessment?.remarks}</p>
-            <p className={styles['dc-note-text']}>Next dialysis date: {}</p>
-          </div>
-          <div className={styles['dc-notes']}>
-            <div className={styles['dc-field-label']}>Additional Remarks / Emergency Instructions</div>
-            <p className={styles['dc-note-text']}>
-              {extracted?.postAssessment?.postDialysisRemarks || (
-                <span className={styles['dc-empty']}>None recorded</span>
-              )}
-            </p>
-          </div>
-        </SectionBlock>
-
-        <section className={styles['dc-signoff']}>
-          {/* <div className={styles['dc-signoff-block']}>
-            <div className={styles['dc-signoff-title']}>Dialysis Nurse</div>
-            <Field label="Name" value={s.signoff.nurse.name} />
-            <Field label="Reg. No" value={s.signoff.nurse.regNo} />
-            <Field label="Date" value={s.signoff.nurse.date} />
-            <div className={styles['dc-signature-line']} />
-          </div>
-          <div className={styles['dc-signoff-block']}>
-            <div className={styles['dc-signoff-title']}>Doctor / Nephrologist</div>
-            <Field label="Name" value={s.signoff.doctor.name} />
-            <Field label="Reg. No" value={s.signoff.doctor.regNo} />
-            <Field label="Date" value={s.signoff.doctor.date} />
-            <div className={styles['dc-signature-line']} />
-          </div> */}
-          <div className={`${styles['dc-signoff-block']} ${styles['dc-signoff-stamp']}`}>
-            <div className={styles['dc-signoff-title']}>Hospital Stamp</div>
-            <div className={styles['dc-stamp-placeholder']}>stamp area</div>
-          </div>
-        </section>
+      <div className={styles.patientBand} data-pdf-block>
+        <Field label="Patient" value={demographics?.name} />
+        <Field label="Patient number" value={demographics?.patientId || demographics?.crNumber} />
+        <Field
+          label="Age"
+          value={/^\d+$/.test(demographics?.age ?? '') ? `${demographics.age} years` : demographics?.age}
+        />
+        <Field
+          label="Sex"
+          value={
+            ({ M: 'Male', F: 'Female' } as Record<string, string>)[demographics?.gender ?? ''] ?? demographics?.gender
+          }
+        />
+        <Field label="Filed" value={chart.recordedAt} />
       </div>
+
+      <Card title="Treatment">
+        <div className={styles.grid}>
+          <Field label="Date of treatment" value={chart.treatment.date} />
+          <Field label="Treatment number" value={chart.treatment.number} />
+          <Field label="Attending physician" value={chart.treatment.physician} wide />
+          <Field label="Diagnosis" value={chart.treatment.diagnosis} wide />
+          <Field label="Schedule shift" value={chart.treatment.shift} />
+          <Field label="Machine or bay" value={chart.treatment.machineOrBay} />
+          <Field label="Time started" value={chart.treatment.timeStarted} />
+          <Field label="Duration" value={chart.treatment.duration} />
+          <Field label="Frequency of dialysis" value={chart.treatment.frequency} wide />
+        </div>
+      </Card>
+
+      <Card title="Last treatment">
+        <p className={styles.muted}>Carried forward from the previous session.</p>
+        <p className={styles.text}>{chart.lastTreatment || ' '}</p>
+      </Card>
+
+      <Card title="Patient check">
+        <table className={styles.checkTable}>
+          <thead>
+            <tr>
+              <th />
+              <th>Pre-dialysis</th>
+              <th>Post-dialysis</th>
+            </tr>
+          </thead>
+          <tbody>
+            {chart.check.map((row) => (
+              <tr key={row.label}>
+                <td className={styles.checkLabel}>{row.label}</td>
+                <td>{row.pre}</td>
+                <td>{row.post}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </Card>
+
+      <Card title="Prescription">
+        <div className={styles.grid}>
+          <Field label="Dry weight" value={chart.prescription.dryWeight} />
+          <Field label="Weight gain" value={chart.prescription.weightGain} />
+          <Field label="Blood flow rate (Qb)" value={chart.prescription.bloodFlowRate} />
+          <Field label="UF goal" value={chart.prescription.ufGoal} />
+          <Field label="UF achieved" value={chart.prescription.ufAchieved} />
+          <Field label="Na profile" value={chart.prescription.naProfile} />
+          <Field label="UF profile" value={chart.prescription.ufProfile} />
+        </div>
+      </Card>
+
+      <Card title="Anticoagulation and anaesthesia">
+        <div className={styles.grid}>
+          <Field label="Agent" value={chart.anticoagulation.agent} />
+          <Field label="Bolus" value={chart.anticoagulation.bolus} />
+          <Field label="Hourly" value={chart.anticoagulation.hourly} />
+          <Field label="Flushing" value={chart.anticoagulation.flushing} />
+          <Field label="Anaesthesia" value={chart.anticoagulation.anaesthesia} />
+        </div>
+      </Card>
+
+      <Card title="Machine, dialyser and dialysate">
+        <div className={styles.grid}>
+          <Field label="Machine number" value={chart.machine.machineNumber} />
+          <Field label="Dialyser" value={chart.machine.dialyser} />
+          <Field label="Reuse number" value={chart.machine.reuseNumber} />
+          <Field label="Lot number" value={chart.machine.lotNumber} />
+          <Field label="Sterilant" value={chart.machine.sterilant} />
+          <Field label="Residual test" value={chart.machine.residualTest} />
+          <Field label="Dialysate flow rate" value={chart.machine.dialysateFlowRate} />
+          <Field label="Dialysate bath" value={chart.machine.dialysateBath} />
+          <Field label="Dialyser type" value={chart.machine.dialyserType} />
+          <Field label="Dialyser size" value={chart.machine.dialyserSize} />
+          <Field label="Conductivity" value={chart.machine.conductivity} />
+          <Field label="Dialysate temperature" value={chart.machine.dialysateTemperature} />
+        </div>
+      </Card>
+
+      <Card title="Vascular access">
+        <div className={styles.grid}>
+          <Field label="Side" value={chart.access.side} />
+          <Field label="Access type" value={chart.access.type} />
+          <Field label="Thrill or bruit" value={chart.access.thrillOrBruit} />
+          <Field label="Needle gauge" value={chart.access.needleGauge} />
+          <Field label="Arterial inflow" value={chart.access.arterialInflow} />
+          <Field label="Arterial discharge at site" value={chart.access.arterialDischarge} />
+          <Field label="Venous outflow" value={chart.access.venousOutflow} />
+          <Field label="Venous discharge at site" value={chart.access.venousDischarge} />
+        </div>
+      </Card>
+
+      <Card title="Latest haemoglobin">
+        <div className={styles.grid}>
+          <Field label="Latest Hb" value={chart.haemoglobin.value} />
+          <Field label="Date taken" value={chart.haemoglobin.date} />
+          <Field label="From" value={chart.haemoglobin.from} wide />
+        </div>
+      </Card>
+
+      <Card
+        title="Intra-dialytic monitoring"
+        aside={chart.monitoring.length ? `${chart.monitoring.length} rounds` : undefined}
+      >
+        <p className={styles.muted}>One row per observation round, normally every 30 to 60 minutes through the run.</p>
+        <table className={styles.roundsTable}>
+          <thead>
+            <tr>
+              <th>Time</th>
+              <th>BP</th>
+              <th className={styles.num}>HR</th>
+              <th className={styles.num}>
+                AP<span>mmHg</span>
+              </th>
+              <th className={styles.num}>
+                VP<span>mmHg</span>
+              </th>
+              <th className={styles.num}>
+                UF removed<span>mL</span>
+              </th>
+              <th className={styles.num}>
+                UF rate<span>mL/h</span>
+              </th>
+              <th className={styles.num}>
+                TMP<span>mmHg</span>
+              </th>
+              <th className={styles.num}>
+                BFR<span>mL/min</span>
+              </th>
+              <th className={styles.num}>
+                Heparin<span>IU</span>
+              </th>
+              <th className={styles.num}>
+                Temp<span>°C</span>
+              </th>
+              <th>Nurse’s notes</th>
+            </tr>
+          </thead>
+          <tbody>
+            {chart.monitoring.length ? (
+              chart.monitoring.map((r, i) => (
+                <tr key={i}>
+                  <td>{r.time}</td>
+                  <td>{r.bp}</td>
+                  <td className={styles.num}>{r.hr}</td>
+                  <td className={styles.num}>{r.ap}</td>
+                  <td className={styles.num}>{r.vp}</td>
+                  <td className={styles.num}>{r.ufRemoved}</td>
+                  <td className={styles.num}>{r.ufRate}</td>
+                  <td className={styles.num}>{r.tmp}</td>
+                  <td className={styles.num}>{r.bfr}</td>
+                  <td className={styles.num}>{r.heparin}</td>
+                  <td className={styles.num}>{r.temp}</td>
+                  <td className={styles.notesCell}>
+                    {r.notes}
+                    {r.nurse ? <span className={styles.byline}>{r.nurse}</span> : null}
+                  </td>
+                </tr>
+              ))
+            ) : (
+              <tr>
+                <td colSpan={12}>&nbsp;</td>
+              </tr>
+            )}
+          </tbody>
+        </table>
+      </Card>
+
+      <section className={`${styles.card} ${styles.inlineCard}`} data-pdf-block>
+        <span className={styles.label}>Complications during the run</span>
+        <span className={styles.inlineValue}>{chart.complications}</span>
+      </section>
+
+      <Card
+        title="Medications given"
+        aside={chart.medications.length ? `${chart.medications.length} entries` : undefined}
+      >
+        <table className={styles.listTable}>
+          <thead>
+            <tr>
+              <th>Time</th>
+              <th>Medication</th>
+              <th>Dose</th>
+              <th>Route</th>
+              <th>Given by</th>
+            </tr>
+          </thead>
+          <tbody>
+            {chart.medications.length ? (
+              chart.medications.map((m, i) => (
+                <tr key={i}>
+                  <td>{m.time}</td>
+                  <td>{m.medication}</td>
+                  <td>{m.dose}</td>
+                  <td>{m.route}</td>
+                  <td>{m.givenBy}</td>
+                </tr>
+              ))
+            ) : (
+              <tr>
+                <td colSpan={5}>&nbsp;</td>
+              </tr>
+            )}
+          </tbody>
+        </table>
+      </Card>
+
+      <Card title="Endorsements and patient education">
+        <div className={styles.twoCol}>
+          <Field label="Endorsements" value={chart.endorsements} />
+          <Field label="Patient education" value={chart.patientEducation} />
+        </div>
+      </Card>
+
+      <Card title="Notes">
+        <p className={styles.text}>{chart.notes || ' '}</p>
+      </Card>
+
+      <Card title="Signatures">
+        <p className={styles.muted}>The nurse responsible for each step. A chart is a signed record.</p>
+        <div className={styles.signatures}>
+          {chart.signatures.map((s) => (
+            <div key={s.step} className={styles.signature}>
+              <div className={styles.label}>{s.step} · RN</div>
+              <div className={styles.signName}>{s.name || ' '}</div>
+              <div className={styles.signAt}>{s.at ? `at ${s.at}` : ' '}</div>
+              <div className={styles.signLine}>Signature</div>
+            </div>
+          ))}
+        </div>
+      </Card>
+
+      <footer className={styles.footer} data-pdf-block>
+        Generated {generatedAt}
+      </footer>
     </div>
   );
 });

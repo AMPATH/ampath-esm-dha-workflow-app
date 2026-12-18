@@ -1,10 +1,11 @@
-import { Modal, ModalBody, SelectItem, Select, TextInput, Button } from '@carbon/react';
+import { Modal, ModalBody, SelectItem, Select, TextInput } from '@carbon/react';
 import React, { useState } from 'react';
 import styles from './create-queue.modal.scss';
 import { useSession, showSnackbar } from '@openmrs/esm-framework';
 import { QUEUE_SERVICE_UUIDS } from '../../../../../shared/constants/concepts';
 import { type CreateQueueDto } from '../../../../../types/types';
 import { createQueue } from '../../../../service-queues.resource';
+import modalStyles from '../../../../../shared/ui/modal-standard/modal-standard.scss';
 interface CreateQueueModalProps {
   open: boolean;
   onModalClose: () => void;
@@ -77,6 +78,7 @@ const CreateQueueModal: React.FC<CreateQueueModalProps> = ({ open, onModalClose 
   return (
     <>
       <Modal
+        className={modalStyles.standardModal}
         open={open}
         size="md"
         onSecondarySubmit={() => onModalClose()}
@@ -164,10 +166,10 @@ const CreateQueueModal: React.FC<CreateQueueModalProps> = ({ open, onModalClose 
                     <SelectItem value={QUEUE_SERVICE_UUIDS.ICU_CONSULTATION_SERVICE_UUID} text="ICU Consultation" />
                     <SelectItem value={QUEUE_SERVICE_UUIDS.HDU_TRIAGE_SERVICE_UUID} text="HDU Triage" />
                     <SelectItem value={QUEUE_SERVICE_UUIDS.HDU_CONSULTATION_SERVICE_UUID} text="HDU Consultation" />
-                    <SelectItem value={QUEUE_SERVICE_UUIDS.NICU_NBU_TRIAGE_SERVICE_UUID} text="NICU/NBU Triage" />
+                    <SelectItem value={QUEUE_SERVICE_UUIDS.NICU_NBU_TRIAGE_SERVICE_UUID} text="NICU Triage" />
                     <SelectItem
                       value={QUEUE_SERVICE_UUIDS.NICU_NBU_CONSULTATION_SERVICE_UUID}
-                      text="NICU/NBU Consultation"
+                      text="NICU Consultation"
                     />
                     <SelectItem value={QUEUE_SERVICE_UUIDS.PICU_TRIAGE_SERVICE_UUID} text="PICU Triage" />
                     <SelectItem value={QUEUE_SERVICE_UUIDS.PICU_CONSULTATION_SERVICE_UUID} text="PICU Consultation" />

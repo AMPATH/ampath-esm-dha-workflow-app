@@ -6,6 +6,7 @@ import { Chat, CheckmarkFilled, SendAlt } from '@carbon/react/icons';
 import { getPatientContacts, sendClaimsOTP } from '../hie.resource';
 import { showSnackbar, useSession } from '@openmrs/esm-framework';
 import { type HieClient } from '../types';
+import { getOtpSendFailure, readableOtpRequestError } from '../../shared/utils/otp-response';
 
 const RESEND_COOLDOWN = 30;
 
@@ -13,7 +14,7 @@ const formatCountdown = (secs: number) => `0:${String(Math.max(0, secs)).padStar
 
 interface EmergencyOtpComponentProps {
   client?: HieClient;
-  interventionCode: string;
+  interventionCode?: string;
   onOtpChange?: (otp: string) => void;
   onOtpVerificationStatusChange?: (verified: boolean) => void;
 }
@@ -50,26 +51,34 @@ const EmergencyOtpComponent: React.FC<EmergencyOtpComponentProps> = ({
 
       const response = await sendClaimsOTP(client.id, locationUuid, interventionCode);
 
-      if (response?.message?.includes('OTP')) {
-        setOtpSent(true);
-
+      const failure = getOtpSendFailure(response);
+      if (failure) {
         showSnackbar({
-          kind: 'success',
-          title: isResend ? 'OTP Resent' : 'OTP Sent',
-          subtitle: isResend
-            ? 'A new OTP has been sent to the registered phone number.'
-            : 'An OTP has been sent to the registered phone number.',
+          kind: 'error',
+          title: isResend ? 'Failed to resend OTP' : 'Failed to send OTP',
+          subtitle: failure,
         });
-
-        setResendIn(RESEND_COOLDOWN);
+        return;
       }
+
+      setOtpSent(true);
+
+      showSnackbar({
+        kind: 'success',
+        title: isResend ? 'OTP Resent' : 'OTP Sent',
+        subtitle: isResend
+          ? 'A new OTP has been sent to the registered phone number.'
+          : 'An OTP has been sent to the registered phone number.',
+      });
+
+      setResendIn(RESEND_COOLDOWN);
     } catch (error) {
       console.error('Error sending OTP:', error);
 
       showSnackbar({
         kind: 'error',
         title: isResend ? 'Failed to resend OTP' : 'Failed to send OTP',
-        subtitle: 'An error occurred while sending the OTP.',
+        subtitle: readableOtpRequestError(error),
       });
     } finally {
       setOtpBusy(null);

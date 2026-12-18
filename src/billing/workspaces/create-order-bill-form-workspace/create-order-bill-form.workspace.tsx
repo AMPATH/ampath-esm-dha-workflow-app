@@ -1,67 +1,21 @@
 import { Order } from '@openmrs/esm-patient-common-lib';
-import { act, useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Controller, useForm, useWatch } from 'react-hook-form';
 import { createValidationSchema, type CreateOrderBillFormSchema } from './schema';
-import {
-  ExtensionSlot,
-  FetchResponse,
-  OpenmrsResource,
-  ResponsiveWrapper,
-  showSnackbar,
-  useConfig,
-  useDebounce,
-  useLayoutType,
-  useSession,
-  useVisit,
-  Workspace2,
-  type Workspace2DefinitionProps,
-} from '@openmrs/esm-framework';
+import { isShaPaymentModeUuid } from '../../../registry/insurance-payment-mode.util';
+import { ExtensionSlot, FetchResponse, ResponsiveWrapper, showSnackbar, useConfig, useDebounce, useLayoutType, useSession, useVisit, Workspace2, type Workspace2DefinitionProps } from '@openmrs/esm-framework';
 import { useTranslation } from 'react-i18next';
-import {
-  Column,
-  FilterableMultiSelect,
-  Select,
-  SelectItem,
-  Form,
-  FormGroup,
-  Stack,
-  TextInput,
-  InlineNotification,
-  ButtonSet,
-  Button,
-  InlineLoading,
-  Search,
-  Layer,
-  Tile,
-  FormLabel,
-  Toggle,
-} from '@carbon/react';
+import { Column, Select, SelectItem, Form, FormGroup, Stack, TextInput, InlineNotification, ButtonSet, Button, InlineLoading, Search, Layer, Tile, FormLabel, Toggle } from '@carbon/react';
 import styles from './create-order-bill-form.scss';
 import React from 'react';
 import classNames from 'classnames';
-import {
-  createBillLineItem,
-  createOrderBillInHie,
-  createPatientBill,
-  removePatientBill,
-  updatePatientBill,
-  useActiveVisitBills,
-  useBillableItems,
-  useCashPoint,
-  useDrugFormulations,
-  useInventoryBatches,
-  useLocationAttributes,
-  useOrderBillableItems,
-  usePatientBills,
-  usePatientIdentifiers,
-} from './create-order-bill-form.resource';
-import { generateUpdateBillLineItems } from '../../utils';
+import { createBillLineItem, createOrderBillInHie, createPatientBill, removePatientBill, useActiveVisitBills, useCashPoint, useDrugFormulations, useInventoryBatches, useLocationAttributes, useOrderBillableItems, usePatientIdentifiers } from './create-order-bill-form.resource';
+import { resolveInventoryItem } from './inventory-item';
 import { IdentifierTypesUuids } from '../../../resources/identifier-types';
 import { type ConfigObject } from '../../../config-schema';
 import { ClientSubBenefit, VisitType, type ClaimIntervention } from '../../../claims';
 import { getConsentToken, getPaymentMode, getServiceType } from '../../../shared/services/claims.resource';
-import { useProviderClaimPreview } from '../../billing-claims.resource';
 import { VisitTypeUuids } from '../../../shared/constants/visit-types';
 import EligibilityTags from '../../../registry/eligibility/eliigibility-tags/eligibility-tags';
 import SendToQueueModal from '../../../registry/modal/send-to-triage/send-to-queue.modal';
@@ -73,11 +27,27 @@ interface CreateOrderBillFormProps {
   mutated: () => void;
   serviceTypeUuid: string;
   servicePointName?: string;
+  /**
+   * For stock-tracked commodities (medical supply, nutrition): the OpenMRS uuid of the Odoo product,
+   * i.e. the order concept. Drugs are identified by the order's drug instead.
+   */
+  inventoryProductUuid?: string;
+  /** The batch already chosen when dispensing a commodity; recorded on the bill line as is. */
+  batchNumber?: string;
 }
 
 const CreateOrderBillForm: React.FC<Workspace2DefinitionProps<CreateOrderBillFormProps>> = ({
   closeWorkspace,
-  workspaceProps: { workspaceTitle, quantity, order, mutated, serviceTypeUuid, servicePointName },
+  workspaceProps: {
+    workspaceTitle,
+    quantity,
+    order,
+    mutated,
+    serviceTypeUuid,
+    servicePointName,
+    inventoryProductUuid,
+    batchNumber: dispensedBatchNumber,
+  },
 }) => {
   const { t } = useTranslation();
   const isTablet = useLayoutType() === 'tablet';
@@ -88,26 +58,31 @@ const CreateOrderBillForm: React.FC<Workspace2DefinitionProps<CreateOrderBillFor
   const { cashPoints } = useCashPoint();
   const sessionLocation = useSession();
   const [drugUuid, setDrugUuid] = useState(order?.drug?.uuid);
-  const isDrug = servicePointName === 'PHARMACY' && Boolean(drugUuid);
+  const inventoryItem = resolveInventoryItem({
+    servicePointName,
+    drugUuid,
+    inventoryProductUuid,
+    batchNumber: dispensedBatchNumber,
+  });
+  const { isDrug, requiresBatch, lockedBatchNumber } = inventoryItem;
   const { isLoadingDrugFormulations, drugFormulations } = useDrugFormulations(order?.drug?.display, isDrug);
-  const { lineItems, isLoading: isLoadingOrderBillItems } = useOrderBillableItems(
+  const { lineItems } = useOrderBillableItems(
     sessionLocation?.sessionLocation?.uuid,
     drugUuid,
   );
-  const { drugBatches, isLoadingBatches } = useInventoryBatches(drugUuid, sessionLocation?.sessionLocation?.uuid);
-  const [switchDrug, setSwitchDrug] = useState(false);
-  const { claimVisit, isLoading: isLoadingClaimVisits } = useProviderClaimPreview(
-    getConsentToken(activeVisit),
+  // A batch chosen when dispensing is not offered again, so there is nothing to look up.
+  const { drugBatches, isLoadingBatches } = useInventoryBatches(
+    lockedBatchNumber ? undefined : inventoryItem.productUuid,
     sessionLocation?.sessionLocation?.uuid,
   );
+  const [switchDrug, setSwitchDrug] = useState(false);
   const patientUuid = order?.patient?.uuid;
   const conceptUuid = order?.concept?.uuid;
   const {
     nonSHAPaymentModes,
     consultationBillableServiceNames,
-    subBenefitCodesWithHiddenClaimWidget,
     startClaimVisitLocationAttributeUuid,
-    shaVariantPaymentModeUuids,
+    shaPaymentModes,
   } = useConfig<ConfigObject>();
   const [searchTerm, setSearchTerm] = useState('');
   const [triggerAddIntervention, setTriggerAddIntervention] = useState<boolean>(false);
@@ -142,8 +117,8 @@ const CreateOrderBillForm: React.FC<Workspace2DefinitionProps<CreateOrderBillFor
     return false;
   }, [locationAttributes]);
 
-  const schemaRef = useRef(createValidationSchema({ isDrug, switchDrug }));
-  schemaRef.current = createValidationSchema({ isDrug, switchDrug });
+  const schemaRef = useRef(createValidationSchema({ isDrug, switchDrug, requiresBatch }));
+  schemaRef.current = createValidationSchema({ isDrug, switchDrug, requiresBatch });
 
   const {
     control,
@@ -157,11 +132,11 @@ const CreateOrderBillForm: React.FC<Workspace2DefinitionProps<CreateOrderBillFor
     mode: 'onChange',
     defaultValues: {
       quantity: quantity ?? 1,
+      batchNumber: lockedBatchNumber,
     },
   });
 
   const selectedServicePrice = watch('unitPrice');
-  const selectedBatchNumber = watch('batchNumber');
   const selectedSwitchedDrug = watch('switchedDrug');
 
   const hasAppliedDefaultBillableItem = useRef(false);
@@ -187,7 +162,7 @@ const CreateOrderBillForm: React.FC<Workspace2DefinitionProps<CreateOrderBillFor
 
   useEffect(() => {
     void trigger();
-  }, [switchDrug, isDrug, drugUuid, trigger]);
+  }, [switchDrug, isDrug, requiresBatch, drugUuid, trigger]);
 
   const selectedServicePriceUuid = useMemo(() => {
     if (selectedServicePrice) {
@@ -273,13 +248,13 @@ const CreateOrderBillForm: React.FC<Workspace2DefinitionProps<CreateOrderBillFor
   }, [billableItem, identifiers, isSHAEligible, isDrug]);
 
   const isSHAPaymentMode = useMemo(() => {
-    if (servicePrices && selectedServicePriceUuid && shaVariantPaymentModeUuids) {
+    if (servicePrices && selectedServicePriceUuid && shaPaymentModes) {
       return servicePrices?.some(
-        (v) => v?.uuid === selectedServicePriceUuid && shaVariantPaymentModeUuids.includes(v?.paymentMode?.uuid),
+        (v) => v?.uuid === selectedServicePriceUuid && isShaPaymentModeUuid(v?.paymentMode?.uuid, shaPaymentModes),
       );
     }
     return false;
-  }, [servicePrices, selectedServicePriceUuid, shaVariantPaymentModeUuids]);
+  }, [servicePrices, selectedServicePriceUuid, shaPaymentModes]);
 
   const initialUnitPriceUuid = useMemo(() => {
     if (billableItem && billableItem.length) {
@@ -311,16 +286,6 @@ const CreateOrderBillForm: React.FC<Workspace2DefinitionProps<CreateOrderBillFor
       setValue('unitPrice', initialUnitPriceUuid, { shouldValidate: true });
     }
   }, [initialUnitPriceUuid, selectedServicePrice, setValue]);
-
-  const showClaimWidget = useMemo(() => {
-    if (!isLoadingClaimVisits && claimVisit) {
-      if ('error' in claimVisit) {
-        return false;
-      }
-      return claimVisit.interventions.some((i) => !subBenefitCodesWithHiddenClaimWidget.includes(i.sub_benefit_code));
-    }
-    return false;
-  }, [claimVisit, isLoadingClaimVisits]);
 
   const visitType: VisitType = useMemo(() => {
     if (activeVisit) {
@@ -354,7 +319,6 @@ const CreateOrderBillForm: React.FC<Workspace2DefinitionProps<CreateOrderBillFor
 
   const handleFormSubmit = async (data) => {
     const unitPriceTxt = data?.unitPrice;
-    const serviceUuid = unitPriceTxt?.split('#')[0];
     const servicePriceUuid = unitPriceTxt?.split('#')[1];
     const cashPointUuid = data?.cashPoint;
     const price = servicePrices?.find((service) => service.uuid === servicePriceUuid)?.price || 0;
@@ -367,8 +331,8 @@ const CreateOrderBillForm: React.FC<Workspace2DefinitionProps<CreateOrderBillFor
       status: price == 0 ? 'PAID' : 'PENDING',
     };
 
-    if (isDrug) {
-      // Only for Drugs
+    if (requiresBatch) {
+      // Drugs and stock-tracked commodities: the Odoo lot the quantity is taken from
       billLineItem['batchNumber'] = data.batchNumber;
     }
     let billPayload = {};
@@ -622,7 +586,19 @@ const CreateOrderBillForm: React.FC<Workspace2DefinitionProps<CreateOrderBillFor
                 </Column>
               )}
 
-              {isDrug && (
+              {requiresBatch && lockedBatchNumber && (
+                <Column>
+                  <TextInput
+                    id="batchNumber"
+                    labelText={t('batch', 'Batch')}
+                    value={lockedBatchNumber}
+                    helperText={t('batchChosenWhenDispensing', 'Chosen when dispensing')}
+                    readOnly
+                  />
+                </Column>
+              )}
+
+              {requiresBatch && !lockedBatchNumber && (
                 <Column>
                   <Controller
                     control={control}
@@ -653,7 +629,11 @@ const CreateOrderBillForm: React.FC<Workspace2DefinitionProps<CreateOrderBillFor
                           ) : (
                             <InlineNotification
                               kind="warning"
-                              title={t('noBatchFound', 'No batch found for this drug.')}
+                              title={
+                                isDrug
+                                  ? t('noBatchFound', 'No batch found for this drug.')
+                                  : t('noBatchFoundForItem', 'No batch found for this item.')
+                              }
                               lowContrast
                               hideCloseButton
                             />

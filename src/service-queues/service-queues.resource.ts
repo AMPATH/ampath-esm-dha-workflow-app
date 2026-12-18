@@ -1,25 +1,5 @@
-import {
-  type Encounter,
-  formatDate,
-  openmrsFetch,
-  parseDate,
-  restBaseUrl,
-  useConfig,
-  useSession,
-  useVisit,
-} from '@openmrs/esm-framework';
-import {
-  type QueueEntryResponse,
-  type Identifer,
-  type MappedEncounter,
-  type MappedVisitQueueEntry,
-  type QueueEntry,
-  type Queue,
-  type CreateQueueDto,
-  type QueueRoom,
-  type CreateQueueRoomDto,
-} from '../types/types';
-import dayjs from 'dayjs';
+import { openmrsFetch, restBaseUrl, useConfig, useVisit } from '@openmrs/esm-framework';
+import { type QueueEntry, type Queue, type CreateQueueDto, type QueueRoom, type CreateQueueRoomDto } from '../types/types';
 import useSWR from 'swr';
 import { useMemo } from 'react';
 import { type QueueEntryResult, type RegistrationQueueList } from '../registry/types';
@@ -32,138 +12,7 @@ import {
 } from '../shared/types';
 import { getConsentToken, getPaymentMode } from '../shared/services/claims.resource';
 import { type ConfigObject } from '../config-schema';
-
-export function serveQueueEntry(servicePointName: string, ticketNumber: string, status: string) {
-  const abortController = new AbortController();
-
-  return openmrsFetch(`${restBaseUrl}/queueutil/assignticket`, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-    },
-    signal: abortController.signal,
-    body: {
-      servicePointName,
-      ticketNumber,
-      status,
-    },
-  });
-}
-
-const mapEncounterProperties = (encounter: Encounter): MappedEncounter => ({
-  diagnoses: encounter.diagnoses,
-  encounterDatetime: encounter.encounterDatetime,
-  encounterType: encounter.encounterType.display,
-  obs: encounter.obs,
-  provider: encounter.encounterProviders[0]?.provider?.person?.display,
-  uuid: encounter.uuid,
-  voided: encounter.voided,
-});
-
-export const mapVisitQueueEntryProperties = (
-  queueEntry: QueueEntry,
-  visitQueueNumberAttributeUuid: string,
-): MappedVisitQueueEntry => ({
-  id: queueEntry.uuid,
-  encounters: queueEntry.visit?.encounters?.map(mapEncounterProperties),
-  name: queueEntry.display,
-  patientUuid: queueEntry.patient.uuid,
-  patientAge: queueEntry.patient.person?.age + '',
-  patientDob: queueEntry?.patient?.person?.birthdate
-    ? formatDate(parseDate(queueEntry.patient.person.birthdate), { time: false })
-    : '--',
-  patientGender: queueEntry.patient.person.gender,
-  queue: queueEntry.queue,
-  priority: queueEntry.priority,
-  priorityComment: queueEntry.priorityComment,
-  status: queueEntry.status,
-  startedAt: dayjs(queueEntry.startedAt).toDate(),
-  endedAt: queueEntry.endedAt ? dayjs(queueEntry.endedAt).toDate() : null,
-  visitType: queueEntry.visit?.visitType?.display,
-  queueLocation: (queueEntry?.queue as any)?.location?.uuid,
-  visitTypeUuid: queueEntry.visit?.visitType?.uuid,
-  visitUuid: queueEntry.visit?.uuid,
-  queueUuid: queueEntry.queue.uuid,
-  queueEntryUuid: queueEntry.uuid,
-  sortWeight: queueEntry.sortWeight,
-  visitQueueNumber: queueEntry.visit?.attributes?.find((e) => e?.attributeType?.uuid === visitQueueNumberAttributeUuid)
-    ?.value,
-  identifiers: queueEntry.patient?.identifiers as Identifer[],
-  queueComingFrom: queueEntry?.queueComingFrom?.name,
-});
-
-export function useQueueEntries(queue: string) {
-  // const queueEntryBaseUrl = `${restBaseUrl}/queue-entry?` +
-  // `isEnded=false&service=7f7ec7ad-cdd7-4ed9-bc2e-5c5bd9f065b2&location=18c343eb-b353-462a-9139-b16606e6b6c2`;
-  const queueEntryBaseUrl = `${restBaseUrl}/queue-entry?` + `isEnded=false&queue=${queue}`;
-  const {
-    data,
-    isValidating,
-    isLoading,
-    error: pageError,
-  } = useSWR<QueueEntryResponse, Error>(queueEntryBaseUrl, openmrsFetch);
-
-  const queueEntries = useMemo(() => data, [data]);
-
-  return {
-    queueEntries,
-    isLoading,
-  };
-}
-
-export function useQueues(service: string = '7f7ec7ad-cdd7-4ed9-bc2e-5c5bd9f065b2') {
-  const currentUserSession = useSession();
-  const location = currentUserSession?.sessionLocation?.uuid;
-
-  const customRepresentation = 'custom:(uuid,display,name)';
-
-  const apiUrl =
-    `${restBaseUrl}/queue?&service=${service}` +
-    (location ? `&location=${location}` : '') +
-    `&v=${customRepresentation}`;
-
-  const { data, isLoading } = useSWR<
-    {
-      data: {
-        results: Array<{
-          uuid: string;
-          display: string;
-          name: string;
-        }>;
-      };
-    },
-    Error
-  >(service ? apiUrl : null, openmrsFetch);
-
-  return { data, isLoading };
-}
-
-export function useQueue(service: string = '7f7ec7ad-cdd7-4ed9-bc2e-5c5bd9f065b2') {
-  const currentUserSession = useSession();
-  const location = currentUserSession?.sessionLocation?.uuid;
-
-  const customRepresentation = 'custom:(uuid,display,name)';
-
-  const apiUrl =
-    `${restBaseUrl}/queue?&service=${service}` +
-    (location ? `&location=${location}` : '') +
-    `&v=${customRepresentation}`;
-
-  const { data, isLoading } = useSWR<
-    {
-      data: {
-        results: Array<{
-          uuid: string;
-          display: string;
-          name: string;
-        }>;
-      };
-    },
-    Error
-  >(service ? apiUrl : null, openmrsFetch);
-
-  return { data, isLoading };
-}
+import { isShaPaymentModeUuid } from '../registry/insurance-payment-mode.util';
 
 export async function getServiceQueueByLocationUuid(
   serviceUuid: string,
@@ -374,7 +223,7 @@ export async function endQueueEntry(entryQueueUuid: string, endedAt: string): Pr
 export async function getRegistrationQueueList(
   locationUuid: string,
   startDate: string,
-  endDate: string
+  endDate: string,
 ): Promise<RegistrationQueueList[]> {
   const etlBaseUrl = await getEtlBaseUrl();
   const reportUrl = `${etlBaseUrl}/queue-entry/registration?locationUuid=${locationUuid}&startDate=${startDate}&endDate=${endDate}`;
@@ -384,8 +233,7 @@ export async function getRegistrationQueueList(
 }
 
 export const useActiveVisitBills = (visitUuid: string | null) => {
-  const representation =
-    'custom:(uuid,status,patient:(uuid),lineItems:(uuid,billableService,priceName,status))';
+  const representation = 'custom:(uuid,status,patient:(uuid),lineItems:(uuid,billableService,priceName,status))';
   const url = visitUuid ? `${restBaseUrl}/billing/bill?visitUuid=${visitUuid}&v=${representation}` : null;
 
   const { data, error, isLoading, isValidating } = useSWR<{
@@ -418,17 +266,19 @@ export const useActiveVisitBills = (visitUuid: string | null) => {
 
 export const usePatientBill = (patientUuid: string) => {
   const { activeVisit, isLoading: isLoadingVisit, isValidating: isValidatingVisit } = useVisit(patientUuid);
-  const { cashPaymentModeUuid, shaVariantPaymentModeUuids, consultationBillableServiceNames } =
+  const { cashPaymentModeUuid, mobileMoneyPaymentModeUuid, shaPaymentModes, consultationBillableServiceNames } =
     useConfig<ConfigObject>();
   const paymentMode = activeVisit ? getPaymentMode(activeVisit) : null;
   const isCash = paymentMode === cashPaymentModeUuid;
+  const isMobileMoney = paymentMode === mobileMoneyPaymentModeUuid;
+  const isDirectPayment = isCash || isMobileMoney;
   const { bills, error, isLoading, isValidating } = useActiveVisitBills(
-    isCash ? activeVisit?.uuid ?? null : null,
+    isDirectPayment ? (activeVisit?.uuid ?? null) : null,
   );
 
   const message = useMemo(() => {
     if (!isLoadingVisit && activeVisit) {
-      if (isCash) {
+      if (isDirectPayment) {
         const hasPaidConsultation = bills?.some((bill) =>
           bill?.lineItems?.some(
             (lineItem) =>
@@ -438,10 +288,10 @@ export const usePatientBill = (patientUuid: string) => {
           ),
         );
 
-        return hasPaidConsultation ? null : 'Awaiting Cash Payment';
+        return hasPaidConsultation ? null : `Awaiting ${isMobileMoney ? 'Mobile-Money' : 'Cash'} Payment`;
       }
 
-      const isSha = shaVariantPaymentModeUuids?.includes(paymentMode);
+      const isSha = isShaPaymentModeUuid(paymentMode ?? undefined, shaPaymentModes);
       if (isSha && !getConsentToken(activeVisit)) {
         return 'Awaiting Start of SHA Visit';
       }
@@ -452,10 +302,11 @@ export const usePatientBill = (patientUuid: string) => {
     activeVisit,
     bills,
     consultationBillableServiceNames,
-    isCash,
+    isDirectPayment,
+    isMobileMoney,
     isLoadingVisit,
     paymentMode,
-    shaVariantPaymentModeUuids,
+    shaPaymentModes,
   ]);
 
   return {

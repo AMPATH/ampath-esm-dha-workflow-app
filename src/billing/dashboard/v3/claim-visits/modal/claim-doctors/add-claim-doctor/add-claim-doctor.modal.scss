@@ -1,5 +1,12 @@
-.addClaimDoctorModalLayout{
-    display: flex;
-    flex-direction: column;
-    row-gap: 5px;
+@use '@carbon/layout';
+
+/* ID field and Search on one line, the button lined up with the input */
+.searchRow {
+  display: flex;
+  align-items: flex-end;
+  gap: layout.$spacing-03;
+
+  :global(.cds--form-item) {
+    flex: 1 1 auto;
+  }
 }

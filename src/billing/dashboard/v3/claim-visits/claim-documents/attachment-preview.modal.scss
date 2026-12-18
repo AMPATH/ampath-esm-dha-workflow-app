@@ -1,0 +1,39 @@
+@use '@carbon/layout';
+@use '@carbon/type';
+
+/* Preview: the file name sits on the left of the footer, its buttons beside Close */
+.previewFile {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.previewFrame {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: 1;
+  min-height: 12rem;
+  background: #f4f4f4;
+  border: 1px solid var(--cds-border-subtle-01, #e0e0e0);
+}
+
+.previewPdf {
+  width: 100%;
+  height: 100%;
+  border: 0;
+  background: #ffffff;
+}
+
+.previewImage {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+}
+
+/* The viewer fills the popup between the header and the footer, instead of scrolling. */
+.previewBody {
+  overflow: hidden;
+}

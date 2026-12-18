@@ -4,11 +4,17 @@ import { useTranslation } from 'react-i18next';
 import { type Intervention, type VisitType } from '../../../../claims';
 import ClaimsConsentModal from '../claims-consent';
 import { showSnackbar, useSession } from '@openmrs/esm-framework';
-import { cancelAllPendingAuthorizations, createOTPWhitelisting, sendClaimsOTP, sendDischargeOTP } from '../../../hie.resource';
+import {
+  cancelAllPendingAuthorizations,
+  createOTPWhitelisting,
+  sendClaimsOTP,
+  sendDischargeOTP,
+} from '../../../hie.resource';
 import { type OTPWhitelistRequest } from '../../../hie.types';
 import { getServiceType } from '../../../../shared/services/claims.resource';
 import { PatientProvider } from '../../../../context/patient-context';
 import { type HieClient } from '../../../types';
+import { getOtpSendFailure, readableOtpRequestError } from '../../../../shared/utils/otp-response';
 
 interface ClaimsConsentExtensionProps {
   patient: HieClient;
@@ -20,6 +26,7 @@ interface ClaimsConsentExtensionProps {
   isMinor?: boolean;
   onClientConsent: ({ otp, authGuid }: { otp?: string; authGuid?: string }) => void;
   onAuthGuidReceived?: (authGuid: string) => void;
+  onBiometricTokenChange?: (token: string) => void;
 }
 
 const ClaimsConsentExtension: React.FC<ClaimsConsentExtensionProps> = ({
@@ -32,11 +39,12 @@ const ClaimsConsentExtension: React.FC<ClaimsConsentExtensionProps> = ({
   isMinor = false,
   onClientConsent,
   onAuthGuidReceived,
+  onBiometricTokenChange,
 }) => {
   const [submitting, setSubmitting] = useState(false);
   const [otpSent, setOtpSent] = useState(false);
-  const [otpVerified, setOtpVerified] = useState(false);
-  const [whitelistRequest, setWhitelistRequest] = useState(null);
+  const [, setOtpVerified] = useState(false);
+  const [whitelistRequest] = useState(null);
   const [authGuid, setAuthGuid] = useState<string>();
   const { t } = useTranslation();
   const sessionLocation = useSession();
@@ -82,20 +90,34 @@ const ClaimsConsentExtension: React.FC<ClaimsConsentExtensionProps> = ({
 
       let response = null;
 
-      if(isDischarge) {
+      if (isDischarge) {
         response = await sendDischargeOTP(consentToken, crIdentifierId, sessionLocation?.sessionLocation?.uuid);
       } else {
         response = await sendClaimsOTP(crIdentifierId, sessionLocation?.sessionLocation?.uuid, intervention?.code);
       }
 
-      if (response?.message?.includes('OTP')) {
-        setOtpSent(true);
-
+      const failure = getOtpSendFailure(response);
+      if (failure) {
         showSnackbar({
-          kind: 'success',
-          title: 'OTP Sent',
+          kind: 'error',
+          title: 'OTP not sent',
+          subtitle: failure,
         });
+        return;
       }
+
+      setOtpSent(true);
+
+      showSnackbar({
+        kind: 'success',
+        title: 'OTP Sent',
+      });
+    } catch (err) {
+      showSnackbar({
+        kind: 'error',
+        title: 'OTP not sent',
+        subtitle: readableOtpRequestError(err),
+      });
     } finally {
       setSubmitting(false);
     }
@@ -120,6 +142,7 @@ const ClaimsConsentExtension: React.FC<ClaimsConsentExtensionProps> = ({
             isDischarge={isDischarge}
             isMinor={isMinor}
             onScanStatusChange={setAuthGuid}
+            onBiometricTokenChange={onBiometricTokenChange}
           />
         </ModalBody>
       </>

@@ -19,6 +19,8 @@ import { shrDashboardMeta } from './dashboard-meta/shr-dashboard.meta';
 import { telemedicineDashboardMeta } from './dashboard-meta/telemedicine-dashboard.meta';
 import { telemedicinePatientChartMeta } from './dashboard-meta/telemedicine-patient-chart.meta';
 import { claimsAdminDashboardMeta } from './dashboard-meta/claims-admin.meta';
+import { hidePageScrollbarUnderMaximizedWorkspace } from './shared/utils/workspace-window';
+import { prefetchPages } from './shared/utils/prefetch-pages';
 
 export const moduleName = '@ampath/esm-dha-workflow-app';
 
@@ -40,8 +42,27 @@ export const importTranslation = require.context('../translations', false, /.jso
  * object which describes how the React application(s) should be
  * rendered.
  */
+/** The side-nav pages. Shared with prefetchPages so switching pages doesn't wait on a download. */
+const pageLoaders = {
+  dhaWorkflowDashboard: () => import('./dashboard/dashboard.component'),
+  registryExtension: () => import('./registry/registry-entry'),
+  triageQueueExtension: () => import('./triage/triage.component'),
+  consultationQueue: () => import('./service-queues/consultation/consultation.component'),
+  MNCHRoot: () => import('./mnch/mnch-root'),
+  SpecializedClinicsRoot: () => import('./specialized-clinics/specialized-clinics-root'),
+  bookings: () => import('./bookings/bookings.component'),
+  serviceQueueAdmin: () => import('./service-queues/admin/service-queue-admin-dashboard.component'),
+  admissionsHome: () => import('./admissions/admissions-home.component'),
+  telemedicineDashboard: () => import('./telemedicine/telemedicine.component'),
+  emtQueue: () => import('./emt/emt-queue.component'),
+  billingRoot: () => import('./billing/billing-root'),
+  CriticalCareUnitRoot: () => import('./critical-care-unit/critical-care-root'),
+};
+
 export function startupApp() {
   defineConfigSchema(moduleName, configSchema);
+  hidePageScrollbarUnderMaximizedWorkspace();
+  prefetchPages(Object.values(pageLoaders));
 }
 
 export const navLinks = getAsyncLifecycle(() => import('./side-nav-menu/nav-links'), {
@@ -81,7 +102,7 @@ export const workflowRegistryLink = getAsyncLifecycle(() => import('./widgets/wo
 
 export const registryDashboardLink = getSyncLifecycle(createDashboardLink(registryDashboardMeta), options);
 
-export const registryExtension = getAsyncLifecycle(() => import('./registry/registry-entry'), options);
+export const registryExtension = getAsyncLifecycle(pageLoaders.registryExtension, options);
 
 export const queueDashboardLink = getSyncLifecycle(createDashboardLink(queueDashboardMeta), options);
 
@@ -91,22 +112,19 @@ export const pharmacyDashboardLink = getSyncLifecycle(createDashboardLink(pharma
 
 export const triageDashboardLink = getSyncLifecycle(createDashboardLink(triageDashboardMeta), options);
 
-export const triageQueueExtension = getAsyncLifecycle(() => import('./triage/triage.component'), options);
+export const triageQueueExtension = getAsyncLifecycle(pageLoaders.triageQueueExtension, options);
 
 export const consultationDashboardLink = getSyncLifecycle(createDashboardLink(consultationDashboardMeta), options);
 
-export const consultationQueue = getAsyncLifecycle(
-  () => import('./service-queues/consultation/consultation.component'),
-  options,
-);
+export const consultationQueue = getAsyncLifecycle(pageLoaders.consultationQueue, options);
 
 export const dhaWorkflowDashboardLink = getSyncLifecycle(createDashboardLink(dhaWorkflowDashboardMeta), options);
 
-export const dhaWorkflowDashboard = getAsyncLifecycle(() => import('./dashboard/dashboard.component'), options);
+export const dhaWorkflowDashboard = getAsyncLifecycle(pageLoaders.dhaWorkflowDashboard, options);
 
 export const bookingsDashboardLink = getSyncLifecycle(createDashboardLink(bookingsDashboardMeta), options);
 
-export const bookings = getAsyncLifecycle(() => import('./bookings/bookings.component'), options);
+export const bookings = getAsyncLifecycle(pageLoaders.bookings, options);
 
 export const mnchQueueDashboardLink = getAsyncLifecycle(() => import('./side-nav-menu/mnch-nav-links'), options);
 
@@ -115,25 +133,16 @@ export const specializedClinicsDashboardLink = getAsyncLifecycle(
   options,
 );
 
-export const MNCHRoot = getAsyncLifecycle(() => import('./mnch/mnch-root'), options);
+export const MNCHRoot = getAsyncLifecycle(pageLoaders.MNCHRoot, options);
 
-export const SpecializedClinicsRoot = getAsyncLifecycle(
-  () => import('./specialized-clinics/specialized-clinics-root'),
-  options,
-);
+export const SpecializedClinicsRoot = getAsyncLifecycle(pageLoaders.SpecializedClinicsRoot, options);
 
-export const serviceQueueAdmin = getAsyncLifecycle(
-  () => import('./service-queues/admin/service-queue-admin-dashboard.component'),
-  options,
-);
+export const serviceQueueAdmin = getAsyncLifecycle(pageLoaders.serviceQueueAdmin, options);
 
 export const serviceQueuesAdminLink = getSyncLifecycle(createDashboardLink(serviceQueueAdminDashboardMeta), options);
 export const admissionsDashboardLink = getSyncLifecycle(createDashboardLink(admissionsDashboardMeta), options);
 
-export const admissionsDashboard = getAsyncLifecycle(
-  () => import('./admissions/admissions-dashboard.component'),
-  options,
-);
+export const admissionsHome = getAsyncLifecycle(pageLoaders.admissionsHome, options);
 
 export const serviceQueueBannerComponent = getAsyncLifecycle(
   () => import('./service-queues/extensions/service-queue-patient-banner/service-queue-patient-banner'),
@@ -152,7 +161,7 @@ export const caseSummaryLink = getSyncLifecycle(openMrsCreateDashboardLink(caseS
 
 export const emtDashboardLink = getSyncLifecycle(createDashboardLink(emtDashboardMeta), options);
 
-export const emtQueue = getAsyncLifecycle(() => import('./emt/emt-queue.component'), options);
+export const emtQueue = getAsyncLifecycle(pageLoaders.emtQueue, options);
 
 export const emtHandoverWorkspace = getAsyncLifecycle(
   () => import('./emt/handover-modal/handover-modal.component'),
@@ -178,7 +187,7 @@ export const billingDashboard = getAsyncLifecycle(
   options,
 );
 
-export const billingRoot = getAsyncLifecycle(() => import('./billing/billing-root'), options);
+export const billingRoot = getAsyncLifecycle(pageLoaders.billingRoot, options);
 
 export const createOrderBillFormWorkspace = getAsyncLifecycle(
   () => import('./billing/workspaces/create-order-bill-form-workspace/create-order-bill-form.workspace'),
@@ -196,6 +205,34 @@ export const formEntryWorkspace = getAsyncLifecycle(
   () => import('./admissions/form-entry-workspace/form-entry-workspace'),
   {
     featureName: 'admissions-form-entry',
+    moduleName,
+  },
+);
+
+export const wardDischargeSummaryModal = getAsyncLifecycle(
+  () => import('./admissions/ward-discharge/discharge-summary.modal'),
+  options,
+);
+
+export const bedSwapWorkspace = getAsyncLifecycle(() => import('./admissions/adt-workspaces/bed-swap.workspace'), {
+  featureName: 'admissions-bed-swap',
+  moduleName,
+});
+
+export const addChargeItemsWorkspace = getAsyncLifecycle(
+  () => import('./admissions/adt-workspaces/add-charge-items.workspace'),
+  { featureName: 'admissions-add-charge-items', moduleName },
+);
+
+export const transferWorkspace = getAsyncLifecycle(() => import('./admissions/adt-workspaces/transfer.workspace'), {
+  featureName: 'admissions-transfer',
+  moduleName,
+});
+
+export const wardDischargeWorkspace = getAsyncLifecycle(
+  () => import('./admissions/ward-discharge/ward-discharge.workspace'),
+  {
+    featureName: 'ward-discharge-form',
     moduleName,
   },
 );
@@ -240,6 +277,11 @@ export const payCashWorkspace = getAsyncLifecycle(
   options,
 );
 
+export const registrationWorkflowWorkspace = getAsyncLifecycle(
+  () => import('./registry/drawer/registration-workflow.workspace'),
+  options,
+);
+
 export const sendToQueueWorkspace = getAsyncLifecycle(
   () => import('./registry/modal/send-to-triage/send-to-queue.workspace'),
   options,
@@ -247,6 +289,36 @@ export const sendToQueueWorkspace = getAsyncLifecycle(
 
 export const generateOrderBillButton = getAsyncLifecycle(
   () => import('./billing/extensions/generate-order-bill-button/generate-order-bill-button.extension'),
+  options,
+);
+
+export const registeredPatientsWorkspace = getAsyncLifecycle(
+  () => import('./registry/registration-list/registered-patients.workspace'),
+  options,
+);
+
+export const healthWorkerWorkspace = getAsyncLifecycle(
+  () => import('./shared/ui/health-worker/health-worker.workspace'),
+  options,
+);
+
+export const claimsListWorkspace = getAsyncLifecycle(
+  () => import('./billing/dashboard/v3/claims-stats-dashboard/claims-list/claims-list.workspace'),
+  options,
+);
+
+export const claimDetailsWorkspace = getAsyncLifecycle(
+  () => import('./billing/dashboard/v2/claim-visits/claim-details-workspace/claim-details.workspace'),
+  options,
+);
+
+export const patientBillWorkspace = getAsyncLifecycle(
+  () => import('./billing/dashboard/v3/facility-bills/patient-bill-workspace/patient-bill.workspace'),
+  options,
+);
+
+export const checkedInPatientsWorkspace = getAsyncLifecycle(
+  () => import('./service-queues/checked-in-patients/checked-in-patients.workspace'),
   options,
 );
 
@@ -265,6 +337,16 @@ export const finalizeBillConfirmationModal = getAsyncLifecycle(
   options,
 );
 
+export const recurringBillableServiceWorkspace = getAsyncLifecycle(
+  () => import('./billing/workspaces/recurring-billable-service/recurring-billable-service.workspace'),
+  options,
+);
+
+export const addBillItemButton = getAsyncLifecycle(
+  () => import('./billing/extensions/add-bill-item-button/add-bill-item-button.extension'),
+  options,
+);
+
 export const electivePreauthRequestWorkspace = getAsyncLifecycle(
   () => import('./billing/dashboard/v3/preauth/elective/elective-preauth-request.workspace'),
   options,
@@ -276,7 +358,7 @@ export const sharedHealthRecord = getAsyncLifecycle(() => import('./shr/shr.comp
 
 export const telemedicineDashboardLink = getSyncLifecycle(createDashboardLink(telemedicineDashboardMeta), options);
 
-export const telemedicineDashboard = getAsyncLifecycle(() => import('./telemedicine/telemedicine.component'), options);
+export const telemedicineDashboard = getAsyncLifecycle(pageLoaders.telemedicineDashboard, options);
 
 export const telemedicinePatientChartLink = getSyncLifecycle(
   openMrsCreateDashboardLink(telemedicinePatientChartMeta as any),
@@ -295,7 +377,7 @@ export const shrConsentWorkspace = getAsyncLifecycle(
 
 export const claimsAdminLink = getSyncLifecycle(createDashboardLink(claimsAdminDashboardMeta), options);
 
-export const CriticalCareUnitRoot = getAsyncLifecycle(() => import('./critical-care-unit/critical-care-root'), options);
+export const CriticalCareUnitRoot = getAsyncLifecycle(pageLoaders.CriticalCareUnitRoot, options);
 
 export const criticalCareUnitDashboardLink = getAsyncLifecycle(
   () => import('./side-nav-menu/critical-care-nav-links'),
@@ -307,9 +389,20 @@ export const deathReportingFormButton = getAsyncLifecycle(
   options,
 );
 
-export const accountingDashboardLink = getAsyncLifecycle(
-  () => import('./side-nav-menu/accounting-nav-links'),
-  options,
-);
+export const accountingDashboardLink = getAsyncLifecycle(() => import('./side-nav-menu/accounting-nav-links'), options);
 
 export const eventAlerts = getAsyncLifecycle(() => import('./event-alerts/event-alerts.component'), options);
+
+export const admissionInstructions = getAsyncLifecycle(
+  () => import('./admissions/consultation-comments/consultation-comments.component'),
+  {
+    featureName: 'admission-instructions',
+    moduleName,
+  },
+);
+
+// The patient chart's top strip: facility + health worker, like the refined pages' header
+export const chartPageHeader = getAsyncLifecycle(
+  () => import('./shared/ui/page-header/chart-page-header.extension'),
+  options,
+);

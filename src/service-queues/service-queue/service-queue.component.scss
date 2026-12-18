@@ -1,14 +1,129 @@
-.consultationLayout{
-    display: flex;
-    flex-direction: column;
-    width: 100%;
-    padding: 15px 15px;
-    row-gap: 15px;
+@use '../../shared/styles/brand';
+@use '../../shared/styles/tabbed-section';
+@use '../../shared/styles/page-layout' as page;
+@use '@carbon/layout';
+@use '@carbon/type';
+@use '@carbon/colors';
+@use '@openmrs/esm-styleguide/src/vars' as *;
+
+$field-height: 2.5rem;
+
+.consultationLayout {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  /* No side padding: the page container owns the gutter, so the queue lines
+     up with the page header whether it's a page of its own or inside a tab. */
+  padding: 0;
+  row-gap: layout.$spacing-05;
 }
-.headerAction{
-    display: flex;
-    flex-direction: row;
-    column-gap: 5px;
-    justify-content: flex-end;
-    padding: 10px 10px;
+
+/* ---------- Toolbar: optional title · last updated · refresh ---------- */
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: layout.$spacing-03 layout.$spacing-04;
+}
+
+.title {
+  @include type.type-style('heading-compact-02');
+  margin: 0;
+  color: $ui-05;
+}
+
+.sectionTitle {
+  @include type.type-style('heading-compact-01');
+  margin: 0;
+  color: $text-02;
+}
+
+.toolbarActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: layout.$spacing-03 layout.$spacing-04;
+}
+
+/* ---------- Queue: tabs + table in the same white card as other pages ---------- */
+.contentSection {
+  /* No card frame: the room tabs sit flush with the section's left edge (as on Radiology). */
+  @include tabbed-section.section;
+}
+
+/* Edge to edge: cancel the page gutter so the room tabs start at the page's left edge and the
+   table gets the full width. */
+.fullBleed {
+  @include tabbed-section.full-bleed;
+}
+
+.tabCount {
+  @include tabbed-section.tab-count;
+}
+
+/* Empty queue: a centred message inside the room table (icon · title · one line) */
+.emptyQueue {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  row-gap: layout.$spacing-03;
+  padding: layout.$spacing-07 layout.$spacing-05;
+  text-align: center;
+}
+
+.emptyQueueIcon {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: 50%;
+  background-color: brand.$brand-tint-10;
+  color: brand.$brand;
+}
+
+.emptyQueueTitle {
+  @include type.type-style('heading-compact-01');
+  margin: 0;
+  color: $ui-05;
+}
+
+.emptyQueueText {
+  @include type.type-style('body-compact-01');
+  margin: 0;
+  color: $text-02;
+}
+
+.emptyQueueError {
+  .emptyQueueIcon {
+    background-color: colors.$red-10;
+    color: colors.$red-60;
+  }
+}
+
+/* First load: a tab-shaped bar and table rows, in the same place as the room tabs */
+.queueSkeleton {
+  display: flex;
+  flex-direction: column;
+}
+
+.tabSkeleton {
+  display: flex;
+  align-items: center;
+  height: 2.5rem;
+  padding: 0 layout.$spacing-05;
+  background-color: $ui-02;
+  border-top: 2px solid $ui-03;
+
+}
+
+.tabSkeletonText {
+  width: 12rem !important;
+  margin: 0 !important;
+}
+
+.queueSkeleton :global(.cds--data-table-container) {
+  padding-top: 0;
 }

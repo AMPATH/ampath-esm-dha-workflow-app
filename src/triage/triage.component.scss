@@ -1,6 +1,8 @@
-.triageLayout{
-    display: flex;
-    flex-direction: column;
-    width: 100%;
-    row-gap: 5px;
+@use '../shared/styles/page-layout' as page;
+
+.triageLayout {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  padding: page.$page-padding;
 }

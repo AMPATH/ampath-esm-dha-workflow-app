@@ -1,4 +1,5 @@
 @use '@carbon/layout';
+@use '@carbon/type';
 
 .cvLayout {
   display: flex;
@@ -16,7 +17,12 @@
   gap: layout.$spacing-03 layout.$spacing-05;
 }
 
+.embedded {
+  padding: 0;
+}
+
 .headerTitle h4 {
+  @include type.type-style('heading-compact-02');
   margin: 0;
 }
 
@@ -31,6 +37,12 @@
   grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
   gap: layout.$spacing-05 layout.$spacing-06;
   margin: 0;
+}
+
+/* Provider preview figures: boxed like the tables in the sections below */
+.detailsBox {
+  border: 1px solid var(--cds-border-subtle-01, #e0e0e0);
+  padding: layout.$spacing-05;
 }
 
 .detailRow {
@@ -59,45 +71,148 @@
 .cvContentSection {
   display: flex;
   flex-direction: column;
+  gap: layout.$spacing-05;
 }
 
 .section {
   display: flex;
   flex-direction: column;
   gap: layout.$spacing-03;
-  padding-top: layout.$spacing-05;
-  border-top: 1px solid #e0e0e0;
 
   h6 {
+    @include type.type-style('heading-compact-01');
     margin: 0;
-    font-size: 0.875rem;
-    font-weight: 600;
     color: #161616;
   }
 }
 
-.cvContentSection>.section:first-child {
-  padding-top: 0;
-  border-top: none;
-}
 
 .tableScroll {
   width: 100%;
   overflow-x: auto;
+  border: 1px solid var(--cds-border-subtle-01, #e0e0e0);
 }
 
-.tileHeader {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-
-  dd {
-    font-weight: 600;
-  }
+/* "No … data" messages (no table inside): padded like the attachments box */
+.tableScroll:not(:has(table)) {
+  @include type.type-style('body-compact-01');
+  color: var(--cds-text-secondary, #525252);
+  padding: layout.$spacing-04;
 }
 
 .deathNotificationTile {
   flex: 0 0 100%;
   width: 100%;
   max-width: none;
+}
+/* Skeleton bars: no Carbon bottom margin, so they sit on the same grid as the real content */
+.skeletonFlush {
+  margin: 0 !important;
+}
+
+/* Missing-documents banner: which interventions still need what, and a way to them. */
+.missingDocs {
+  display: flex;
+  flex: 0 0 100%;
+  box-sizing: border-box;
+  width: 100%;
+  align-items: flex-start;
+  gap: 0.75rem;
+  padding: 0.75rem 1rem;
+  background: #fffbeb;
+  border: 1px solid #f5dc8a;
+  border-radius: 4px;
+}
+
+/* After Submit claim was pressed with documents missing: an error, not a reminder */
+.missingDocs.missingDocsError {
+  background: #fff1f1;
+  border-color: #da1e28;
+}
+
+.missingDocsIcon.missingDocsIconError {
+  fill: #da1e28;
+
+  :global([data-icon-path='inner-path']) {
+    fill: #fff;
+  }
+}
+
+.missingDocsHighlight {
+  animation: missingDocsPulse 0.6s ease-in-out 3;
+}
+
+@keyframes missingDocsPulse {
+  50% {
+    border-color: #da1e28;
+    box-shadow: 0 0 0 3px rgba(218, 30, 40, 0.25);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .missingDocsHighlight {
+    animation: none;
+    border-color: #da1e28;
+  }
+}
+
+.missingDocsIcon {
+  flex-shrink: 0;
+  margin-top: 0.125rem;
+  fill: #b28600;
+
+  /* The exclamation mark inside the icon */
+  :global([data-icon-path='inner-path']) {
+    fill: #161616;
+    opacity: 1;
+  }
+}
+
+.missingDocsBody {
+  flex: 1;
+  min-width: 0;
+}
+
+.missingDocsTitle {
+  margin: 0;
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1.4;
+  color: #161616;
+}
+
+.missingDocsText {
+  margin: 0;
+  font-size: 0.8125rem;
+  color: #525252;
+}
+
+.missingDocsList {
+  margin: 0.375rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.missingDocsItem {
+  margin: 0;
+  font-size: 0.875rem;
+  line-height: 1.5;
+  color: #161616;
+}
+
+.missingDocsIntervention {
+  font-weight: 600;
+}
+
+.missingDocsDash {
+  color: #8d8d8d;
+}
+
+.missingDocsNames {
+  color: #393939;
+}
+
+.missingDocsAction {
+  flex-shrink: 0;
+  align-self: center;
 }

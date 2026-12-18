@@ -1,13 +1,4 @@
-export const maskValue = (value: string): string => {
-  let arrValue = value.split('');
-  for (let i = 0; i < value.length; i++) {
-    if (i % 2 === 0) {
-      arrValue[i] = '*';
-    }
-  }
-  const maskedValue = arrValue.join('');
-  return maskedValue;
-};
+
 
 /**
  * Mask a CR / identifier number, revealing only the last few characters and

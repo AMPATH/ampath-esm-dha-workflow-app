@@ -1,9 +1,7 @@
 import { openmrsFetch, restBaseUrl, useConfig } from '@openmrs/esm-framework';
 import { getEtlBaseUrl } from '../shared/utils/get-base-url';
 import {
-  type FacilityBillsResponse,
   type FacilityBillsDto,
-  type FacilityBill,
   type PatientFacilityBillsDto,
   type PatientFacilityBillDetailsResponse,
   type PatientFacilityBillDetails,
@@ -23,18 +21,15 @@ import {
   type RemoveClaimLineDto,
   type SwitchInterventionDto,
   type PatientBill,
-  type PendingBillLineItems,
 } from './dashboard/v2/types';
 import { getHieBaseUrl } from '../claims/utils';
 import {
-  type FacilityPreauthsResponse,
   type AmrsMaternityDiagnosis,
   type AmrsMaternityDiagnosisDto,
   type AmrsMaternityDiagnosisResponse,
   type AmrsVisitDiagnosis,
   type AmrsVisitDiagnosisDto,
   type AmrsVisitDiagnosisResponse,
-  type BedOccupancy,
   type PayerPreviewResponse,
   type ClaimVisit,
   type FetchClaimVisitDto,
@@ -42,10 +37,10 @@ import {
   type ClaimSummary,
   type ClaimsReportSummaryListDto,
 } from './types';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import useSWR, { mutate } from 'swr';
 import { type VisitSummaryResponse } from './dashboard/v3/patient-bill-details/attachments/type';
-import { DischargeReasonType, type ClaimsDashboardStatsData, type PatientBillVisit } from './dashboard/v3/types';
+import { DischargeReasonType, type EmergencyClaimSubmitDto, type PatientBillVisit } from './dashboard/v3/types';
 
 export async function fetchFacilityBills(facilityBillsDto: FacilityBillsDto): Promise<PatientBill[]> {
   const etlBaseUrl = await getEtlBaseUrl();
@@ -100,50 +95,6 @@ export async function fetchFacilityClaimVisits(claimVisitsDto: ClaimVisitsDto): 
   const response = await openmrsFetch(`${hieBaseUrl}/claims-visit?${queryString}`);
   const data = (await response.json()) as ClaimVisitReponse[];
   return data ?? [];
-}
-
-/** The authorization guid a claim visit is addressed by, from either half of the record. */
-export function claimVisitGuid(claimVisit: ClaimVisitReponse): string {
-  return (claimVisit?.authorizationGuid || claimVisit?.visitResponse?.authorization_guid || '').trim();
-}
-
-/**
- * Find a claim visit by its authorization guid — the id the claim is addressed by in the
- * URL. /claims-visit has no guid filter, so this narrows by location and matches the guid
- * client-side: first within the date being read (one small response, and the case that
- * comes up when a page is reloaded), then across the location when that misses, which is
- * what makes a link to an older claim work at all.
- *
- * Returns null when nothing matches, including when the wider query fails — a claim that
- * can't be found is the same outcome either way.
- */
-export async function findClaimVisitByGuid(
-  guid: string,
-  locationUuid: string,
-  visitDate?: string,
-): Promise<ClaimVisitReponse | null> {
-  const wanted = (guid ?? '').trim().toLowerCase();
-  if (!wanted || !locationUuid) {
-    return null;
-  }
-  const matchIn = (visits: ClaimVisitReponse[]) =>
-    (visits ?? []).find((cv) => claimVisitGuid(cv).toLowerCase() === wanted) ?? null;
-
-  if (visitDate) {
-    try {
-      const sameDay = matchIn(await fetchFacilityClaimVisits({ locationUuid, visitDate }));
-      if (sameDay) {
-        return sameDay;
-      }
-    } catch {
-      // Fall through to the wider query rather than give up on the narrow one failing.
-    }
-  }
-  try {
-    return matchIn(await fetchFacilityClaimVisits({ locationUuid }));
-  } catch {
-    return null;
-  }
 }
 
 export async function fetchProviderClaimPreview(
@@ -282,174 +233,6 @@ export function claimVisitToken(claimVisit: ClaimVisitReponse): string {
   return (claimVisit?.authorizationCode || claimVisit?.visitResponse?.authorization_code || '').trim();
 }
 
-/** One claim's live state, fetched outside SWR so many can be resolved at once. */
-async function fetchProviderClaimState(consentToken: string, locationUuid: string): Promise<string | undefined> {
-  const { hieBaseUrl } = await getHieBaseUrl();
-  const url = providerClaimPreviewUrl(hieBaseUrl, consentToken, locationUuid);
-  const response = await openmrsFetch(url);
-  const body = await response.json();
-  // This is the very request `useProviderClaimPreview` would make, so its answer is handed
-  // to SWR under the key that hook reads — shaped as the fetcher's response, since the hook
-  // reads `data.data`. Opening a claim from a list that just resolved it then costs no
-  // further HIE call; without this the same preview was fetched twice, once for the row's
-  // status and again for the page. `revalidate: false` because the body is this fresh.
-  mutate(url, { data: body }, { revalidate: false });
-  const claim = unwrapClaimVisit(body);
-  const state = (claim?.workflow_state ?? '').trim();
-  return state || undefined;
-}
-
-// How many claim previews are in flight at once. Each is a round trip to the HIE that
-// has been seen to take several seconds, so they overlap — but not so many that opening
-// a busy day's bills buries the HIE in requests.
-const CLAIM_STATE_CONCURRENCY = 4;
-
-/**
- * States resolved so far this page-load, shared by everything that shows them — the
- * dashboard tiles and the bills table would otherwise each pay for the same slow preview
- * of the same claim, and could disagree about it. Entries are dropped when the claim is
- * mutated (see `load(force)`), so this never serves a state the user has just changed.
- */
-const claimStateCache = new Map<string, string>();
-const claimStateInFlight = new Map<string, Promise<string | undefined>>();
-const claimStateKey = (locationUuid: string, consentToken: string) => `${locationUuid}|${consentToken}`;
-
-function resolveClaimState(consentToken: string, locationUuid: string): Promise<string | undefined> {
-  const key = claimStateKey(locationUuid, consentToken);
-  const cached = claimStateCache.get(key);
-  if (cached) {
-    return Promise.resolve(cached);
-  }
-  // Two lists asking for the same claim at once share one request rather than racing.
-  const inFlight = claimStateInFlight.get(key);
-  if (inFlight) {
-    return inFlight;
-  }
-  const request = fetchProviderClaimState(consentToken, locationUuid)
-    .then((state) => {
-      if (state) {
-        claimStateCache.set(key, state);
-      }
-      return state;
-    })
-    .finally(() => {
-      if (claimStateInFlight.get(key) === request) {
-        claimStateInFlight.delete(key);
-      }
-    });
-  claimStateInFlight.set(key, request);
-  return request;
-}
-
-async function runWithConcurrency<T>(items: T[], limit: number, worker: (item: T) => Promise<void>): Promise<void> {
-  const queue = [...items];
-  const runners = Array.from({ length: Math.min(limit, queue.length) }, async () => {
-    for (let next = queue.shift(); next !== undefined; next = queue.shift()) {
-      await worker(next);
-    }
-  });
-  await Promise.all(runners);
-}
-
-/**
- * The live `workflow_state` of each claim, keyed by consent token.
- *
- * /claims-visit returns the copy of the claim that was stored when the visit was
- * recorded, so its `workflow_state` is whatever the claim was *then* — a claim submitted
- * afterwards still reads DRAFT there. claim-preview/provider is the live view, which is
- * why Claim Details opens on DRAFT and corrects itself to the real state a few seconds
- * later, once the preview lands.
- *
- * A list of claims therefore can't trust the state it was handed. There is no bulk
- * status feed, so the preview is fetched per claim, a few at a time, and each row is
- * upgraded as its answer arrives. Claims whose preview fails keep the stored state —
- * `failed` says how many, so the caller can admit that rather than present a stale
- * status as current.
- */
-export function useLiveClaimStates(consentTokens: string[], locationUuid: string, enabled = true) {
-  const [states, setStates] = useState<Record<string, string>>({});
-  const [resolving, setResolving] = useState<boolean>(false);
-  const [failed, setFailed] = useState<number>(0);
-  // The claim set a run has finished for. Compared against the current one to answer
-  // "are these states final?" — `resolving` alone can't, since it is still false in the
-  // render between the claims arriving and the first run starting.
-  const [settledKey, setSettledKey] = useState<string>('');
-  // Deduped and sorted, so this re-runs when the set of claims genuinely changes rather
-  // than on every render that rebuilds the array.
-  const tokenKey = useMemo(
-    () =>
-      Array.from(new Set((consentTokens ?? []).map((token) => (token ?? '').trim()).filter(Boolean)))
-        .sort()
-        .join('|'),
-    [consentTokens],
-  );
-  // Only the newest run may write: a date changed mid-flight would otherwise have the
-  // previous day's answers land on top of the current one's.
-  const runSeq = useRef(0);
-  // Mirrors settledKey for `load` to read without depending on it.
-  const settledKeyRef = useRef('');
-
-  const load = useCallback(
-    (force = false) => {
-      const tokens = tokenKey ? tokenKey.split('|') : [];
-      if (!enabled || !locationUuid || tokens.length === 0) {
-        return;
-      }
-      // These claims have already been resolved and nothing has happened to them since.
-      // Without this, leaving the tab and coming back would re-run every request and put
-      // the caller back behind a loading state for states it already has.
-      if (!force && settledKeyRef.current === tokenKey) {
-        return;
-      }
-      const seq = ++runSeq.current;
-      setResolving(true);
-      setFailed(0);
-      settledKeyRef.current = '';
-      setSettledKey('');
-      // A forced run is one asking past what was already resolved — a claim has been
-      // submitted or closed — so the shared cache gives up its answers for these claims.
-      if (force) {
-        tokens.forEach((consentToken) => claimStateCache.delete(claimStateKey(locationUuid, consentToken)));
-      }
-      runWithConcurrency(tokens, CLAIM_STATE_CONCURRENCY, async (consentToken) => {
-        try {
-          const state = await resolveClaimState(consentToken, locationUuid);
-          if (seq === runSeq.current && state) {
-            setStates((prev) => (prev[consentToken] === state ? prev : { ...prev, [consentToken]: state }));
-          }
-        } catch {
-          if (seq === runSeq.current) {
-            setFailed((count) => count + 1);
-          }
-        }
-      }).finally(() => {
-        if (seq === runSeq.current) {
-          setResolving(false);
-          settledKeyRef.current = tokenKey;
-          setSettledKey(tokenKey);
-        }
-      });
-    },
-    [tokenKey, locationUuid, enabled],
-  );
-
-  useEffect(() => {
-    load();
-  }, [load]);
-
-  // Submitting or closing a claim changes the very state this is reporting, so that one
-  // refetches even though these claims were already resolved.
-  const reload = useCallback(() => load(true), [load]);
-  useClaimChanged(reload);
-
-  // Nothing to resolve counts as settled; otherwise the current claim set must be the
-  // one a run has finished for. A caller that shouldn't show half-resolved statuses can
-  // wait on this.
-  const settled = !enabled || tokenKey === '' || settledKey === tokenKey;
-
-  return { states, resolving, settled, failed, reload };
-}
-
 /** Run `onClaimChanged` whenever the claim is mutated anywhere in the page. */
 export function useClaimChanged(onClaimChanged: () => void) {
   const onClaimChangedRef = useRef(onClaimChanged);
@@ -460,27 +243,6 @@ export function useClaimChanged(onClaimChanged: () => void) {
     window.addEventListener(CLAIM_CHANGED_EVENT, handler);
     return () => window.removeEventListener(CLAIM_CHANGED_EVENT, handler);
   }, []);
-}
-
-export async function fetchPatientClaimVisit(claimVisitsDto: ClaimVisitsDto): Promise<ClaimVisitReponse[]> {
-  const claimVisitsFilter: ClaimVisitsDto = {};
-  if (claimVisitsDto.consentToken) {
-    claimVisitsFilter['consentToken'] = claimVisitsDto.consentToken;
-  }
-  if (claimVisitsDto.patientId) {
-    claimVisitsFilter['patientId'] = claimVisitsDto.patientId;
-  }
-  if (claimVisitsDto.locationUuid) {
-    claimVisitsFilter['locationUuid'] = claimVisitsDto.locationUuid;
-  }
-  if (claimVisitsDto.visitDate) {
-    claimVisitsFilter['visitDate'] = claimVisitsDto.visitDate;
-  }
-  const { hieBaseUrl } = await getHieBaseUrl();
-  const queryString = new URLSearchParams(claimVisitsFilter).toString();
-  const response = await openmrsFetch(`${hieBaseUrl}/claims-visit?${queryString}`);
-  const data = (await response.json()) as ClaimVisitReponse[];
-  return data ?? [];
 }
 
 export async function fetchPatientBillPayments(patientPaymentsDto: PatientPaymentsDto): Promise<PatientPayment[]> {
@@ -582,37 +344,6 @@ export async function switchClaimIntervention(switchInterventionDto: SwitchInter
   return result?.data;
 }
 
-/** Retire (remove) an intervention from the claim visit.
- * @see https://hie-docs.dha.go.ke/docs/claims/process/interventions/retireIntervention
- */
-export async function retireClaimIntervention(dto: {
-  consentToken: string;
-  interventionCode: string;
-  locationUuid: string;
-}) {
-  const { hieBaseUrl } = await getHieBaseUrl();
-  const url = `${hieBaseUrl}/interventions/retire`;
-  const result = await openmrsFetch(url, {
-    method: 'POST',
-    headers: {
-      'content-type': 'application/json',
-    },
-    body: JSON.stringify(dto),
-  }).catch((error) => {
-    const message = error?.responseBody?.message ?? error?.message ?? '';
-    if (typeof message === 'object') {
-      throw `${(message as string[]).join(',')}`;
-    }
-    throw message || 'Failed to remove intervention';
-  });
-
-  if (result?.data && 'error' in result.data && 'message' in result.data) {
-    const message = result.data.message ?? '';
-    throw typeof message === 'object' ? `${(message as string[]).join(',')}` : message;
-  }
-  return result?.data;
-}
-
 export async function closeClaim(closeClaimDto: CloseClaimDto) {
   const { hieBaseUrl } = await getHieBaseUrl();
   const addClaimLineUrl = `${hieBaseUrl}/claim-closure`;
@@ -627,12 +358,41 @@ export async function closeClaim(closeClaimDto: CloseClaimDto) {
   return data ?? null;
 }
 
-export async function submitClaim(submitClaimDto: SubmitClaimDto, visitType: string = 'INPATIENT') {
+type ClaimSubmissionPayload = Omit<SubmitClaimDto, 'dischargeReason'> & {
+  dischargeReason?: string;
+  otp?: string;
+  dischargeAuthGuid?: string;
+  notes?: string;
+  deathNotificationSerialNumber?: string;
+  dateOfDeath?: string;
+  dischargeDate?: string;
+};
+
+export async function submitClaim(submitClaimDto: ClaimSubmissionPayload, visitType: string = 'INPATIENT') {
   const { hieBaseUrl } = await getHieBaseUrl();
   let claimUrl = `${hieBaseUrl}/claim-submission`;
-  const submitClaimPayload = submitClaimDto as SubmitClaimDto & Record<string, string | undefined>;
-  if (visitType === 'INPATIENT' || visitType === 'EMERGENCY' || submitClaimDto["dischargeReason"] == DischargeReasonType.DECEASED) {
-    submitClaimPayload['dischargeDate'] = new Date().toISOString();
+  let submitClaimPayload: ClaimSubmissionPayload | EmergencyClaimSubmitDto = submitClaimDto;
+
+  if (visitType === 'EMERGENCY') {
+    const dischargeReason = Object.values(DischargeReasonType).find(
+      (reason) => reason === submitClaimDto.dischargeReason,
+    );
+    if (!dischargeReason) {
+      throw new Error('A discharge reason is required to submit an emergency claim');
+    }
+
+    submitClaimPayload = {
+      consentToken: submitClaimDto.consentToken,
+      invoiceNumber: submitClaimDto.invoiceNumber,
+      locationUuid: submitClaimDto.locationUuid,
+      dischargeReason,
+      ...(submitClaimDto.notes ? { notes: submitClaimDto.notes } : {}),
+    };
+  } else if (visitType === 'INPATIENT' || submitClaimDto.dischargeReason === DischargeReasonType.DECEASED) {
+    submitClaimPayload = {
+      ...submitClaimDto,
+      dischargeDate: new Date().toISOString(),
+    };
     claimUrl = `${hieBaseUrl}/claim-submission/inpatient`;
   }
   const response = await openmrsFetch(claimUrl, {
@@ -697,24 +457,6 @@ export const endVisit = async (visitUuid: string) => {
   return response.json();
 };
 
-export const useFacilityPreauths = (locationUuid: string, billingDate: string) => {
-  const { etlBaseUrl } = useConfig({
-    externalModuleName: '@ampath/esm-dha-workflow-app',
-  });
-
-  const url = `${etlBaseUrl}/facility/pre-auth-bills?billingDate=${billingDate}&locationUuid=${locationUuid}`;
-  const { data, error, isLoading, isValidating } = useSWR<{
-    data: FacilityPreauthsResponse;
-  }>(url, openmrsFetch);
-
-  return {
-    facilityPreauths: data?.data?.results,
-    error,
-    isLoading,
-    isValidating,
-  };
-};
-
 export const getActiveCashVisits = async (locationUuid: string, billDate: string) => {
   const etlBaseUrl = await getEtlBaseUrl();
   const url = `${etlBaseUrl}/facility/active-cash-visits?locationUuid=${locationUuid}&billingDate=${billDate}`;
@@ -722,24 +464,6 @@ export const getActiveCashVisits = async (locationUuid: string, billDate: string
   const response = await openmrsFetch(url);
 
   return response.json();
-};
-
-export const getFacilityBillLineItems = async (
-  locationUuid: string,
-  billDate: string,
-): Promise<PendingBillLineItems[]> => {
-  const etlBaseUrl = await getEtlBaseUrl();
-  const url = `${etlBaseUrl}/facility/bill-line-item?locationUuid=${locationUuid}&billingDate=${billDate}`;
-
-  const response = await openmrsFetch(url);
-
-  const data = await response.json();
-
-  return (data.results ?? []).map((row: any) => ({
-    ...row,
-    pending_line_items:
-      typeof row.pending_line_items === 'string' ? JSON.parse(row.pending_line_items) : row.pending_line_items,
-  }));
 };
 
 export async function fetchPatientEncounterDiagnosis(
@@ -819,31 +543,31 @@ export async function fetchPatientDiagnosesForBilling(
   const maternityRows: AmrsVisitDiagnosis[] =
     maternityResult.status === 'fulfilled'
       ? (maternityResult.value ?? [])
-        .filter((r) => r?.uuid != null)
-        .map((v): AmrsVisitDiagnosis => ({
-          patient_id: Number(v.patient_id) || 0,
-          encounter_id: v.encounter_id,
-          encounter_datetime: v.encounter_datetime,
-          facility: v.facility ?? '',
-          encounter_type: v.encounter_type,
-          concept_id: v.concept_id != null ? Number(v.concept_id) : null,
-          value_coded: v.value_coded != null ? Number(v.value_coded) : null,
-          dx_rank: (v as { dx_rank?: number | null }).dx_rank ?? null,
-          concept_name: v?.concept_name ?? '',
-          diagnosis_type: v?.diagnosis_type ?? '',
-          provider_name: v?.provider_name ?? '',
-          concept_source_name: v.concept_source_name,
-          hl7_code: v.hl7_code,
-          icd11_code: v.icd11_code,
-          provider_id: '',
-          national_id: v.practioner_nat_id ?? '',
-          speciality: v.practitioner_speciality ?? null,
-          uuid: v.uuid,
-          practioner_nat_id: v.practioner_nat_id,
-          practitioner_speciality: v.practitioner_speciality,
-          practitioner_identifier_type: 'National ID',
-          practitioner_body: v.practitioner_body,
-        }))
+          .filter((r) => r?.uuid != null)
+          .map((v): AmrsVisitDiagnosis => ({
+            patient_id: Number(v.patient_id) || 0,
+            encounter_id: v.encounter_id,
+            encounter_datetime: v.encounter_datetime,
+            facility: v.facility ?? '',
+            encounter_type: v.encounter_type,
+            concept_id: v.concept_id != null ? Number(v.concept_id) : null,
+            value_coded: v.value_coded != null ? Number(v.value_coded) : null,
+            dx_rank: (v as { dx_rank?: number | null }).dx_rank ?? null,
+            concept_name: v?.concept_name ?? '',
+            diagnosis_type: v?.diagnosis_type ?? '',
+            provider_name: v?.provider_name ?? '',
+            concept_source_name: v.concept_source_name,
+            hl7_code: v.hl7_code,
+            icd11_code: v.icd11_code,
+            provider_id: '',
+            national_id: v.practioner_nat_id ?? '',
+            speciality: v.practitioner_speciality ?? null,
+            uuid: v.uuid,
+            practioner_nat_id: v.practioner_nat_id,
+            practitioner_speciality: v.practitioner_speciality,
+            practitioner_identifier_type: 'National ID',
+            practitioner_body: v.practitioner_body,
+          }))
       : [];
 
   const encounterRows: AmrsVisitDiagnosis[] =
@@ -864,13 +588,6 @@ export async function fetchPatientDiagnosesForBilling(
     deduped.push(row);
   }
   return deduped;
-}
-
-export async function fetchFacilityBedOccupancy(locationUuid: string): Promise<BedOccupancy> {
-  const { hieBaseUrl } = await getHieBaseUrl();
-  const response = await openmrsFetch(`${hieBaseUrl}/bed-occupancy?locationUuid=${locationUuid}`);
-  const data = (await response.json()) as BedOccupancy;
-  return data;
 }
 
 export async function fetchCaseSummary(locationUuid: string, patientUuid: string): Promise<VisitSummaryResponse> {
@@ -939,21 +656,6 @@ export async function fetchPatientVisits(
   }
 }
 
-export async function fetchPatientBillDetails(visitUuid: string) {
-  const etlBaseUrl = await getEtlBaseUrl();
-  try {
-    const url = `${etlBaseUrl}/facility/patient/bill?visitUuid=${visitUuid}`;
-
-    const response = await openmrsFetch(url);
-    const data = await response.json();
-    return data.results ?? [];
-  } catch (err) {
-    console.error(err);
-
-    throw new Error(err instanceof Error ? err.message : 'An error occured while fetching patient bill details');
-  }
-}
-
 export function usePatientBillDetails(visitUuid: string) {
   const { etlBaseUrl } = useConfig({
     externalModuleName: '@ampath/esm-dha-workflow-app',
@@ -985,53 +687,6 @@ export function useInvalidatePatientBillDetails() {
     const url = `${etlBaseUrl}/facility/patient/bill`;
     mutate((key) => typeof key === 'string' && key.startsWith(`${url}`), undefined, { revalidate: true });
   }, [etlBaseUrl]);
-}
-
-export async function fetchClaimsDashboard(
-  startDate: string,
-  endDate: string,
-  locationUuid: string,
-): Promise<ClaimsDashboardStatsData | null> {
-  const etlBaseUrl = await getEtlBaseUrl();
-  try {
-    const url = `${etlBaseUrl}/claims-dashboard?startDate=${startDate}&endDate=${endDate}&locationUuids=${locationUuid}`;
-    const response = await openmrsFetch(url);
-    const data = await response.json();
-    if ('result' in data) {
-      const results = data.result;
-      if (results.length > 0) {
-        return results[0];
-      } else {
-        return null;
-      }
-    } else {
-      return null;
-    }
-  } catch (err) {
-    console.error(err);
-
-    throw new Error(err instanceof Error ? err.message : 'An error occured while fetching patient bill details');
-  }
-}
-
-export async function fetchClaimsDashboardPatientChart(
-  indicator: string,
-  startDate: string,
-  endDate: string,
-  locationUuid: string,
-) {
-  const etlBaseUrl = await getEtlBaseUrl();
-  try {
-    const url = `${etlBaseUrl}/claims-dahsboard-patient-list?indicator=${indicator}&startDate=${startDate}&endDate=${endDate}&locationUuids=${locationUuid}&limit=30`;
-
-    const response = await openmrsFetch(url);
-    const data = await response.json();
-    return data.results.results ?? [];
-  } catch (err) {
-    console.error(err);
-
-    throw new Error(err instanceof Error ? err.message : 'An error occured while fetching patient bill details');
-  }
 }
 
 export async function fethClaimVisits(fetchClaimVisitDto: FetchClaimVisitDto): Promise<ClaimVisit[]> {
@@ -1091,11 +746,13 @@ export async function fethClaimSummaryReport(claimsReportSummaryDto: ClaimsRepor
     body: JSON.stringify(claimsReportSummaryDto),
   });
 
-  const data = await response.json() as ClaimSummary[];
+  const data = (await response.json()) as ClaimSummary[];
 
   return data ?? [];
 }
-export async function fethClaimSummaryReportList(claimsReportSummaryListDto: ClaimsReportSummaryListDto): Promise<ClaimVisit[]>{
+export async function fethClaimSummaryReportList(
+  claimsReportSummaryListDto: ClaimsReportSummaryListDto,
+): Promise<ClaimVisit[]> {
   const { hieBaseUrl } = await getHieBaseUrl();
   const url = `${hieBaseUrl}/claims-report/claims-list`;
   const response = await openmrsFetch(url, {

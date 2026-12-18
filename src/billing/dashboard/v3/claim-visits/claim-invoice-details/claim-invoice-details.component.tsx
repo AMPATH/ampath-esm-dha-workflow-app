@@ -12,14 +12,16 @@ interface claimInvoiceDetailsProps {
 const ClaimInvoiceDetails: React.FC<claimInvoiceDetailsProps> = ({ claimInvoices, consentToken }) => {
   const [showClaimInvoiceLinesModal, setShowClaimInvoiceLinesModal] = useState<boolean>();
   const [selectedClaimInvoiceLines, setSelectedClaimInvoiceLines] = useState<ClaimInvoiceLine[]>([]);
+  const [selectedInvoiceNumber, setSelectedInvoiceNumber] = useState<string>();
   if (!claimInvoices || claimInvoices.length === 0) {
     return <>No Invoice data</>;
   }
   function handleClose() {
     setShowClaimInvoiceLinesModal(false);
   }
-  function showClaimLinesModal(claimInvoiceLines: ClaimInvoiceLine[]) {
+  function showClaimLinesModal(claimInvoiceLines: ClaimInvoiceLine[], invoiceNumber?: string) {
     setSelectedClaimInvoiceLines(claimInvoiceLines);
+    setSelectedInvoiceNumber(invoiceNumber);
     setShowClaimInvoiceLinesModal(true);
   }
   return (
@@ -53,9 +55,13 @@ const ClaimInvoiceDetails: React.FC<claimInvoiceDetailsProps> = ({ claimInvoices
                     <TableCell>{ci.dispatch_status}</TableCell>
                     <TableCell>{ci.workflow_state}</TableCell>
                     <TableCell>
-                      <div className={styles.linkBtn} onClick={() => showClaimLinesModal(ci.lines)}>
-                        {ci.lines.length}
-                      </div>
+                      <button
+                        type="button"
+                        className={styles.linkBtn}
+                        onClick={() => showClaimLinesModal(ci.lines, ci.invoice_number)}
+                      >
+                        {ci.lines.length} {ci.lines.length === 1 ? 'line' : 'lines'}
+                      </button>
                     </TableCell>
                     <TableCell>{ci.scheme_code}</TableCell>
                     <TableCell>{ci.service_type}</TableCell>
@@ -74,6 +80,7 @@ const ClaimInvoiceDetails: React.FC<claimInvoiceDetailsProps> = ({ claimInvoices
         <ClaimInvoiceLinesModal
           claimInvoiceLines={selectedClaimInvoiceLines}
           consentToken={consentToken}
+          invoiceNumber={selectedInvoiceNumber}
           open={showClaimInvoiceLinesModal}
           handleClose={handleClose}
         />

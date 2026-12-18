@@ -6,33 +6,23 @@ import {
   type PatientPayment,
   type PatientPaymentsDto,
 } from '../types';
-import {
-  fetchMaternityDiagnosis,
-  fetchPatientBillDetails,
-  fetchPatientBillPayments,
-  fetchPatientDiagnosis,
-  fetchPatientEncounterDiagnosis,
-  fetchPatientVisits,
-  useInvalidatePatientBillDetails,
-  usePatientBillDetails,
-} from '../../../billing-claims.resource';
-import {
-  Button,
-  InlineLoading,
-  RadioButton,
-  RadioButtonGroup,
-  Tab,
-  TabList,
-  TabPanel,
-  TabPanels,
-  Tabs,
-} from '@carbon/react';
-import { formatDate, parseDate, showModal, showSnackbar } from '@openmrs/esm-framework';
+import { fetchMaternityDiagnosis, fetchPatientBillPayments, fetchPatientDiagnosis, fetchPatientEncounterDiagnosis, fetchPatientVisits, useInvalidatePatientBillDetails, usePatientBillDetails } from '../../../billing-claims.resource';
+import { ContentSwitcher, Switch, Tab, TabList, TabPanel, TabPanels, Tabs } from '@carbon/react';
+import { showSnackbar } from '@openmrs/esm-framework';
+import VisitPicker from './visit-picker/visit-picker.component';
+import TableSkeleton from '../../v2/shared/table-skeleton.component';
+import EmptyState from '../../v2/shared/empty-state.component';
+import { FinalizeBillContent } from '../finalize-bill/finalize-bill.component';
 
 import styles from './patient-visit.scss';
 import BillDetails from './bill-details/bill-details';
 import PatientClaimDetails from './claim-details/patient-claim-details.component';
-import { type AmrsMaternityDiagnosisDto, type AmrsVisitDiagnosisDto, type AmrsVisitDiagnosis } from '../../../types';
+import {
+  type AmrsMaternityDiagnosis,
+  type AmrsMaternityDiagnosisDto,
+  type AmrsVisitDiagnosisDto,
+  type AmrsVisitDiagnosis,
+} from '../../../types';
 import { useTranslation } from 'react-i18next';
 
 interface PatientVisitDetailsComponentProps {
@@ -41,15 +31,22 @@ interface PatientVisitDetailsComponentProps {
   locationUuid: string;
 }
 
+/**
+ * The tab and visit last shown for each patient's bill. Opening an attachment drawer from the
+ * Claim tab replaces this drawer, which is brought back when the attachment drawer closes: this
+ * lets it come back where the user was instead of on the first tab and visit.
+ */
+const lastView = new Map<string, { tab: number; visitUuid: string }>();
+
 const PatientVisitDetailsComponent: React.FC<PatientVisitDetailsComponentProps> = ({
   patientUuid,
   locationUuid,
   billingDate,
 }) => {
   const { t } = useTranslation();
+  const viewKey = `${patientUuid}|${billingDate}`;
   const [patientVisits, setPatientVisits] = useState<PatientBillVisit[]>([]);
   const [selectedVisitUuid, setSelectedVisitUuid] = useState<string>('');
-  const [claimDetails, setClaimDetails] = useState([]);
   const [claimsVisit, setClaimsVisit] = useState<ClaimsVisit>();
   const [patientBillPayments, setPatientBillPayments] = useState<PatientPayment[]>([]);
   const [visitDiagnosis, setVisitDiagnosis] = useState<AmrsVisitDiagnosis[]>([]);
@@ -59,13 +56,22 @@ const PatientVisitDetailsComponent: React.FC<PatientVisitDetailsComponentProps> 
     () => [...visitDiagnosis, ...maternityDiagnosis, ...encounterDiagnosis],
     [visitDiagnosis, maternityDiagnosis, encounterDiagnosis],
   );
-  const [visitDiagnosisLoading, setVisitDiagnosisLoading] = useState<boolean>(true);
-  const [maternityDiagnosisLoading, setMaternityDiagnosisLoading] = useState<boolean>(true);
-  const [encounterDiagnosisLoading, setEncounterDiagnosisLoading] = useState<boolean>(true);
-  const diagnosisLoading = visitDiagnosisLoading || maternityDiagnosisLoading || encounterDiagnosisLoading;
+  const [, setVisitDiagnosisLoading] = useState<boolean>(true);
+  const [, setMaternityDiagnosisLoading] = useState<boolean>(true);
+  const [, setEncounterDiagnosisLoading] = useState<boolean>(true);
   const [consentToken, setConsentToken] = useState<string>('');
+  const [selectedTab, setSelectedTab] = useState(() => lastView.get(viewKey)?.tab ?? 0);
+  const [selectedBillIndex, setSelectedBillIndex] = useState(0);
 
   const { results: patientBillDetails, isLoading, isValidating } = usePatientBillDetails(selectedVisitUuid);
+  const billDetailsForV3 = useMemo<PatientFacilityBillDetails[]>(
+    () =>
+      patientBillDetails.map((bill) => ({
+        ...bill,
+        billable_service: bill.billable_service ?? '',
+      })),
+    [patientBillDetails],
+  );
   const invalidatePatientBillDetails = useInvalidatePatientBillDetails();
   const billUuids = Array.from(new Set((patientBillDetails ?? []).map((bill) => bill.bill_uuid).filter(Boolean)));
 
@@ -73,11 +79,18 @@ const PatientVisitDetailsComponent: React.FC<PatientVisitDetailsComponentProps> 
     const res = await fetchPatientVisits(patientUuid, billingDate, locationUuid);
     setPatientVisits(res);
     if (res && res.length > 0) {
-      const visit = res[0];
+      const lastVisitUuid = lastView.get(viewKey)?.visitUuid;
+      const visit = res.find((v) => lastVisitUuid && v.visit_uuid === lastVisitUuid) ?? res[0];
       setSelectedVisitUuid(visit?.visit_uuid ?? '');
       setConsentToken(visit.consent_token ?? '');
     }
   };
+
+  useEffect(() => {
+    if (selectedVisitUuid) {
+      lastView.set(viewKey, { tab: selectedTab, visitUuid: selectedVisitUuid });
+    }
+  }, [viewKey, selectedTab, selectedVisitUuid]);
 
   const handVisitTypeChange = (value: any) => {
     const selectedVisit = patientVisits.find((v) => {
@@ -85,6 +98,7 @@ const PatientVisitDetailsComponent: React.FC<PatientVisitDetailsComponentProps> 
     });
     setSelectedVisitUuid(selectedVisit?.visit_uuid ?? '');
     setConsentToken(selectedVisit?.consent_token ?? '');
+    setSelectedBillIndex(0);
   };
 
   useEffect(() => {
@@ -152,11 +166,11 @@ const PatientVisitDetailsComponent: React.FC<PatientVisitDetailsComponentProps> 
     setMaternityDiagnosisLoading(true);
     const amrsMaternityDiagnosisPayload = getPatientAmrsMaternityDiagnosisPayload();
     try {
-      const resp: any = await fetchMaternityDiagnosis(amrsMaternityDiagnosisPayload);
+      const resp: AmrsMaternityDiagnosis[] = await fetchMaternityDiagnosis(amrsMaternityDiagnosisPayload);
       const results = (resp ?? [])
-        .filter((r) => r?.uuid != null)
-        .map((v) => ({ ...v, practitioner_identifier_type: 'National ID' }));
-      setMaternityDiagnosis(results);
+        .filter((r: AmrsMaternityDiagnosis) => r?.uuid != null)
+        .map((v: AmrsMaternityDiagnosis) => ({ ...v, practitioner_identifier_type: 'National ID' }));
+      setMaternityDiagnosis(results as unknown as AmrsVisitDiagnosis[]);
     } catch (error) {
       showSnackbar({
         title: 'Error fetching patient maternity diagnosis',
@@ -171,8 +185,8 @@ const PatientVisitDetailsComponent: React.FC<PatientVisitDetailsComponentProps> 
     setEncounterDiagnosisLoading(true);
     const amrsMaternityDiagnosisPayload = getPatientAmrsVisitDiagnosisPayload();
     try {
-      const resp: any = await fetchPatientEncounterDiagnosis(amrsMaternityDiagnosisPayload);
-      const results = (resp ?? []).filter((r) => r?.uuid != null && r?.dx_rank === 2).map((v) => ({ ...v }));
+      const resp: AmrsVisitDiagnosis[] = await fetchPatientEncounterDiagnosis(amrsMaternityDiagnosisPayload);
+      const results = resp.filter((r) => r?.uuid != null && r?.dx_rank === 2).map((v) => ({ ...v }));
       setEncounterDiagnosis(results);
     } catch (error) {
       showSnackbar({
@@ -198,93 +212,113 @@ const PatientVisitDetailsComponent: React.FC<PatientVisitDetailsComponentProps> 
     };
   }
 
-  if (isLoading && !patientBillDetails) {
-    return <InlineLoading description="Loading bill details ..." />;
-  }
-
-  if (isValidating && !patientBillDetails) {
-    return <InlineLoading description="Refreshing bill details ..." />;
-  }
-
-  function formatVisitDate(visitDateTime: string) {
-    if (!visitDateTime) {
-      return '';
-    }
-    return new Date(visitDateTime).toISOString().slice(0, 16).replace('T', ' ') ?? '';
-  }
-
-  function openBillFinalization(billUuid: string) {
-    const dispose = showModal('finalize-bill-modal', {
-      billUuid,
-      closeModal: () => dispose(),
-      size: 'lg',
-    });
-  }
+  const billsLoading = (isLoading || isValidating) && !patientBillDetails;
+  const activeBillUuid = billUuids[Math.min(selectedBillIndex, billUuids.length - 1)];
+  const activeVisit = patientVisits.find((visit) => visit.visit_uuid === selectedVisitUuid);
+  const isInpatientVisit = activeVisit?.visit_type?.toLowerCase().includes('inpatient') ?? false;
+  const dischargeDate = activeVisit?.date_stopped ?? undefined;
+  const defaultPaymentModeName = patientBillDetails?.find((bill) => bill.payment_scheme?.trim())?.payment_scheme;
+  const billConsentTokens = Array.from(new Set(patientBillDetails.map((bill) => bill.consent_token?.trim()).filter(Boolean)));
+  const visitConsentToken = consentToken?.trim() || (billConsentTokens.length === 1 ? billConsentTokens[0] : '');
 
   return (
-    <>
-      <div className={styles.visitDetailsLayout}>
-        <RadioButtonGroup name="patient-visits" onChange={handVisitTypeChange} defaultSelected={selectedVisitUuid}>
-          {patientVisits &&
-            patientVisits?.map((v) => {
-              return (
-                <RadioButton
-                  id={v.visit_uuid}
-                  labelText={`${v.visit_type}: ${formatVisitDate(v.date_started)}`}
-                  value={v.visit_uuid}
-                />
-              );
-            })}
-        </RadioButtonGroup>
-        {billUuids.length > 0 ? (
-          <div className={styles.billFinalizationActions}>
-            {billUuids.map((billUuid) => (
-              <Button key={billUuid} kind="primary" size="sm" onClick={() => openBillFinalization(billUuid)}>
-                {t('openBill', 'Open bill')}
-              </Button>
-            ))}
-          </div>
-        ) : null}
+    <div className={styles.visitDetailsLayout}>
+      {/* The visit: one line, or every visit on the date to choose from */}
+      <VisitPicker visits={patientVisits} selectedVisitUuid={selectedVisitUuid} onSelect={handVisitTypeChange} />
 
-        {selectedVisitUuid && (
-          <Tabs>
-            <TabList scrollDebounceWait={200}>
-              <Tab>Bill Details</Tab>
-              <Tab>Claim</Tab>
-            </TabList>
-            <TabPanels>
-              <TabPanel>
-                {patientBillDetails && (
-                  <BillDetails
-                    patientBillDetails={patientBillDetails}
-                    patientPayments={patientBillPayments}
-                    amrsVisitDiagnosis={patientAmrsVisitDiagnosis}
-                    locationUuid={locationUuid}
-                    consentToken={consentToken}
-                    claimsVisit={claimsVisit}
-                  />
-                )}
-              </TabPanel>
-              <TabPanel>
-                {locationUuid && consentToken ? (
-                  <PatientClaimDetails
-                    locationUuid={locationUuid}
-                    patientBillDetails={patientBillDetails}
-                    consentToken={consentToken ?? ''}
-                    onBillDetailsChange={() => invalidatePatientBillDetails()}
-                    billingDate={billingDate}
-                    onLoadingClaimVisit={onLoadingClaimVisit}
-                    patientUuid={patientUuid}
+      {!selectedVisitUuid ? (
+        billsLoading || patientVisits.length === 0 ? (
+          <TableSkeleton columns={6} />
+        ) : null
+      ) : (
+        <Tabs selectedIndex={selectedTab} onChange={({ selectedIndex }) => setSelectedTab(selectedIndex)}>
+          <TabList contained aria-label={t('billViews', 'Bill views')} className={styles.subTabs}>
+            <Tab>{t('billDetails', 'Bill details')}</Tab>
+            <Tab>{t('claim', 'Claim')}</Tab>
+            <Tab>
+              {t('openBill', 'Open bill')}
+              {billUuids.length > 1 ? ` (${billUuids.length})` : ''}
+            </Tab>
+          </TabList>
+          <TabPanels>
+            <TabPanel>
+              {billsLoading ? (
+                <TableSkeleton columns={9} />
+              ) : patientBillDetails?.length ? (
+                <BillDetails
+                  patientBillDetails={billDetailsForV3}
+                  patientPayments={patientBillPayments}
+                  amrsVisitDiagnosis={patientAmrsVisitDiagnosis}
+                  locationUuid={locationUuid}
+                  consentToken={visitConsentToken}
+                  claimsVisit={claimsVisit}
+                  billUuid={patientBillDetails.find((bill) => bill.bill_uuid)?.bill_uuid ?? ''}
+                  patientUuid={patientUuid}
+                  visitUuid={selectedVisitUuid}
+                  isInpatientVisit={isInpatientVisit}
+                  admissionDate={activeVisit?.date_started}
+                  dischargeDate={dischargeDate}
+                  defaultPaymentModeName={defaultPaymentModeName}
+                  alreadyBilledServiceNames={patientBillDetails
+                    .map((bill) => bill.billable_service?.trim())
+                    .filter((name): name is string => Boolean(name))}
+                  onBillItemsAdded={invalidatePatientBillDetails}
+                />
+              ) : (
+                <EmptyState message={t('noBillItems', 'No bill items for this visit')} />
+              )}
+            </TabPanel>
+            <TabPanel>
+              {/* Always mounted: it loads the claim visit that Bill details needs for "Add claim line" */}
+              {locationUuid && visitConsentToken ? (
+                <PatientClaimDetails
+                  locationUuid={locationUuid}
+                  patientBillDetails={billDetailsForV3}
+                  consentToken={visitConsentToken}
+                  onBillDetailsChange={() => invalidatePatientBillDetails()}
+                  billingDate={billingDate}
+                  onLoadingClaimVisit={onLoadingClaimVisit}
+                  patientUuid={patientUuid}
+                />
+              ) : (
+                <EmptyState
+                  message={t('noShaClaim', 'No SHA claim for this visit')}
+                  hint={t('noShaClaimHint', 'Only SHA visits with a consent token have a claim.')}
+                />
+              )}
+            </TabPanel>
+            <TabPanel>
+              {/* Mounted only while open, so the bill isn't fetched until it's wanted */}
+              {selectedTab === 2 &&
+                (billsLoading ? (
+                  <TableSkeleton columns={6} rows={3} />
+                ) : billUuids.length === 0 ? (
+                  <EmptyState
+                    message={t('noOpenBill', 'No bill for this visit')}
+                    hint={t('noOpenBillHint', 'A bill appears here once services are ordered for the visit.')}
                   />
                 ) : (
-                  <></>
-                )}
-              </TabPanel>
-            </TabPanels>
-          </Tabs>
-        )}
-      </div>
-    </>
+                  <div className={styles.openBill}>
+                    {billUuids.length > 1 ? (
+                      <ContentSwitcher
+                        size="sm"
+                        selectedIndex={Math.min(selectedBillIndex, billUuids.length - 1)}
+                        onChange={({ index }) => setSelectedBillIndex(index ?? 0)}
+                        className={styles.billSwitcher}
+                      >
+                        {billUuids.map((uuid, index) => (
+                          <Switch key={uuid} name={uuid} text={t('billN', 'Bill {{n}}', { n: index + 1 })} />
+                        ))}
+                      </ContentSwitcher>
+                    ) : null}
+                    <FinalizeBillContent key={activeBillUuid} billUuid={activeBillUuid} />
+                  </div>
+                ))}
+            </TabPanel>
+          </TabPanels>
+        </Tabs>
+      )}
+    </div>
   );
 };
 

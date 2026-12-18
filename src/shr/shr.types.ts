@@ -651,24 +651,6 @@ export type ShrKnownResource =
 
 export type ShrAnyResource = ShrKnownResource | (ShrResourceBase & Record<string, any>);
 
-export interface ShrBundleEntry {
-  fullUrl?: string;
-  resource?: ShrAnyResource;
-  search?: { mode?: string };
-  request?: { method?: string; url?: string };
-}
-
-export interface ShrBundle {
-  resourceType: 'Bundle';
-  id?: string;
-  meta?: ShrMeta;
-  type?: string;
-  total?: number;
-  timestamp?: string;
-  link?: Array<{ relation?: string; url?: string }>;
-  entry?: ShrBundleEntry[];
-}
-
 /** Normalised result of a patient-records fetch, ready for the viewer. */
 export interface ShrRecordSet {
   /** Every resource found in the response, flattened out of whatever envelope carried it. */

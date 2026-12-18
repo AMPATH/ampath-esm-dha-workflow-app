@@ -1,4 +1,4 @@
-import { Button, InlineLoading, Modal, ModalBody, Select, SelectItem, TextArea } from '@carbon/react';
+import { InlineLoading, Modal, ModalBody, Select, SelectItem, TextArea } from '@carbon/react';
 import React, { useEffect, useState } from 'react';
 import styles from './move-patient.component.scss';
 import { type ServiceQueue } from '../../../registry/types';
@@ -6,6 +6,7 @@ import { getServiceQueueByLocation, transitionQueueEntry } from '../../service.r
 import { type TransitionQueueEntryDto } from '../../../types/types';
 import { QUEUE_PRIORITIES_UUIDS, QUEUE_STATUS_UUIDS } from '../../../shared/constants/concepts';
 import { showSnackbar } from '@openmrs/esm-framework';
+import modalStyles from '../../../shared/ui/modal-standard/modal-standard.scss';
 interface MovePatientModalProps {
   open: boolean;
   onModalClose: () => void;
@@ -45,7 +46,7 @@ const MovePatientModal: React.FC<MovePatientModalProps> = ({
     setLoading(true);
     const payload = getTransitionQueueEntryPayload();
     try {
-      const resp = await transitionQueueEntry(payload);
+      await transitionQueueEntry(payload);
       showAlert('success', 'Client succesfully moved', '');
       onTransferSuccess();
     } catch (e) {
@@ -82,6 +83,7 @@ const MovePatientModal: React.FC<MovePatientModalProps> = ({
   return (
     <>
       <Modal
+        className={modalStyles.standardModal}
         modalHeading="Transfer Client"
         open={open}
         size="md"

@@ -13,16 +13,14 @@ export interface ClinicalFormWorkspaceProps {
   handlePostResponse?: (encounter: any) => void;
 }
 
-export default function FormEntryWorkspace({
-  closeWorkspace,
-  workspaceProps,
-}: any) {
-  const { workspaceTitle, formUuid, patientUuid, visitUuid, visitTypeUuid, encounterUuid, handlePostResponse } = workspaceProps;
+export default function FormEntryWorkspace({ closeWorkspace, workspaceProps }: any) {
+  const { workspaceTitle, formUuid, patientUuid, visitUuid, visitTypeUuid, encounterUuid, handlePostResponse } =
+    workspaceProps;
   const { mutate: globalMutate } = useSWRConfig();
   const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
   const { patient, isLoading } = usePatient(patientUuid);
 
-    const formState = useMemo(
+  const formState = useMemo(
     () => ({
       view: 'form',
       formUuid,
@@ -43,9 +41,19 @@ export default function FormEntryWorkspace({
       setHasUnsavedChanges,
       promptBeforeClosing: (func) => setHasUnsavedChanges(func()),
     }),
-    [formUuid, patientUuid, patient, visitUuid, visitTypeUuid, encounterUuid, closeWorkspace, globalMutate, handlePostResponse],
+    [
+      formUuid,
+      patientUuid,
+      patient,
+      visitUuid,
+      visitTypeUuid,
+      encounterUuid,
+      closeWorkspace,
+      globalMutate,
+      handlePostResponse,
+    ],
   );
-  
+
   if (!formUuid || !patientUuid || !closeWorkspace) {
     return <div>Loading workspace...</div>;
   }

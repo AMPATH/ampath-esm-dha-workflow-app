@@ -5,8 +5,6 @@ import { showSnackbar, useSession } from '@openmrs/esm-framework';
 import { type VisitSummaryResponse, type VitalReading } from '../type';
 import { normalizeVitals } from './case-summary-helper';
 
-const TREND_GLYPH = { up: '↑', down: '↓', flat: '→' };
-
 function Field({ label, value }) {
   return (
     <div className={styles['cs-field']}>

@@ -1,0 +1,11 @@
+@use '../../styles/page-layout' as page;
+@use '@openmrs/esm-styleguide/src/vars' as *;
+
+/* Same footer as the Triage queue table */
+.pagination {
+  border-top: 1px solid $ui-03;
+  background-color: $ui-02;
+
+  /* Keep "next page" clear of the floating help (?) and dev-tools buttons */
+  padding-inline-end: page.$floating-actions-clearance;
+}

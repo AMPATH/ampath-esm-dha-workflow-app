@@ -2,19 +2,35 @@ import React, { useEffect, useMemo, useState } from 'react';
 import styles from './claims-stats-dashboard.component.scss';
 import { fethClaimVisits } from '../../../billing-claims.resource';
 import { ClaimPayerStatus, ClaimProviderStatus } from '../types';
-import ClaimStatsListModal from './modal/claim-stats-list/claim-stats-list.modal';
-import ClaimStat from './claim-stat/claim-stat.component';
+import AgregateStatCard from '../../../../shared/ui/aggregate-stat-card/aggregate-stat-card';
+import SummaryPanel, { type SummaryItem } from '../../../../shared/ui/summary-panel/summary-panel.component';
 import { type ClaimVisit, type FetchClaimVisitDto } from '../../../types';
 import { showSnackbar } from '@openmrs/esm-framework';
+import { CLAIMS_LIST_WORKSPACE, type ClaimsListWorkspaceProps } from './claims-list/claims-list.workspace';
+import OverviewCard from '../../../../shared/ui/overview-card/overview-card.component';
+import { ChartColumn } from '@carbon/react/icons';
+import { launchMaximizedWorkspace } from '../../../../shared/utils/workspace-window';
+
+const KES = new Intl.NumberFormat('en-KE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+/** "Today" for today's date, otherwise e.g. "14 Dec 2026". */
+function dayLabel(ymd: string) {
+  const today = new Date().toLocaleDateString('en-CA');
+  if (!ymd || ymd === today) {
+    return 'Today';
+  }
+  const [y, m, d] = ymd.split('-').map(Number);
+  return new Date(y, m - 1, d).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+}
+
 interface ClaimsStatsDashboardProps {
   reportDate: string;
   locationUuid: string;
+  /** Right side of the card header, e.g. the page's date picker. */
+  actions?: React.ReactNode;
 }
-const ClaimsStatsDashboard: React.FC<ClaimsStatsDashboardProps> = ({ locationUuid, reportDate }) => {
+const ClaimsStatsDashboard: React.FC<ClaimsStatsDashboardProps> = ({ locationUuid, reportDate, actions }) => {
   const [claimVisits, setClaimVisits] = useState<ClaimVisit[]>([]);
-  const [showClaimsListModal, setShowClaimsListModal] = useState<boolean>(false);
-  const [selectedIndicator, setSelectedIndicator] = useState<string>('');
-  const [selectedClaims, setSelectedClaims] = useState<ClaimVisit[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const draftClaims: ClaimVisit[] = useMemo(() => getClaimByType(ClaimProviderStatus.Draft), [claimVisits]);
   const closedClaims: ClaimVisit[] = useMemo(() => getClaimByType(ClaimProviderStatus.Closed), [claimVisits]);
@@ -45,8 +61,10 @@ const ClaimsStatsDashboard: React.FC<ClaimsStatsDashboardProps> = ({ locationUui
       getClaimVisits();
     }
   }, [locationUuid, reportDate]);
-  function handleIndicatorSelection(indicator: ClaimProviderStatus | ClaimPayerStatus | 'Total' | string) {
-    setSelectedIndicator(indicator);
+  function handleIndicatorSelection(
+    indicator: ClaimProviderStatus | ClaimPayerStatus | 'Total' | string,
+    label?: string,
+  ) {
     let claims: ClaimVisit[] = [];
     switch (indicator) {
       case 'Total':
@@ -60,6 +78,9 @@ const ClaimsStatsDashboard: React.FC<ClaimsStatsDashboardProps> = ({ locationUui
         break;
       case ClaimProviderStatus.SubmissionReady:
         claims = submissionReadyClaims;
+        break;
+      case ClaimProviderStatus.FailedToSubmit:
+        claims = failedToSubmit;
         break;
       case ClaimProviderStatus.Submitted:
         claims = submittedClaims;
@@ -76,14 +97,16 @@ const ClaimsStatsDashboard: React.FC<ClaimsStatsDashboardProps> = ({ locationUui
       default:
         claims = [];
     }
-    setSelectedClaims(claims);
-    setShowClaimsListModal(true);
-  }
-  function handleCloseClaimStatsListModal() {
-    setShowClaimsListModal(false);
+    // Opens the O3 side drawer, maximised, like Triage's "View patients"
+    void launchMaximizedWorkspace<ClaimsListWorkspaceProps>(CLAIMS_LIST_WORKSPACE, {
+      title: indicator === 'Total' ? 'All claims' : `${label ?? indicator} claims`,
+      subtitle: dayLabel(reportDate),
+      claimVisits: claims,
+    });
   }
   async function getClaimVisits() {
     const claimVisitsPayload = getClaimVisitsPayload();
+    setIsLoading(true);
     try {
       const resp = await fethClaimVisits(claimVisitsPayload);
       if (resp) {
@@ -97,6 +120,8 @@ const ClaimsStatsDashboard: React.FC<ClaimsStatsDashboardProps> = ({ locationUui
         title: 'A fetching claim data',
         subtitle: 'An error occurred while fetching claim data, please reload or contact support',
       });
+    } finally {
+      setIsLoading(false);
     }
   }
   function getClaimVisitsPayload(): FetchClaimVisitDto {
@@ -118,65 +143,52 @@ const ClaimsStatsDashboard: React.FC<ClaimsStatsDashboardProps> = ({ locationUui
     });
   }
 
+  const kes = (claims: ClaimVisit[]) =>
+    `KES ${KES.format(claims.reduce((sum, c) => sum + (Number(c?.totalClaimAmount) || 0), 0))}`;
+
+  const item = (label: string, indicator: string, claims: ClaimVisit[], attention = false): SummaryItem => ({
+    label,
+    value: claims.length,
+    note: kes(claims),
+    attention: attention && claims.length > 0,
+    onClick: () => handleIndicatorSelection(indicator, label),
+    actionLabel: `Show ${label.toLowerCase()} claims`,
+  });
+
+  // Two rows following the claim's path: before submission · after it
+  const summaries: SummaryItem[] = [
+    item('Draft', ClaimProviderStatus.Draft, draftClaims),
+    item('Submission ready', ClaimProviderStatus.SubmissionReady, submissionReadyClaims),
+    item('Failed to submit', ClaimProviderStatus.FailedToSubmit, failedToSubmit, true),
+    item('Closed', ClaimProviderStatus.Closed, closedClaims),
+    item('Submitted', ClaimProviderStatus.Submitted, submittedClaims),
+    item('Approved', ClaimPayerStatus.Approved, approvedClaims),
+    item('Rejected', ClaimPayerStatus.Rejected, rejectedClaims, true),
+    item('Paid', ClaimPayerStatus.Paid, paidClaims),
+  ];
+
   return (
     <>
-      <div className={styles.claimStatsLayout}>
-        <div className={styles.claimStatsHeader}>
-          <h4>Claim Statistics</h4>
+      <OverviewCard title="Claim statistics" icon={<ChartColumn size={20} />} actions={actions} className={styles.card}>
+        <div className={styles.tiles} aria-live="polite">
+          <AgregateStatCard
+            className={styles.mainTile}
+            title="Claims"
+            label={dayLabel(reportDate)}
+            loading={isLoading}
+            totalCount={claimVisits.length}
+            footnote={<span className={styles.mainValue}>{kes(claimVisits)}</span>}
+            stats={[
+              { title: 'Submitted', count: submittedClaims.length },
+              { title: 'Approved', count: approvedClaims.length },
+              { title: 'Paid', count: paidClaims.length },
+            ]}
+            onStatDetailsRequest={claimVisits.length ? () => handleIndicatorSelection('Total') : undefined}
+            detailsLabel="View claims"
+          />
+          <SummaryPanel items={summaries} loading={isLoading} ariaLabel="Claims by status" columns={4} inline />
         </div>
-        <div className={styles.summaryRow}>
-          <ClaimStat title="Total" 
-          claimVisits={claimVisits} 
-          onStatClick={handleIndicatorSelection} />
-          <ClaimStat
-            title={ClaimProviderStatus.Draft}
-            claimVisits={draftClaims}
-            onStatClick={handleIndicatorSelection}
-          />
-          <ClaimStat
-            title={ClaimProviderStatus.Closed}
-            claimVisits={closedClaims}
-            onStatClick={handleIndicatorSelection}
-          />
-          <ClaimStat
-            title={ClaimProviderStatus.SubmissionReady}
-            claimVisits={submissionReadyClaims}
-            onStatClick={handleIndicatorSelection}
-          />
-          <ClaimStat
-            title={ClaimProviderStatus.FailedToSubmit}
-            claimVisits={failedToSubmit}
-            onStatClick={handleIndicatorSelection}
-          />
-          <ClaimStat
-            title={ClaimProviderStatus.Submitted}
-            claimVisits={submittedClaims}
-            onStatClick={handleIndicatorSelection}
-          />
-          <ClaimStat
-            title={ClaimPayerStatus.Approved}
-            claimVisits={approvedClaims}
-            onStatClick={handleIndicatorSelection}
-          />
-          <ClaimStat
-            title={ClaimPayerStatus.Rejected}
-            claimVisits={rejectedClaims}
-            onStatClick={handleIndicatorSelection}
-          />
-          <ClaimStat 
-          title={ClaimPayerStatus.Paid} 
-          claimVisits={paidClaims} 
-          onStatClick={handleIndicatorSelection} />
-        </div>
-      </div>
-      {showClaimsListModal && selectedIndicator && (
-        <ClaimStatsListModal
-          open={showClaimsListModal}
-          indicator={selectedIndicator}
-          onCloseClaimStatsListModal={handleCloseClaimStatsListModal}
-          claimVisits={selectedClaims}
-        />
-      )}
+      </OverviewCard>
     </>
   );
 };

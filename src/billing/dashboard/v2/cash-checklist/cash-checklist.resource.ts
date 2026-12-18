@@ -13,8 +13,6 @@ import { getClaimsByStatuses } from '../claims-accounting/claims-accounting.reso
 import { splitBillForSha } from '../claims-accounting/bill-utils';
 
 export type BillSource = 'CASH' | 'SHA_COPAY';
-export type LineStatus = 'UNPAID' | 'PARTIAL' | 'PAID';
-export type BillStatus = 'OPEN' | 'PARTIAL' | 'SETTLED' | 'PAID';
 
 export interface BillLineItem {
   id: string;
@@ -55,27 +53,9 @@ export interface CashBill {
 const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 const TODAY = new Date().toLocaleDateString('en-CA');
 
-let receiptSeq = 4100;
-const nextReceiptNo = () => `RCT-2026-${(receiptSeq += 1)}`;
-
 export const itemBalance = (i: BillLineItem) => i.amount - i.paidAmount;
 
-export function itemStatus(i: BillLineItem): LineStatus {
-  if (i.paidAmount <= 0) return 'UNPAID';
-  if (i.paidAmount >= i.amount) return 'PAID';
-  return 'PARTIAL';
-}
-
 export const billBalance = (b: CashBill) => b.lineItems.reduce((sum, i) => sum + itemBalance(i), 0);
-export const billPaid = (b: CashBill) => b.lineItems.reduce((sum, i) => sum + i.paidAmount, 0);
-export const billTotal = (b: CashBill) => b.lineItems.reduce((sum, i) => sum + i.amount, 0);
-
-export function billStatus(b: CashBill): BillStatus {
-  if (b.closed) return 'PAID';
-  if (billBalance(b) === 0) return 'SETTLED'; // fully paid, open — ready to close
-  if (billPaid(b) > 0) return 'PARTIAL';
-  return 'OPEN';
-}
 
 type CashBillSeed = Omit<CashBill, 'source'>;
 
@@ -183,57 +163,4 @@ export async function getCopayBills(): Promise<CashBill[]> {
 export async function getPayableBills(locationUuid?: string): Promise<CashBill[]> {
   const [cash, copay] = await Promise.all([getCashBills(locationUuid), getCopayBills()]);
   return [...cash, ...copay].sort((a, b) => (a.date < b.date ? 1 : -1));
-}
-
-export interface PayInput {
-  amount: number;
-  method: PaymentMethod;
-  reference?: string;
-}
-
-/** Pay an amount against a bill line item (partial allowed, never over its balance). */
-export async function payItem(billId: string, itemId: string, input: PayInput): Promise<PaymentEntry> {
-  await wait(300);
-  const now = new Date().toISOString();
-  const receiptNo = nextReceiptNo();
-  const { method, reference } = input;
-
-  if (itemId.startsWith('copay-')) {
-    const state = copayState.get(itemId) ?? { paidAmount: 0, payments: [], closed: false };
-    const entry: PaymentEntry = { id: `p-${receiptNo}`, itemId, service: 'SHA copay', amount: input.amount, method, reference, receiptNo, at: now };
-    copayState.set(itemId, { ...state, paidAmount: state.paidAmount + input.amount, payments: [...state.payments, entry] });
-    return entry;
-  }
-
-  let entry: PaymentEntry | undefined;
-  CASH_BILLS = CASH_BILLS.map((b) => {
-    if (b.id !== billId) {
-      return b;
-    }
-    const item = b.lineItems.find((i) => i.id === itemId);
-    if (!item) {
-      return b;
-    }
-    const amount = Math.min(input.amount, itemBalance(item));
-    entry = { id: `p-${receiptNo}`, itemId, service: item.service, amount, method, reference, receiptNo, at: now };
-    return {
-      ...b,
-      lineItems: b.lineItems.map((i) => (i.id === itemId ? { ...i, paidAmount: i.paidAmount + amount } : i)),
-      payments: [...b.payments, entry as PaymentEntry],
-    };
-  });
-  return entry ?? { id: `p-${receiptNo}`, itemId, service: '', amount: 0, method, reference, receiptNo, at: now };
-}
-
-export async function closeBill(billId: string): Promise<void> {
-  await wait(250);
-  if (billId.startsWith('copaybill-')) {
-    const itemId = billId.replace('copaybill-', 'copay-');
-    const state = copayState.get(itemId) ?? { paidAmount: 0, payments: [], closed: false };
-    copayState.set(itemId, { ...state, closed: true });
-    return;
-  }
-  CASH_BILLS = CASH_BILLS.map((b) =>
-    b.id === billId && b.lineItems.reduce((s, i) => s + (i.amount - i.paidAmount), 0) === 0 ? { ...b, closed: true } : b,
-  );
 }

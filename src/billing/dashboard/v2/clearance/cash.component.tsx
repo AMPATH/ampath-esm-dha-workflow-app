@@ -1,10 +1,14 @@
-import { Button, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@carbon/react';
+import { Button, Table, TableBody, TableCell, TableHead, TableHeader, TableRow, Tag } from '@carbon/react';
+import { ArrowRight } from '@carbon/react/icons';
 import { launchWorkspace2, useSession } from '@openmrs/esm-framework';
 import React, { useCallback, useEffect, useState } from 'react';
 import { type PendingBillLineItems, type ActiveCashVisit } from '../types';
 import { getActiveCashVisits } from '../../../billing-claims.resource';
 import { SEND_TO_QUEUE_WORKSPACE } from '../../../../registry/modal/send-to-triage/send-to-queue.modal';
 import styles from './cash-patients.scss';
+import Paginated from '../../../../shared/ui/paginated/paginated.component';
+import TableSkeleton from '../shared/table-skeleton.component';
+import EmptyState, { DATE_HINT } from '../shared/empty-state.component';
 
 interface CashPatientsProps {
   billingDate: string;
@@ -12,9 +16,16 @@ interface CashPatientsProps {
   onLoadingChange: (loading: boolean) => void;
 }
 
+const arrivalTime = (row: ActiveCashVisit | PendingBillLineItems): number => {
+  const raw = ('date_started' in row && row.date_started) || row.line_item_date;
+  const time = raw ? new Date(raw).getTime() : NaN;
+  return Number.isNaN(time) ? Number.MAX_SAFE_INTEGER : time;
+};
+
 const CashPatients: React.FC<CashPatientsProps> = ({ billingDate, onCountChange, onLoadingChange }) => {
   const [cashPatients, setCashPatients] = useState<ActiveCashVisit[]>([]);
-  const [pendingBillItems, setPendingBillItems] = useState<PendingBillLineItems[]>([]);
+  const [pendingBillItems] = useState<PendingBillLineItems[]>([]);
+  const [loading, setLoading] = useState(true);
 
   const session = useSession();
 
@@ -22,9 +33,11 @@ const CashPatients: React.FC<CashPatientsProps> = ({ billingDate, onCountChange,
 
   const fetchAll = useCallback(async () => {
     if (!locationUuid) {
+      setLoading(false);
       onLoadingChange(false);
       return;
     }
+    setLoading(true);
     onLoadingChange(true);
     try {
       const data = await getActiveCashVisits(locationUuid, billingDate);
@@ -39,6 +52,7 @@ const CashPatients: React.FC<CashPatientsProps> = ({ billingDate, onCountChange,
     } catch (err) {
       console.error(err);
     } finally {
+      setLoading(false);
       onLoadingChange(false);
     }
   }, [billingDate, locationUuid, onCountChange, onLoadingChange]);
@@ -58,7 +72,7 @@ const CashPatients: React.FC<CashPatientsProps> = ({ billingDate, onCountChange,
       }
     });
 
-    return result;
+    return result.sort((a, b) => arrivalTime(a) - arrivalTime(b));
   })();
 
   const handleGenerateBill = (
@@ -67,24 +81,27 @@ const CashPatients: React.FC<CashPatientsProps> = ({ billingDate, onCountChange,
     visitTypeUuid: string,
     visitUuid: string,
     billUuid: string,
-    cashModeUuid: string,
+    paymentModeUuid: string,
   ) => {
     if ('cash_point' in visit) {
       launchWorkspace2('pay-cash-workspace', {
         lineItems: visit.pending_line_items,
         billUuid: billUuid,
-        cashModeUuid: cashModeUuid,
+        paymentModeUuid,
+        paymentMethod: visit.payment_method,
         onPaymentSuccess: fetchAll,
+        openMaximized: true,
       });
       return;
     }
 
     void launchWorkspace2(SEND_TO_QUEUE_WORKSPACE, {
-      workspaceTitle: 'Cash billing',
+      workspaceTitle: `${visit.payment_method} billing`,
       patientUuid,
       visitUuid,
       visitTypeUuid,
-      isCash: true,
+      isCash: /cash/i.test(visit.payment_method),
+      isMobileMoney: /mobile[\s-]?money|m-?pesa/i.test(visit.payment_method),
       onModalClose,
     });
   };
@@ -94,31 +111,51 @@ const CashPatients: React.FC<CashPatientsProps> = ({ billingDate, onCountChange,
       void fetchAll();
     }
   }
+  if (loading && mergedPatients.length === 0) {
+    return <TableSkeleton columns={5} />;
+  }
+  if (mergedPatients.length === 0) {
+    return <EmptyState message="No cash or mobile-money patients" hint={DATE_HINT} />;
+  }
+
   return (
-    <>
-      <div className={styles.tableContainer}>
-        <Table aria-label="sample table" size="sm">
-          <TableHead>
-            <TableRow>
-              <TableHeader>Name</TableHeader>
-              <TableHeader>Identifiers</TableHeader>
-              <TableHeader>Payment Method</TableHeader>
-              <TableHeader>Visit Type</TableHeader>
-              <TableHeader>Actions</TableHeader>
-            </TableRow>
-          </TableHead>
-          <TableBody>
-            {mergedPatients?.length > 0 ? (
-              mergedPatients?.map((visit, index) => (
-                <TableRow key={index}>
+    <Paginated items={mergedPatients}>
+      {(pageRows, offset) => (
+        <div className={styles.tableCard}>
+          <Table aria-label="Cash and mobile-money patients" size="sm" useZebraStyles>
+            <TableHead>
+              <TableRow>
+                <TableHeader className={styles.numCol}>#</TableHeader>
+                <TableHeader>Patient</TableHeader>
+                <TableHeader>Identifiers</TableHeader>
+                <TableHeader>Payment method</TableHeader>
+                <TableHeader>Visit type</TableHeader>
+                <TableHeader className={styles.rowAction}>
+                  <span className={styles.srOnly}>Actions</span>
+                </TableHeader>
+              </TableRow>
+            </TableHead>
+            <TableBody>
+              {pageRows.map((visit, index) => (
+                <TableRow key={visit.visit_uuid ?? index}>
+                  <TableCell className={styles.numCol}>{offset + index + 1}</TableCell>
                   <TableCell>{visit.patient_name}</TableCell>
-                  <TableCell>{visit.identifiers}</TableCell>
-                  <TableCell>{visit.payment_method}</TableCell>
-                  <TableCell>{visit.visit_type}</TableCell>
+                  <TableCell className={styles.nowrap}>{visit.identifiers || '—'}</TableCell>
                   <TableCell>
+                    {visit.payment_method ? (
+                      <Tag size="sm" type={/mobile|m-?pesa/i.test(visit.payment_method) ? 'cyan' : 'teal'}>
+                        {visit.payment_method}
+                      </Tag>
+                    ) : (
+                      '—'
+                    )}
+                  </TableCell>
+                  <TableCell>{visit.visit_type || '—'}</TableCell>
+                  <TableCell className={styles.rowAction}>
                     <Button
                       size="sm"
-                      kind="primary"
+                      kind="tertiary"
+                      renderIcon={ArrowRight}
                       onClick={() =>
                         handleGenerateBill(
                           visit,
@@ -130,20 +167,16 @@ const CashPatients: React.FC<CashPatientsProps> = ({ billingDate, onCountChange,
                         )
                       }
                     >
-                      Open Billing
+                      Open billing
                     </Button>
                   </TableCell>
                 </TableRow>
-              ))
-            ) : (
-              <TableRow>
-                <TableCell colSpan={5}>No Patients found</TableCell>
-              </TableRow>
-            )}
-          </TableBody>
-        </Table>
-      </div>
-    </>
+              ))}
+            </TableBody>
+          </Table>
+        </div>
+      )}
+    </Paginated>
   );
 };
 

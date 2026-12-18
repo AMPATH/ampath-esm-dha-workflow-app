@@ -8,10 +8,6 @@ export interface ClientSubBenefit {
   parentBenefitCode: string;
 }
 
-export interface ClientSubBenefitResults {
-  results: ClientSubBenefit[];
-}
-
 export interface Intervention {
   id: number;
   accessPoint: string;
@@ -38,10 +34,6 @@ export interface Intervention {
   applicableSchemes: string[];
   requiredPreauthDocumentTypes: string[];
   applicableDocumentTypes: string[];
-}
-
-export interface InterventionResults {
-  results: Intervention[];
 }
 
 export interface FundUtilizationLimit {
@@ -84,8 +76,6 @@ export interface BenefitUtilization {
 }
 
 export type ServiceType = 'CAPITATION' | 'OUTPATIENT' | 'INPATIENT' | 'EMERGENCY' | 'PER_DIEM';
-
-export type PreauthType = 'NORMAL' | 'SURGICAL' | 'ONCOLOGY' | 'RENAL' | 'IMAGING' | 'OPTICAL';
 
 export type VisitType = 'INPATIENT' | 'OUTPATIENT' | 'EMERGENCY';
 

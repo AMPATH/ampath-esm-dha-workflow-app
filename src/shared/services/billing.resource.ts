@@ -85,18 +85,6 @@ export async function fetchCurrentDayPendingPatientBills(patientUuid: string): P
   return results.filter((bill) => dayjs(bill?.dateCreated).startOf('day').isSame(today));
 }
 
-export async function updateBill(billUuid: string, payload: { lineItems: any[] }) {
-  const updateBillUrl = `${restBaseUrl}/billing/bill/${billUuid}`;
-  const response = await openmrsFetch(updateBillUrl, {
-    method: 'POST',
-    headers: {
-      'content-type': 'application/json',
-    },
-    body: JSON.stringify(payload),
-  });
-  return response.data;
-}
-
 export async function fetchCashPoints(): Promise<CashPoint[]> {
   const v = 'full';
   const cashPointUrl = `${restBaseUrl}/billing/cashPoint?v=${v}`;
@@ -106,7 +94,7 @@ export async function fetchCashPoints(): Promise<CashPoint[]> {
 }
 
 export const createOrderBillInHie = async (payload) => {
-    const hieBaseUrl = await getHieBaseUrl();
-    const url = `${hieBaseUrl}/bill-order`;
-    return postJson<{ bill_uuid: string }>(url, payload);
-}
+  const hieBaseUrl = await getHieBaseUrl();
+  const url = `${hieBaseUrl}/bill-order`;
+  return postJson<{ bill_uuid: string }>(url, payload);
+};

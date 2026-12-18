@@ -1,34 +1,24 @@
 import React, { useEffect, useState } from 'react';
-import '@carbon/styles/css/styles.css';
 import styles from './event-alerts.component.scss';
-import { type DetectedIssueBundleEntry, type DetetectedIssesDto, type EventAlertData } from './types/index';
-import { fetchDetectedIssues } from './events-alerts.resource';
+import { type DetectedIssueBundleEntry } from './types/index';
 import EventAlert from './event-alert/event-alert.component';
 import { formatToTitleCase } from '../shared/utils/format-title-case';
 
 
 function EventAlerts() {
-  const [alerts,setAlerts] = useState<EventAlertData[]>([]);
-  const [eventBubdleEntry,setEventBundleEntry]= useState<DetectedIssueBundleEntry[]>([]);
+  const [eventBubdleEntry]= useState<DetectedIssueBundleEntry[]>([]);
 
   useEffect(()=>{
     getDetectedIssues();
   },[]);
 
   async function getDetectedIssues(){
-    const payload = getDetectedIssuesPayload();
     /*
     const resp = await fetchDetectedIssues(payload);
     if(resp){
       setEventBundleEntry(resp);
     }
       */
-  }
-  function getDetectedIssuesPayload(): DetetectedIssesDto{
-    return {
-      startDate: '2026-01-01',
-      endDate: '2026-11-19'
-    }
   }
   function formatEventTitle(eventId: string){
      let eventTitle = '';
@@ -40,6 +30,10 @@ function EventAlerts() {
            eventTitle = `${eventIdArr[1]} ${eventIdArr[0]} :`
      } 
      return formatToTitleCase(eventTitle);
+  }
+
+  if (!eventBubdleEntry?.length) {
+    return null;
   }
 
   return (

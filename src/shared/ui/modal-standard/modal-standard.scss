@@ -1,0 +1,116 @@
+@use '@carbon/layout';
+@use '@openmrs/esm-styleguide/src/vars' as *;
+
+/*
+ * The app's standard look for Carbon modals, matching the shared ConfirmModal:
+ *  - content and form fields use the full width, with the same padding on both sides;
+ *  - Cancel and the action on the right at the small (2rem) size, instead of two large buttons
+ *    splitting the width.
+ *
+ * Put `standardModal` on a <Modal> or <ComposedModal> (className). In a modal opened with
+ * showModal, where the framework draws the frame, put it on the <ModalBody> and <ModalFooter>.
+ */
+
+/* ---------- Content ---------- */
+
+@mixin full-width-content {
+  /* Carbon leaves 20% empty on the right of modal text; use even padding instead */
+  padding-inline: layout.$spacing-05;
+  /* Even spacing: one gap between the popup's parts, instead of Carbon's 3rem under the content */
+  display: flex;
+  flex-direction: column;
+  gap: layout.$spacing-05;
+  margin-block-end: 0;
+  padding-block-end: layout.$spacing-06;
+
+  /* The gap spaces the parts: their own outer margins would double it */
+  > * {
+    margin-block: 0;
+  }
+
+  > p,
+  :global(.cds--modal-content__regular-content) {
+    /* Carbon's rule is language-scoped and outranks a class */
+    padding-inline-end: 0 !important;
+  }
+
+  /* Fields fill the width of whatever holds them */
+  :global(.cds--form-item),
+  :global(.cds--text-input-wrapper),
+  :global(.cds--text-input),
+  :global(.cds--text-area__wrapper),
+  :global(.cds--text-area),
+  :global(.cds--select),
+  :global(.cds--select-input__wrapper),
+  :global(.cds--select-input),
+  :global(.cds--number),
+  :global(.cds--number input[type='number']),
+  :global(.cds--dropdown),
+  :global(.cds--list-box__wrapper),
+  :global(.cds--combo-box),
+  :global(.cds--search) {
+    inline-size: 100%;
+    max-inline-size: none;
+  }
+
+  /* Fields side by side in a row share it (each is 100% wide and shrinks evenly) */
+  :global(.cds--form-item) {
+    min-inline-size: 0;
+  }
+
+  /* The popups' own layout wrappers (not Carbon's parts) used mixed 5-15px gaps and paddings:
+     the same 1rem gap between fields in a column or a row everywhere, and no extra inset on the
+     wrappers around fields, so they line up with the title. */
+  div:not([class*='cds--']) {
+    row-gap: layout.$spacing-05;
+    column-gap: layout.$spacing-05;
+  }
+
+  div:not([class*='cds--']):has(:global(.cds--form-item)) {
+    margin-inline: 0;
+    padding-inline: 0;
+    padding-block: 0;
+  }
+}
+
+.standardModal :global(.cds--modal-content),
+.standardModal:global(.cds--modal-content) {
+  @include full-width-content;
+}
+
+/* A <ModalBody> inside <Modal> is a second content box: let the outer one do the padding. */
+.standardModal :global(.cds--modal-content .cds--modal-content) {
+  padding: 0;
+  margin: 0;
+}
+
+/* ---------- Footer ---------- */
+
+@mixin small-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: layout.$spacing-03;
+  block-size: auto;
+  min-block-size: 0;
+  padding: layout.$spacing-04 layout.$spacing-05;
+  border-block-start: 1px solid $ui-03;
+
+  /* Carbon's footer button is a 4rem bar with a 2rem bottom pad and outranks a plain class
+     (same fix as DetailsModal's footer) */
+  :global(.cds--btn.cds--btn) {
+    flex: 0 0 auto;
+    align-items: center;
+    inline-size: auto;
+    max-inline-size: none;
+    block-size: 2rem !important;
+    min-block-size: 2rem;
+    margin: 0;
+    padding-block: 0 !important;
+    padding-inline: 0.9375rem 3.9375rem;
+  }
+}
+
+.standardModal :global(.cds--modal-footer),
+.standardModal:global(.cds--modal-footer) {
+  @include small-footer;
+}

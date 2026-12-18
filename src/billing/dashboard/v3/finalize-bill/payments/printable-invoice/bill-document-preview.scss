@@ -1,13 +1,76 @@
-.documentModal:global(.cds--modal) {
-  // The OpenMRS modal host uses z-index 9001; previews must be above it.
-  z-index: 9002;
+@use '@carbon/styles/scss/spacing' as *;
+@use '@carbon/styles/scss/type' as *;
 
-  :global(.cds--modal-container) {
-    position: relative;
-    inset: auto;
-    block-size: auto;
-    max-block-size: calc(100vh - 2rem);
-    max-inline-size: calc(100vw - 2rem);
-    margin: 0;
-  }
+/* ---------- Invoice / receipt preview ---------- */
+/* Size, stacking (above the nav bar and the OpenMRS modal host) and padding come from the shared
+   frame's documentPreview. The PDF (or the "preparing" page) fills its body. */
+
+.documentFrame,
+.generating {
+  display: block;
+  flex: 1;
+  inline-size: 100%;
+  min-block-size: 0;
+  border: 1px solid var(--cds-border-subtle-01, #e0e0e0);
+}
+
+.generating {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: $spacing-05;
+  padding: $spacing-06;
+  overflow: hidden;
+  background: var(--cds-layer-02, #f4f4f4);
+}
+
+/* An A4-shaped sheet hinting at the invoice being built */
+.pageSkeleton {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-05;
+  inline-size: min(100%, 34rem);
+  aspect-ratio: 210 / 297;
+  max-block-size: 100%;
+  padding: $spacing-06;
+  background: var(--cds-layer-01, #fff);
+  box-shadow: 0 2px 6px rgb(0 0 0 / 15%);
+}
+
+.pageHeader {
+  display: flex;
+  align-items: center;
+  gap: $spacing-05;
+}
+
+.logo {
+  flex: 0 0 auto;
+  inline-size: 3rem;
+  block-size: 3rem;
+}
+
+.pageHeaderText {
+  flex: 1;
+}
+
+.pageTable {
+  padding-block: $spacing-04;
+  border-block: 1px solid var(--cds-border-subtle-01, #e0e0e0);
+}
+
+.pageTotal {
+  align-self: flex-end;
+}
+
+.documentError {
+  padding: $spacing-05;
+}
+
+/* Rendered off screen only so the PDF can be drawn from it */
+.offscreen {
+  position: fixed;
+  inset-inline-start: -10000px;
+  inset-block-start: 0;
+  inline-size: 210mm;
+  pointer-events: none;
 }

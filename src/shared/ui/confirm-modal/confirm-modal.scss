@@ -1,0 +1,60 @@
+@use '@carbon/layout';
+@use '@carbon/type';
+@use '@openmrs/esm-styleguide/src/vars' as *;
+
+/* Opens below the nav bar rather than centred */
+.modal:global(.cds--modal) {
+  align-items: flex-start;
+}
+
+.container {
+  inline-size: min(34rem, 94vw);
+  max-block-size: calc(100vh - 6rem);
+  margin-block-start: 4.5rem; /* 3rem nav bar + a gap */
+}
+
+.container.containerMd {
+  inline-size: min(42rem, 94vw);
+}
+
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: layout.$spacing-05;
+  margin-block-end: 0;
+  padding-block-end: layout.$spacing-05;
+  padding-inline-end: layout.$spacing-05;
+}
+
+/* Content that brings its own ModalHeader/ModalBody (the claims consent extension) sits
+   inside this body: let it flow, and drop its header and close X, since the host shows a
+   section title. */
+.body :global(.cds--modal-content) {
+  max-block-size: none;
+  overflow: visible;
+  margin: 0;
+  padding: 0;
+}
+
+.body :global(.cds--modal-header) {
+  display: none;
+}
+
+.footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: layout.$spacing-03;
+  padding: layout.$spacing-04 layout.$spacing-05;
+  border-top: 1px solid $ui-03;
+}
+
+/* Spinner + text at the button's normal height */
+.busyButton:global(.cds--btn) {
+  align-items: center;
+  padding-block: 0;
+  padding-inline-end: layout.$spacing-05;
+
+  :global(.cds--inline-loading) {
+    min-block-size: auto;
+  }
+}

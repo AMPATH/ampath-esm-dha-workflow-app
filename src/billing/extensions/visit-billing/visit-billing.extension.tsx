@@ -15,10 +15,9 @@ import {
   type BillableService,
   type CreateBillDto,
 } from '../../../shared/types';
-import { PaymentDetail, VisitAttribute, type QueueEntryDto, type ServiceQueue } from '../../../registry/types';
+import { PaymentDetail, VisitAttribute } from '../../../registry/types';
 import { PatientCategories } from '../../../shared/constants/patient-category';
-import { QUEUE_PRIORITIES_UUIDS, QUEUE_STATUS_UUIDS } from '../../../shared/constants/concepts';
-import { showSnackbar, useConfig, usePatient, useSession, useVisit, type Visit } from '@openmrs/esm-framework';
+import { showSnackbar, useConfig, usePatient, useSession, useVisit } from '@openmrs/esm-framework';
 import { PatientTypes } from '../../../shared/constants/patient-type';
 
 interface VisitBillingFormProps {
@@ -37,13 +36,11 @@ const VisitBillingForm: React.FC<VisitBillingFormProps> = ({ patientUuid, setExt
   const [selectedInsurancePolicy, setSelectedInsurancePolicy] = useState<string>('');
   const [servicePrices, setServicePrices] = useState<ServicePrice[]>([]);
   const [selectedCashPoint, setSelectedCashPoint] = useState<CashPoint>(null);
-  const [selectedPriority, setSelectedPriority] = useState<string>('');
+  const [, setSelectedPriority] = useState<string>('');
   const [selectedPatientCategory, setSelectedPatientCategory] = useState<string>('');
-  const [selectedServiceQueue, setSelectedServiceQueue] = useState<string>();
-  const [serviceQueues, setServiceQueues] = useState<ServiceQueue[]>();
   const [cashPoints, setCashPoints] = useState<CashPoint[]>([]);
-  const [billableServices, setBillableServices] = useState<BillableService[]>([]);
-  const { currentVisit, activeVisit } = useVisit(patientUuid);
+  const [, setBillableServices] = useState<BillableService[]>([]);
+  const { activeVisit } = useVisit(patientUuid);
   const session = useSession();
   const locationUuid = session.sessionLocation.uuid;
   const facilityCashPoints = useMemo(() => getfacilityCashpoints(), [cashPoints, locationUuid]);
@@ -300,31 +297,6 @@ const VisitBillingForm: React.FC<VisitBillingFormProps> = ({ patientUuid, setExt
       console.log({ error });
     }
   }
-
-  const generateAddToTriageDto = (newVisit: Visit): QueueEntryDto => {
-    const payload: QueueEntryDto = {
-      visit: {
-        uuid: newVisit.uuid,
-      },
-      queueEntry: {
-        status: {
-          uuid: QUEUE_STATUS_UUIDS.WAITING_UUID,
-        },
-        priority: {
-          uuid: selectedPriority ?? QUEUE_PRIORITIES_UUIDS.NORMAL_PRIORITY_UUID,
-        },
-        queue: {
-          uuid: selectedServiceQueue,
-        },
-        patient: {
-          uuid: patientUuid,
-        },
-        startedAt: newVisit.startDatetime,
-        sortWeight: 0,
-      },
-    };
-    return payload;
-  };
 
   function generateCreateBillDto(): CreateBillDto {
     const payload: CreateBillDto = {

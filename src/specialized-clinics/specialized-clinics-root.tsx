@@ -11,7 +11,7 @@ const SpecializedClinicsRoot: React.FC = () => {
   return (
     <BrowserRouter basename={`${window.spaBase}/home/specialized-clinics`}>
       <Routes>
-        <Route path="/renal" element={<RenalQueues/>} />
+        <Route path="/renal" element={<RenalQueues />} />
         <Route path="/oncology" element={<OncologyQueues />} />
         <Route path="/dental" element={<DentalQueues />} />
         <Route path="/diagnostic-and-imaging" element={<DiagnosticAndImagingQueues />} />

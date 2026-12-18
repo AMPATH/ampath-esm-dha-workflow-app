@@ -1,32 +1,354 @@
-.regListLayout{
-    display: flex;
-    flex-direction: column;
-    width: 100%;
-    row-gap: 5px;
-    background-color: #FFF;
-    padding: 10px 10px;
+@use '../../shared/styles/brand' as brand;
+@use '@carbon/layout';
+@use '@carbon/type';
+@use '@carbon/colors';
+@use '@openmrs/esm-styleguide/src/vars' as *;
+
+/* ---------- Section: shared OverviewCard, spaced below the Search client card ---------- */
+.overview {
+  /* 16px, the same gap as between the header and the search card (and on the Dashboard) */
+  margin-top: layout.$spacing-05;
 }
-.regListFiltersSection{
+
+/* ---------- Filter bar: date range · search ---------- */
+$field-height: 2.5rem;
+
+/* Date range: two separate fields, each with its label inside — [From 14/12/2026] [To 14/12/2026 📅] */
+.datePicker {
+  /* Carbon's form item grows to fill the row; keep it its own size so it stays on the right */
+  &:global(.cds--form-item) {
+    flex: 0 1 auto;
+  }
+
+  :global(.cds--date-picker) {
     display: flex;
-    flex-direction: row;
-    justify-content: flex-end;
-    width: 60%;
-    padding: 5px 5px;
-}
-.filterInput{
-    display: flex;
-    flex-direction: column;
-    width: 45%;
-}
-.regListHeaderSection{
-    display: flex;
-    flex-direction: row;
-    width: 100%;
-}
-.regListHeaderTitle{
-    display: flex;
-    flex-direction: column;
-    width: 40%;
     align-items: center;
-    justify-content: center;
+    column-gap: layout.$spacing-03;
+  }
+
+  :global(.cds--date-picker-container) {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    column-gap: layout.$spacing-03;
+    width: auto !important;
+    min-width: 0;
+    height: $field-height;
+    margin: 0 !important;
+    padding: 0 layout.$spacing-04;
+    border: 1px solid $ui-03;
+    border-radius: 6px;
+    background-color: $ui-02;
+    transition: border-color 120ms;
+
+    &:focus-within {
+      border-color: brand.$brand;
+      box-shadow: 0 0 0 1px brand.$brand;
+    }
+  }
+
+  /* The label sits inside the field, as a quiet prefix */
+  :global(.cds--label) {
+    @include type.type-style('label-01');
+    margin: 0 !important;
+    color: $text-02;
+    white-space: nowrap;
+  }
+
+  :global(.cds--date-picker-input__wrapper) {
+    position: relative;
+    width: auto !important;
+    min-width: 0;
+  }
+
+  :global(.cds--date-picker__input) {
+    @include type.type-style('body-compact-01');
+    width: 6.75rem !important; /* "dd/mm/yyyy" + calendar icon, with headroom — never clips */
+    min-width: 0 !important;
+    height: calc(#{$field-height} - 2px) !important;
+    padding: 0 1.5rem 0 0 !important;
+    border: 0 !important;
+    background: transparent !important;
+    color: $ui-05;
+    cursor: pointer;
+
+    &:focus {
+      outline: none !important;
+    }
+  }
+
+  :global(.cds--date-picker__icon) {
+    right: 0 !important;
+    left: auto !important;
+    fill: $text-02;
+    pointer-events: none;
+  }
+}
+
+/* Search: rounded and bordered to match the date box */
+.search {
+  width: 15rem;
+
+  :global(.cds--search-input) {
+    height: $field-height;
+    border: 1px solid $ui-03;
+    border-radius: 6px;
+    background-color: $ui-02;
+
+    &:focus {
+      outline: none;
+      border-color: brand.$brand;
+      box-shadow: 0 0 0 1px brand.$brand;
+    }
+  }
+
+  :global(.cds--search-close) {
+    height: calc(#{$field-height} - 2px);
+    top: 1px;
+    right: 1px;
+    border-radius: 0 6px 6px 0;
+
+    &::before {
+      display: none;
+    }
+  }
+}
+
+/* ---------- Trend strip: registrations by hour / day ---------- */
+.trend {
+  display: flex;
+  flex-direction: column;
+  row-gap: layout.$spacing-02;
+  min-width: 0;
+  margin: 0;
+}
+
+.trendCaption,
+.trendAxis {
+  @include type.type-style('label-01');
+  display: flex;
+  justify-content: space-between;
+  color: $text-02;
+
+  strong {
+    color: $ui-05;
+  }
+}
+
+.trendAxis {
+  font-size: 0.6875rem;
+}
+
+.trendBars {
+  display: flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 3rem;
+  padding-bottom: 1px;
+  border-bottom: 1px solid $ui-03;
+}
+
+.trendBar {
+  flex: 1 1 0;
+  min-width: 2px;
+  border-radius: 2px 2px 0 0;
+  background-color: brand.$brand-tint-25;
+  transition: height 200ms ease-out;
+}
+
+.trendPeak {
+  background-color: brand.$brand;
+}
+
+/* ---------- Registered tile · key summaries ---------- */
+.tiles {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr);
+  gap: layout.$spacing-05;
+  align-items: stretch;
+}
+
+/* Square corners, like the rest of the page */
+.tiles .registeredTile {
+  border-radius: 0;
+}
+
+.messageTile {
+  display: flex;
+  align-items: center;
+  column-gap: layout.$spacing-04;
+  padding: layout.$spacing-05;
+  border: 1px dashed $ui-03;
+  border-radius: 0;
+  background-color: $ui-01;
+}
+
+/* Small pill: ↑ 12 more than yesterday */
+.delta {
+  @include type.type-style('label-01');
+  display: inline-flex;
+  align-items: center;
+  column-gap: 2px;
+  padding: 1px layout.$spacing-03;
+  border-radius: 100px;
+  background-color: $ui-01;
+  color: $text-02;
+  white-space: nowrap;
+}
+
+.deltaUp {
+  background-color: colors.$green-10;
+  color: colors.$green-70;
+
+  svg {
+    fill: colors.$green-70;
+  }
+}
+
+.deltaDown {
+  background-color: colors.$orange-10;
+  color: colors.$orange-70;
+
+  svg {
+    fill: colors.$orange-70;
+  }
+}
+
+/* ---------- Side drawer (registered-patients.workspace) ---------- */
+.workspaceLayout {
+  display: flex;
+  flex-direction: column;
+  padding: layout.$spacing-05;
+}
+
+.workspaceSummary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: layout.$spacing-04;
+  padding: 0 layout.$spacing-05;
+}
+
+/* ---------- Registered patients table ---------- */
+.listSection {
+  display: flex;
+  flex-direction: column;
+  row-gap: layout.$spacing-04;
+  padding: layout.$spacing-04 layout.$spacing-05 0;
+}
+
+.listToolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: layout.$spacing-04;
+}
+
+.listCount {
+  @include type.type-style('body-01');
+  margin: 0;
+  color: $text-02;
+
+  strong {
+    color: $ui-05;
+  }
+}
+
+/* ---------- Table ---------- */
+.tableContainer {
+  min-width: 0;
+  overflow-x: auto;
+  border: 1px solid $ui-03;
+
+  :global(.cds--data-table) th,
+  :global(.cds--data-table) td {
+    vertical-align: middle;
+  }
+}
+
+.indexCol {
+  width: 4rem;
+  color: $text-02;
+  white-space: nowrap;
+}
+
+.numCol {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.muted {
+  color: $text-02;
+  white-space: nowrap;
+}
+
+.identifiers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: layout.$spacing-02;
+}
+
+.identifier {
+  @include type.type-style('code-01');
+  padding: 0 layout.$spacing-02;
+  border-radius: 2px;
+  background-color: $ui-01;
+  border: 1px solid $ui-03;
+  color: $ui-05;
+  white-space: nowrap;
+}
+
+.pagination {
+  margin-top: calc(-1 * #{layout.$spacing-04});
+  border: 1px solid $ui-03;
+  border-top: 0;
+}
+
+.emptyCell {
+  padding: layout.$spacing-07 !important;
+  text-align: center;
+  color: $text-02;
+}
+
+/* ---------- Empty / error message ---------- */
+.emptyIcon {
+  flex-shrink: 0;
+  color: $text-02;
+}
+
+.errorIcon {
+  flex-shrink: 0;
+  color: colors.$red-60;
+}
+
+.messageTitle {
+  @include type.type-style('heading-compact-01');
+  margin: 0 0 layout.$spacing-02;
+  color: $ui-05;
+}
+
+.messageText {
+  @include type.type-style('body-01');
+  margin: 0;
+  color: $text-02;
+}
+
+/* ---------- Smaller screens ---------- */
+@media (max-width: 66rem) {
+  .tiles {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 42rem) {
+
+  .search {
+    width: 100%;
+  }
+}
+
+.cellSkeleton {
+  margin: 0 !important;
 }

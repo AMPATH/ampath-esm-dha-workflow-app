@@ -14,7 +14,8 @@ export const MetricsCard: React.FC<MetricsCardProps> = ({ children }) => {
     <Layer
       className={classNames({
         cardWithChildren: children,
-      })}>
+      })}
+    >
       <Tile className={styles.tileContainer}>{children}</Tile>
     </Layer>
   );
@@ -72,13 +73,15 @@ export const MetricsCardItem: React.FC<MetricsCardItemProps> = ({ label, value, 
       className={classNames(styles.metricItem, {
         [styles.smallItem]: small,
         [styles.mainItem]: !small,
-      })}>
+      })}
+    >
       <span className={styles.metricLabel}>{label}</span>
       <p
         className={classNames(styles.metricValue, {
           [styles.red]: color === 'red',
           [styles.smallValue]: small,
-        })}>
+        })}
+      >
         {value}
       </p>
     </div>

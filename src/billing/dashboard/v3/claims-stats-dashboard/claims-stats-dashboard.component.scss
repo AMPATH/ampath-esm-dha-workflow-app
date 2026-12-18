@@ -1,16 +1,36 @@
-.claimStatsLayout{
-    display: flex;
-    flex-direction: column;
-    width: 100%;
+@use '@carbon/layout';
+@use '@carbon/type';
+@use '@openmrs/esm-styleguide/src/vars' as *;
+
+/* Main tile · key summaries, the same layout as the Dashboard's "Today at your facility" */
+.tiles {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr);
+  gap: layout.$spacing-05;
+  align-items: stretch;
 }
-.summaryRow{
-    display: flex;
-    flex-direction: row;
-    width: 100%;
-    column-gap: 5px;
+
+/* Slimmer than the default section card: less space above the title and between rows */
+section.card {
+  padding-block: layout.$spacing-05;
+  row-gap: layout.$spacing-04;
 }
-.claimStatsHeader{
-    justify-content: center;
-    text-align: center;
-    margin-bottom: 15px;
+
+/* Square corners, like the rest of the page; compact so it matches the two-line panel */
+.tiles .mainTile {
+  min-height: 0;
+  padding: layout.$spacing-04 layout.$spacing-05;
+  border-radius: 0;
+}
+
+.mainValue {
+  @include type.type-style('body-compact-01');
+  color: $text-02;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 66rem) {
+  .tiles {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }

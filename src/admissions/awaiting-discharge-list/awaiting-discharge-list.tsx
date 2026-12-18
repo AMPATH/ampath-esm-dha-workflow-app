@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   Link,
   OverflowMenu,
@@ -11,31 +11,25 @@ import {
   TableRow,
   Tag,
 } from '@carbon/react';
-import {
-  type BillStatus,
-  type FacilityEncounterBill,
-  type BedLayout,
-  type AwaitingDischargePatientList,
-} from '../types';
+import { type BillStatus, type FacilityEncounterBill, type AwaitingDischargePatientList } from '../types';
 import DischargeModal from '../modal/discharge/discharge-patient.modal';
-import { fetchPatientsAwaitingDischarge } from '../admissions.resource';
-import { type FacilityBill } from '../../billing/dashboard/v3/types';
-import AddBillItemsModal from '../modal/add-bill-items/add-bill-items.modal';
+import EmptyState from '../../shared/ui/empty-state/empty-state.component';
+import { Hospital } from '@carbon/react/icons';
+import Paginated from '../../shared/ui/paginated/paginated.component';
+import { openDischargeSummary } from '../ward-discharge/open-discharge-summary';
+import { launchWorkspace2 } from '@openmrs/esm-framework';
 
 interface AwaitingDischargeListProps {
-  locationUuid: string;
+  /** Loaded by the dashboard across the login location and its wards, so the tab count and the Admitted tab agree. */
+  patients: AwaitingDischargePatientList[];
   facilityBills: FacilityEncounterBill[];
   refresh: () => void;
 }
 
-const AwaitingDischargeList: React.FC<AwaitingDischargeListProps> = ({ locationUuid, facilityBills, refresh }) => {
+const AwaitingDischargeList: React.FC<AwaitingDischargeListProps> = ({ patients, facilityBills, refresh }) => {
   const [showDischargeModal, setShowDischargeModal] = useState<boolean>(false);
   const [selectedDischargePatient, setSelectedDischargePatient] = useState<AwaitingDischargePatientList & {}>();
-  const [awaitingDischargePatientList, setAwaitingDischargePatientList] = useState<AwaitingDischargePatientList[]>([]);
-  const [showAddBillItemsModal, setShowBillItemsModal] = useState<boolean>(false);
-  useEffect(() => {
-    getPatientsAwaitingDischarge();
-  }, []);
+  const awaitingDischargePatientList = patients;
   const rows = useMemo(() => {
     return awaitingDischargePatientList?.map((p) => {
       return {
@@ -45,9 +39,6 @@ const AwaitingDischargeList: React.FC<AwaitingDischargeListProps> = ({ locationU
       };
     });
   }, [awaitingDischargePatientList, facilityBills]);
-  if (!locationUuid) {
-    return <>No data to display</>;
-  }
   const handleDischargeRequest = (dischargePatient: AwaitingDischargePatientList) => {
     setSelectedDischargePatient(dischargePatient);
     setShowDischargeModal(true);
@@ -56,6 +47,7 @@ const AwaitingDischargeList: React.FC<AwaitingDischargeListProps> = ({ locationU
     setShowDischargeModal(false);
   };
   const handleSuccessfullDischarge = () => {
+    setShowDischargeModal(false);
     refresh();
   };
   function getBillStatus(billStatus: string): BillStatus {
@@ -71,98 +63,116 @@ const AwaitingDischargeList: React.FC<AwaitingDischargeListProps> = ({ locationU
   }
 
   if (!rows.length) {
-    return <>No Data</>;
+    return (
+      <EmptyState
+        icon={<Hospital size={20} />}
+        title="No patients awaiting discharge"
+        text="Patients appear here once a discharge has been started for them."
+      />
+    );
   }
 
-  async function getPatientsAwaitingDischarge() {
-    const resp = await fetchPatientsAwaitingDischarge(locationUuid);
-    if (resp) {
-      setAwaitingDischargePatientList(resp);
-    }
-  }
 
-  function handleAddBillItems(data: any) {
-    setSelectedDischargePatient(data);
-    setShowBillItemsModal(true);
-  }
-  function handleSuccessFullAddBillItems() {
-    setShowBillItemsModal(false);
-  }
-  function handleAddBillItemsClose() {
-    setShowBillItemsModal(false);
+  function handleAddBillItems(patient: AwaitingDischargePatientList) {
+    void launchWorkspace2(
+      'admissions-add-charge-items',
+      {
+        patientUuid: patient.person_uuid,
+        patientName: patient.patient_name,
+        locationDisplay: patient.location,
+        onSaved: refresh,
+      },
+      { patientUuid: patient.person_uuid },
+    );
   }
 
   return (
     <>
-      <Table>
-        <TableHead>
-          <TableRow>
-            <TableHeader>No</TableHeader>
-            <TableHeader>Bed No</TableHeader>
-            <TableHeader>Patient Name</TableHeader>
-            <TableHeader>Gender</TableHeader>
-            <TableHeader>Age</TableHeader>
-            <TableHeader>Identifier</TableHeader>
-            <TableHeader>Bill Status</TableHeader>
-            <TableHeader>Location</TableHeader>
-            <TableHeader>Action</TableHeader>
-          </TableRow>
-        </TableHead>
-        <TableBody>
-          {rows.map((row, index) => (
-            <TableRow key={row.bed_id}>
-              <TableCell>{index + 1}</TableCell>
-              <TableCell></TableCell>
-              <TableCell>
-                {row.person_uuid ? (
-                  <Link href={`${window.spaBase}/patient/${row.person_uuid}/chart/`}>{row.patient_name}</Link>
-                ) : (
-                  row.patient_name
-                )}
-              </TableCell>
-              <TableCell></TableCell>
-              <TableCell></TableCell>
-              <TableCell>
-                {row.cr_id} {row.national_id}
-              </TableCell>
-              <TableCell>
-                <BillStatusTag status={row.billStatus} />
-              </TableCell>
-              <TableCell>{row.location}</TableCell>
-              <TableCell>
-                <>
-                  {row.billStatus === 'PAID' ? (
-                    <OverflowMenu aria-label="overflow-menu">
-                      <OverflowMenuItem itemText="Discharge" onClick={() => handleDischargeRequest(row as any)} />
-                    </OverflowMenu>
-                  ) : (
+      <Paginated items={rows}>
+        {(pageRows, offset) => (
+          <Table>
+            <TableHead>
+              <TableRow>
+                <TableHeader>No</TableHeader>
+                <TableHeader>Bed No</TableHeader>
+                <TableHeader>Patient Name</TableHeader>
+                <TableHeader>Gender</TableHeader>
+                <TableHeader>Age</TableHeader>
+                <TableHeader>Identifier</TableHeader>
+                <TableHeader>Bill Status</TableHeader>
+                <TableHeader>Location</TableHeader>
+                <TableHeader>Action</TableHeader>
+              </TableRow>
+            </TableHead>
+            <TableBody>
+              {pageRows.map((row, index) => (
+                <TableRow key={row.bed_id}>
+                  <TableCell>{offset + index + 1}</TableCell>
+                  <TableCell></TableCell>
+                  <TableCell>
+                    {row.person_uuid ? (
+                      <Link href={`${window.spaBase}/patient/${row.person_uuid}/chart/`}>{row.patient_name}</Link>
+                    ) : (
+                      row.patient_name
+                    )}
+                  </TableCell>
+                  <TableCell></TableCell>
+                  <TableCell></TableCell>
+                  <TableCell>
+                    {row.cr_id} {row.national_id}
+                  </TableCell>
+                  <TableCell>
+                    <BillStatusTag status={row.billStatus} />
+                  </TableCell>
+                  <TableCell>{row.location}</TableCell>
+                  <TableCell>
                     <>
-                      <OverflowMenu aria-label="overflow-menu">
-                        <OverflowMenuItem itemText="Discharge" onClick={() => handleDischargeRequest(row as any)} />
-                        <OverflowMenuItem itemText="Add Bill Items" onClick={() => handleAddBillItems(row as any)} />
-                      </OverflowMenu>
+                      {row.billStatus === 'PAID' ? (
+                        <OverflowMenu
+                          aria-label="Patient actions"
+                          iconDescription="Patient actions"
+                          size="sm"
+                          flipped
+                          direction="top"
+                          menuOptionsClass="admissions-action-menu"
+                        >
+                          <OverflowMenuItem
+                            itemText="View discharge summary"
+                            onClick={() => openDischargeSummary({ patientUuid: row.person_uuid })}
+                          />
+                          <OverflowMenuItem itemText="Discharge" onClick={() => handleDischargeRequest(row as any)} />
+                        </OverflowMenu>
+                      ) : (
+                        <>
+                          <OverflowMenu
+                            aria-label="Patient actions"
+                            iconDescription="Patient actions"
+                            size="sm"
+                            flipped
+                            direction="top"
+                            menuOptionsClass="admissions-action-menu"
+                          >
+                            <OverflowMenuItem
+                            itemText="View discharge summary"
+                            onClick={() => openDischargeSummary({ patientUuid: row.person_uuid })}
+                          />
+                          <OverflowMenuItem itemText="Discharge" onClick={() => handleDischargeRequest(row as any)} />
+                            <OverflowMenuItem
+                              itemText="Add Bill Items"
+                              onClick={() => handleAddBillItems(row)}
+                            />
+                          </OverflowMenu>
+                        </>
+                      )}
                     </>
-                  )}
-                </>
-              </TableCell>
-            </TableRow>
-          ))}
-        </TableBody>
-      </Table>
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        )}
+      </Paginated>
 
-      {showAddBillItemsModal && selectedDischargePatient ? (
-        <>
-          <AddBillItemsModal
-            crId={selectedDischargePatient.cr_id ?? ''}
-            patientUuid={selectedDischargePatient.person_uuid}
-            onModalClose={handleAddBillItemsClose}
-            onAddBillItems={handleSuccessFullAddBillItems}
-            open={showAddBillItemsModal}
-          />
-        </>
-      ) : (
-        <></>
-      )}
       {showDischargeModal && selectedDischargePatient ? (
         <>
           <DischargeModal

@@ -1,35 +1,23 @@
+import { ServiceQueuesPictogram } from '@openmrs/esm-framework';
 import React from 'react';
 import styles from './psychiatry-queues.component.scss';
-import { Tab, TabList, TabPanel, TabPanels, Tabs } from '@carbon/react';
 import FacilityAndWorkerSlot from '../../shared/ui/facility-worker-slot/facility-worker.component-slot.component';
+import ServiceTabs from '../../shared/ui/service-tabs/service-tabs.component';
 import PsychiatryTriage from './queues/triage/psychiatry-triage';
 import PsychiatryConsultation from './queues/consultation/psychiatry-consultation';
-interface PsychiatryQueuesProps {}
-const PsychiatryQueues: React.FC<PsychiatryQueuesProps> = () => {
+
+/** Same layout as MCH: header, then Triage · Consultation service tabs with a Triage-style queue in each. */
+const PsychiatryQueues: React.FC = () => {
   return (
     <div className={styles.psychiatryLayout}>
-      <div className={styles.hwrSection}>
-            <FacilityAndWorkerSlot />
-      </div>
-      <div className={styles.psychiatryHeader}>
-        <h4>Psychiatry</h4>
-      </div>
-      <div className={styles.psychiatryContent}>
-        <Tabs>
-          <TabList contained>
-            <Tab>Triage</Tab>
-            <Tab>Consultation</Tab>
-          </TabList>
-          <TabPanels>
-            <TabPanel>
-              <PsychiatryTriage />
-            </TabPanel>
-             <TabPanel>
-              <PsychiatryConsultation />
-            </TabPanel>
-          </TabPanels>
-        </Tabs>
-      </div>
+      <FacilityAndWorkerSlot title="Psychiatry" illustration={<ServiceQueuesPictogram />} />
+      <ServiceTabs
+        ariaLabel="Psychiatry services"
+        tabs={[
+          { label: 'Triage', render: () => <PsychiatryTriage /> },
+          { label: 'Consultation', render: () => <PsychiatryConsultation /> },
+        ]}
+      />
     </div>
   );
 };

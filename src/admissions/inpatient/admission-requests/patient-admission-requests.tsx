@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { DataTable, Table, TableHead, TableRow, TableHeader, TableBody, TableCell, Button } from '@carbon/react';
+import { Table, TableHead, TableRow, TableHeader, TableBody, TableCell, Button } from '@carbon/react';
 import { fetchPatientEncountersByType } from '../../../shared/services/encounters.resource';
 import { formatDate, parseDate } from '@openmrs/esm-framework';
 import styles from './patient-admission-requests.scss';
@@ -51,10 +51,10 @@ const PatientAdmisssionRequests: React.FC<PatientAdmisssionRequestsProps> = ({ p
                   return (
                     <TableRow>
                       <TableCell>{index + 1}</TableCell>
-                      <TableCell>{encounter.form.display}</TableCell>
+                      <TableCell>{encounter.form?.display ?? '-'}</TableCell>
                       <TableCell>{encounter.display}</TableCell>
                       <TableCell>{formatDate(parseDate(encounter.encounterDatetime))}</TableCell>
-                      <TableCell>{encounter.location.display}</TableCell>
+                      <TableCell>{encounter.location?.display ?? '-'}</TableCell>
                     </TableRow>
                   );
                 })

@@ -29,9 +29,9 @@ const PreauthorizationsTab: React.FC<PreauthorizationsTabProps> = ({ locationUui
   }, [subTab]);
 
   return (
-    <div className={styles.panel}>
+    <div className={styles.plainPanel}>
       <Tabs selectedIndex={subTab} onChange={({ selectedIndex }) => setSubTab(selectedIndex)}>
-        <TabList aria-label="Preauthorization views" scrollDebounceWait={200}>
+        <TabList contained aria-label="Preauthorization views" scrollDebounceWait={200} className={styles.subTabs}>
           <Tab>Needs raise</Tab>
           <Tab>Elective requests</Tab>
           <Tab>Status</Tab>

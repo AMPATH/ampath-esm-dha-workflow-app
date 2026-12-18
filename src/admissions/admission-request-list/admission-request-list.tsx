@@ -17,7 +17,7 @@ import {
   type LocationAttribute,
 } from '../types';
 import AdmitPatientModal from '../modal/admit-patient/admit-patient.modal';
-import { formatDate, launchWorkspace2, showSnackbar, useSession, type Visit } from '@openmrs/esm-framework';
+import { formatDate, launchWorkspace2, Location, showSnackbar, useSession, type Visit } from '@openmrs/esm-framework';
 import CancelAdmissionRequestModal from '../modal/cancel-admission-request/cancel-admission-request';
 import { fetchLocationDetails } from '../admissions.resource';
 import { createVisit } from '../../resources/visit.resource';
@@ -26,23 +26,26 @@ import { VisitTypeUuids } from '../../shared/constants/visit-types';
 import { SEND_TO_QUEUE_WORKSPACE } from '../../registry/modal/send-to-triage/send-to-queue.modal';
 import { type PaymentMode } from '../../shared/types';
 import { fetchPaymentModes } from '../../shared/services/billing.resource';
+import EmptyState from '../../shared/ui/empty-state/empty-state.component';
+import { Hospital } from '@carbon/react/icons';
+import Paginated from '../../shared/ui/paginated/paginated.component';
 
 interface AdmissionListProps {
   admissionRequests: FacilityAdmissionRequest[];
   bedLayouts: BedLayout[];
   refresh: () => void;
+  ward: Location;
 }
 
-const AdmissionsRequestList: React.FC<AdmissionListProps> = ({ admissionRequests, bedLayouts, refresh }) => {
+const AdmissionsRequestList: React.FC<AdmissionListProps> = ({ admissionRequests, bedLayouts, refresh, ward }) => {
   const [selectedAdmissionRequest, setSelectedAdmissionRequest] = useState<FacilityAdmissionRequest>();
   const [showAdmitModal, setShowAdmitModal] = useState<boolean>(false);
   const [showCancelAdmissionModal, setShowCancelAdmissionModal] = useState<boolean>(false);
   const [startClaimVisit, setStartClaimVisit] = useState<boolean>(false);
-  const [admissionInpatientVisit, setAdmissionInpatientVisit] = useState<Visit>();
+  const [, setAdmissionInpatientVisit] = useState<Visit>();
   // const [selectedPaymentMode, setSelectedPaymentMode] = useState<PaymentMode>();
   const [paymentModes, setPaymentModes] = useState<PaymentMode[]>([]);
-  const session = useSession();
-  const locationUuid = session.sessionLocation?.uuid ?? '';
+  const locationUuid = ward.uuid ?? '';
   const selectedPaymentMode = useMemo(() => {
     return paymentModes.find((p) => {
       return p.name === 'SHA';
@@ -55,7 +58,13 @@ const AdmissionsRequestList: React.FC<AdmissionListProps> = ({ admissionRequests
     getPaymentMethods();
   }, [locationUuid]);
   if (!admissionRequests || admissionRequests.length === 0) {
-    return <>No Data</>;
+    return (
+      <EmptyState
+        icon={<Hospital size={20} />}
+        title="No admission requests"
+        text="Patients appear here when a clinician asks to admit them at this facility."
+      />
+    );
   }
   async function getPaymentMethods() {
     const methods = await fetchPaymentModes();
@@ -190,46 +199,59 @@ const AdmissionsRequestList: React.FC<AdmissionListProps> = ({ admissionRequests
   };
   return (
     <>
-      <Table>
-        <TableHead>
-          <TableRow>
-            <TableHeader>No</TableHeader>
-            <TableHeader>Date</TableHeader>
-            <TableHeader>Name</TableHeader>
-            <TableHeader>Visit Type</TableHeader>
-            <TableHeader>Identifiers</TableHeader>
-            <TableHeader>Gender</TableHeader>
-            <TableHeader>Age</TableHeader>
-            <TableHeader>Action</TableHeader>
-          </TableRow>
-        </TableHead>
-
-        <TableBody>
-          {admissionRequests &&
-            admissionRequests.map((val, index) => (
-              <TableRow key={val.patient_uuid ?? index}>
-                <TableCell>{index + 1}</TableCell>
-                <TableCell>{formatDate(new Date(val.admission_request_date))}</TableCell>
-                <TableCell>{val.patient_name}</TableCell>
-                <TableCell>{val.visit_type}</TableCell>
-                <TableCell>{val.identifiers}</TableCell>
-                <TableCell>{val.gender}</TableCell>
-                <TableCell>{val.age}</TableCell>
-                <TableCell>
-                  <>
-                    <OverflowMenu aria-label="overflow-menu">
-                      <OverflowMenuItem itemText="Cancel" onClick={() => handleCancelRequest(val)} />
-                        {
-                           startClaimVisit &&  <OverflowMenuItem itemText="Start Claim and Admit" onClick={() => handleStartClaimAndAdmit(val)} />
-                        }
-                      <OverflowMenuItem itemText="Admit" onClick={() => handleAdmitPatient(val)} />
-                    </OverflowMenu>
-                  </>
-                </TableCell>
+      <Paginated items={admissionRequests}>
+        {(pageRows, offset) => (
+          <Table>
+            <TableHead>
+              <TableRow>
+                <TableHeader>No</TableHeader>
+                <TableHeader>Date</TableHeader>
+                <TableHeader>Name</TableHeader>
+                <TableHeader>Visit Type</TableHeader>
+                <TableHeader>Identifiers</TableHeader>
+                <TableHeader>Gender</TableHeader>
+                <TableHeader>Age</TableHeader>
+                <TableHeader>Action</TableHeader>
               </TableRow>
-            ))}
-        </TableBody>
-      </Table>
+            </TableHead>
+
+            <TableBody>
+              {pageRows.map((val, index) => (
+                <TableRow key={val.patient_uuid ?? index}>
+                  <TableCell>{offset + index + 1}</TableCell>
+                  <TableCell>{formatDate(new Date(val.admission_request_date))}</TableCell>
+                  <TableCell>{val.patient_name}</TableCell>
+                  <TableCell>{val.visit_type}</TableCell>
+                  <TableCell>{val.identifiers}</TableCell>
+                  <TableCell>{val.gender}</TableCell>
+                  <TableCell>{val.age}</TableCell>
+                  <TableCell>
+                    <>
+                      <OverflowMenu
+                        aria-label="Patient actions"
+                        iconDescription="Patient actions"
+                        size="sm"
+                        flipped
+                        direction="top"
+                        menuOptionsClass="admissions-action-menu"
+                      >
+                        <OverflowMenuItem itemText="Cancel" onClick={() => handleCancelRequest(val)} />
+                        {startClaimVisit && (
+                          <OverflowMenuItem
+                            itemText="Start Claim and Admit"
+                            onClick={() => handleStartClaimAndAdmit(val)}
+                          />
+                        )}
+                        <OverflowMenuItem itemText="Admit" onClick={() => handleAdmitPatient(val)} />
+                      </OverflowMenu>
+                    </>
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        )}
+      </Paginated>
       {showAdmitModal && selectedAdmissionRequest ? (
         <>
           <AdmitPatientModal
@@ -255,7 +277,6 @@ const AdmissionsRequestList: React.FC<AdmissionListProps> = ({ admissionRequests
       ) : (
         <></>
       )}
-
     </>
   );
 };

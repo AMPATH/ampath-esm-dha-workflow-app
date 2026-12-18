@@ -1,52 +1,22 @@
+@use '../shared/styles/brand';
+@use '../shared/styles/page-layout' as page;
 @use '@carbon/layout';
-@use '@carbon/type';
-@use '@carbon/colors';
 @use '@openmrs/esm-styleguide/src/vars' as *;
 
+/* Same page frame as Registration and Triage: shared header, then cards with even spacing */
 .container {
   display: flex;
   flex-direction: column;
   row-gap: layout.$spacing-05;
   width: 100%;
-  padding: layout.$spacing-05;
+  padding: page.$page-padding;
   background-color: $ui-01;
   min-height: calc(100vh - 3rem);
+  @include brand.carbon-tokens;
 }
 
-.header {
-  display: flex;
-  align-items: flex-start;
-  column-gap: layout.$spacing-04;
-  padding-bottom: layout.$spacing-05;
-  border-bottom: 1px solid $ui-03;
-}
-
-.headerIcon {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-  width: 2.75rem;
-  height: 2.75rem;
-  border-radius: 50%;
-  background-color: colors.$blue-10;
-  color: colors.$blue-60;
-}
-
-.title {
-  @include type.type-style('heading-03');
-  color: $ui-05;
-  margin: 0 0 layout.$spacing-02;
-}
-
-.subtitle {
-  @include type.type-style('body-01');
-  color: $text-02;
-  margin: 0;
-}
-
-/* Carbon TabPanel adds its own padding on top of the card padding.
-   Zero it so the charts sit flush inside their card. */
-.container :global(.cds--tab-content) {
-  padding: 0;
+/* The shared header already has a bottom margin; don't add the row gap on top of it, so the
+   space under the header matches Triage and Registration (one 16px gap). */
+.container > header:first-child {
+  margin-bottom: 0;
 }

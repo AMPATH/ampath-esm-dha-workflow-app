@@ -3,37 +3,6 @@ export type FacilityBillsDto = {
   billingDate: string;
 };
 
-export type FacilityBillsResponse = {
-  results: FacilityBill[];
-};
-/** A row from /facility/bills. Every field bar the identifiers can come back null. */
-export type FacilityBill = {
-  bill_uuid: string;
-  receipt_number: string | null;
-  patient_name: string;
-  cash_point: string | null;
-  bill_date: string | null;
-  /** Comma-separated per-line-item statuses, e.g. "PENDING,PENDING". */
-  paid_status: string;
-  patient_uuid: string;
-  /** Present once the visit has an SHA/HIE authorisation. */
-  consent_token: string | null;
-  national_id: string | null;
-  cr_id: string | null;
-  visit_type: string | null;
-  identifiers: string;
-  patient_id: string;
-  bill_id: string;
-  bill_status: string;
-  location_id: string;
-  bill_items: BillLineItem[];
-  /** SHA claim lifecycle status for this bill, when the eClaims status feed provides
-      it. Absent until the backend supplies it — used by the SHA-bills claim-status
-      filter. */
-  claim_status?: string | null;
-  payments?: PatientPayment[];
-};
-
 export type PatientFacilityBillsDto = {
   locationUuid: string;
   billingDate: string;
@@ -84,13 +53,6 @@ export type PatientFacilityBillDetails = {
 export type PatientFacilityBillDetailsResponse = {
   results: PatientFacilityBillDetails[];
 };
-
-export enum BillingView {
-  Bills = 'BILLS',
-  BillDetails = 'Details',
-  /** A claim opened on its own, without a bill behind it. */
-  ClaimDetails = 'ClaimDetails',
-}
 
 export type ClaimVisitsDto = {
   locationUuid?: string;
@@ -342,24 +304,6 @@ export type SubmitClaimDto = {
   dischargeReason?: string;
 };
 
-export enum ClaimCloseReasonType {
-  WrongPatient = 'WRONG_PATIENT',
-  NoServiceGiven = 'NO_SERVICE_GIVEN',
-  WringBenefit = 'WRONG_BENEFIT',
-  ExpiredVisit = 'EXPIRED_VISIT',
-  ExhaustedBenefit = 'EXHAUSTED_BENEFIT',
-  TimeBarred = 'TIME_BARRED',
-  OtherReasons = 'OTHER_REASONS',
-}
-
-export enum DischargeReasonType {
-  RECOVERED = 'RECOVERED',
-  REFERRED = 'REFERRED',
-  ABSCONDED = 'ABSCONDED',
-  DECEASED = 'DECEASED',
-  OTHER = 'OTHER',
-}
-
 export type ClaimInvoiceLine = {
   id: string;
   item_code: string;
@@ -414,21 +358,6 @@ export type SwitchInterventionDto = {
   locationUuid: string;
   billedAmount: string;
 };
-
-export interface ActiveVisit {
-  identifiers: string;
-  patient_name: string;
-  payment_method: string;
-  payment_method_uuid: string;
-  payment_status: 'CLEARED' | 'PENDING' | string;
-  person_id: string;
-  person_uuid: string;
-  visit_date: string;
-  visit_id: string;
-  visit_type: string;
-  visit_uuid: string;
-  visit_type_uuid: string;
-}
 
 export type ActiveCashVisit = {
   patient_name: string;
@@ -521,14 +450,4 @@ export type BillPayment = {
   amount: number;
   amount_tendered: number;
   bill_id: string;
-};
-
-export type ClaimPatientList = {
-  patient_name: string;
-  age: string;
-  gender: string;
-  county_sub_county: string;
-  village_estate_landmark: string;
-  phone_number: string;
-  diagnosis: string;
 };

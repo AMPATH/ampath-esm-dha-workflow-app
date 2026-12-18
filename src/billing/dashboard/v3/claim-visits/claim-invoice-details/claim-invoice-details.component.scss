@@ -1,6 +1,21 @@
-.linkBtn{
-    color: blue;
-}
-.linkBtn:hover{
-    cursor: pointer;
+@use '@carbon/type';
+
+/* "3 lines": opens the invoice's lines */
+.linkBtn {
+  @include type.type-style('body-compact-01');
+  background: none;
+  border: 0;
+  color: var(--cds-link-primary, #0f62fe);
+  cursor: pointer;
+  padding: 0;
+  white-space: nowrap;
+
+  &:hover {
+    text-decoration: underline;
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--cds-focus, #0f62fe);
+    outline-offset: 2px;
+  }
 }

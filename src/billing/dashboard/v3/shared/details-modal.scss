@@ -1,0 +1,90 @@
+@use '@carbon/layout';
+@use '@carbon/type';
+
+/* Like the app's other (standard) popups: as tall as its content, centred in the space below the
+   3rem nav bar. Taller content stops 1rem short of the edges and the body scrolls. */
+.modal:global(.cds--modal) {
+  align-items: center;
+  padding-block-start: 3rem; /* centre below the nav bar, not behind it */
+}
+
+/* Wide enough for the 12-column lines table */
+.container {
+  inline-size: min(90rem, 94vw);
+  max-inline-size: min(90rem, 94vw);
+  block-size: auto;
+  max-block-size: calc(100vh - 5rem); /* nav bar + 1rem above and below */
+}
+
+/* documentPreview: viewing a file. Nearly the whole window (PDFs need height), but not the full
+   width so the dimmed EMR stays visible at the sides. Above the nav bar (the component renders it
+   on <body>). Two classes so these win over the shared sizes above. */
+.documentModal:global(.cds--modal) {
+  z-index: 9500;
+  align-items: flex-start;
+  padding-block-start: 0;
+}
+
+.documentModal .container {
+  inline-size: min(90rem, 90vw);
+  max-inline-size: min(90rem, 90vw);
+  block-size: calc(100vh - 2rem);
+  max-block-size: calc(100vh - 2rem);
+  margin-block-start: 1rem;
+}
+
+.documentModal :global(.cds--modal-header) {
+  margin-block-end: layout.$spacing-02;
+  padding-block-start: layout.$spacing-04;
+}
+
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: layout.$spacing-05;
+  margin-block-end: 0;
+  padding-block-end: layout.$spacing-05;
+  padding-inline-end: layout.$spacing-05;
+}
+
+/* Small Close on the right, not Carbon's full-width footer button. Scoped under the container:
+   Carbon's footer button rule is more specific than one class. */
+/* The viewer fills the body instead of scrolling it; compact padding gives the file more room. */
+.documentModal .documentBody {
+  overflow: hidden;
+  padding-block: 0 layout.$spacing-03;
+}
+
+.container .footer {
+  align-items: center;
+  justify-content: flex-end;
+  gap: layout.$spacing-03;
+  block-size: auto;
+  padding: layout.$spacing-03 layout.$spacing-05;
+  background: transparent;
+  border-top: 1px solid var(--cds-border-subtle-01, #e0e0e0);
+
+  :global(.cds--btn.cds--btn) {
+    flex: 0 0 auto;
+    align-items: center;
+    inline-size: auto;
+    max-inline-size: none;
+    /* Carbon's footer button is a 4rem bar with a 2rem bottom pad; this one is a plain sm button */
+    block-size: 2rem !important;
+    min-block-size: 2rem;
+    padding-block: 0 !important;
+    padding-inline-end: layout.$spacing-05;
+  }
+
+  /* Buttons with an icon (Print, Download) keep room on the right for it */
+  :global(.cds--btn.cds--btn:has(.cds--btn__icon)) {
+    padding-inline-end: layout.$spacing-09;
+  }
+}
+
+.footerNote {
+  @include type.type-style('helper-text-01');
+  flex: 1;
+  min-inline-size: 0; /* a long note shortens instead of pushing the buttons */
+  color: var(--cds-text-secondary, #525252);
+}

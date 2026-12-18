@@ -1,10 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { BrowserRouter, Route, Routes } from 'react-router-dom';
-import Invoice from './invoice/invoice';
 import BillingClaimsDashboard, { resetBillingDateFilter } from './dashboard/v2/billing-claims-dashboard.component';
-import ClaimWorkspace from './dashboard/v2/claim-workspace/claim-workspace.component';
-import ClaimDetailsPage from './dashboard/v2/claim-visits/claim-visit-details/claim-details-page.component';
-import BillDetailsPage from './dashboard/v2/patient-bill-details/bill-details-page.component';
 import { useBillingDashboardReset } from './billing-dashboard-reset';
 import BillingClaimsReportsDashboard from './reports/billing-and-claims-reports-dashboard';
 

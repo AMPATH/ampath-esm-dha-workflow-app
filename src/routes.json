@@ -216,16 +216,16 @@
         "O3 View Admissions Dashboard"
       ],
       "meta": {
-        "name": "admissions-dashboard",
+        "name": "admissions",
         "slot": "admissions-dashboard-slot",
-        "title": "Admissions Dashboard"
+        "title": "Admissions"
       },
       "online": true,
       "offline": true
     },
     {
-      "component": "admissionsDashboard",
-      "name": "admissions-dashboard",
+      "component": "admissionsHome",
+      "name": "admissions",
       "slot": "admissions-dashboard-slot",
       "privileges": [
         "O3 View Admissions Dashboard"
@@ -452,8 +452,7 @@
       "name": "critical-care-unit-dashboard-link",
       "component": "criticalCareUnitDashboardLink",
       "slot": "homepage-dashboard-slot",
-      "privileges": [
-      ],
+      "privileges": [],
       "meta": {
         "name": "critical-care-unit",
         "slot": "critical-care-unit-dashboard-slot",
@@ -466,17 +465,41 @@
       "component": "CriticalCareUnitRoot",
       "name": "critical-care-unit",
       "slot": "critical-care-unit-dashboard-slot",
-      "privileges": [
-      ]
+      "privileges": []
     },
     {
       "component": "eventAlerts",
       "name": "event-alert",
       "slot": "hie-health-event-slot",
       "privileges": []
+    },
+    {
+      "name": "admission-instructions",
+      "component": "admissionInstructions",
+      "online": true,
+      "offline": true,
+      "meta": {
+        "fullWidth": true
+      }
+    },
+    {
+      "name": "ampath-chart-page-header",
+      "component": "chartPageHeader",
+      "slot": "patient-header-slot",
+      "order": 0
+    },
+    {
+      "name": "add-bill-item-button-slot",
+      "slot": "add-bill-item-button-slot",
+      "component": "addBillItemButton"
     }
   ],
   "workspaces2": [
+    {
+      "name": "recurring-billable-service-workspace",
+      "component": "recurringBillableServiceWorkspace",
+      "window": "recurring-billable-service-window"
+    },
     {
       "name": "upload-intervention-attachments-workspace",
       "component": "uploadInterventionAttachmentsWorkspace",
@@ -528,6 +551,11 @@
       "window": "send-to-queue-workspace-window"
     },
     {
+      "name": "registration-workflow-workspace",
+      "component": "registrationWorkflowWorkspace",
+      "window": "registration-workflow-workspace-window"
+    },
+    {
       "name": "payer-preview-workspace",
       "component": "payerPreviewWorkspace",
       "window": "payer-preview-workspace-window"
@@ -543,6 +571,26 @@
       "window": "admissions-form-window"
     },
     {
+      "name": "ward-discharge-form",
+      "component": "wardDischargeWorkspace",
+      "window": "admissions-form-window"
+    },
+    {
+      "name": "admissions-bed-swap",
+      "component": "bedSwapWorkspace",
+      "window": "admissions-adt-window"
+    },
+    {
+      "name": "admissions-transfer",
+      "component": "transferWorkspace",
+      "window": "admissions-adt-window"
+    },
+    {
+      "name": "admissions-add-charge-items",
+      "component": "addChargeItemsWorkspace",
+      "window": "admissions-form-window"
+    },
+    {
       "name": "elective-preauth-request-workspace",
       "component": "electivePreauthRequestWorkspace",
       "window": "elective-preauth-request-window"
@@ -551,38 +599,74 @@
       "name": "shr-consent-workspace",
       "component": "shrConsentWorkspace",
       "window": "shr-consent-window"
+    },
+    {
+      "name": "claims-list-workspace",
+      "component": "claimsListWorkspace",
+      "window": "claims-list-window"
+    },
+    {
+      "name": "claim-details-workspace",
+      "component": "claimDetailsWorkspace",
+      "window": "claim-details-window"
+    },
+    {
+      "name": "patient-bill-workspace",
+      "component": "patientBillWorkspace",
+      "window": "patient-bill-window"
+    },
+    {
+      "name": "checked-in-patients-workspace",
+      "component": "checkedInPatientsWorkspace",
+      "window": "checked-in-patients-window"
+    },
+    {
+      "name": "registered-patients-workspace",
+      "component": "registeredPatientsWorkspace",
+      "window": "registered-patients-window"
+    },
+    {
+      "name": "health-worker-workspace",
+      "component": "healthWorkerWorkspace",
+      "window": "health-worker-window"
     }
   ],
   "workspaceWindows2": [
     {
+      "name": "recurring-billable-service-window",
+      "group": "patient-bill-group",
+      "canMaximize": true,
+      "width": "extra-wide"
+    },
+    {
       "name": "upload-intervention-attachments-window",
       "group": "upload-intervention-attachments-group",
       "canMaximize": true,
-      "width": "narrow"
+      "width": "wider"
     },
     {
       "name": "generate-intervention-attachments-window",
       "group": "generate-intervention-attachments-group",
       "canMaximize": true,
-      "width": "narrow"
+      "width": "wider"
     },
     {
       "name": "bill-item-payment-window",
       "group": "bill-item-payment-group",
-      "canMaximize": false,
-      "width": "narrow"
+      "canMaximize": true,
+      "width": "wider"
     },
     {
       "name": "add-claim-line-window",
       "group": "add-claim-line-group",
-      "canMaximize": false,
-      "width": "narrow"
+      "canMaximize": true,
+      "width": "wider"
     },
     {
       "name": "switch-intervention-window",
       "group": "switch-intervention-group",
       "canMaximize": true,
-      "width": "narrow"
+      "width": "wider"
     },
     {
       "name": "preauth-form-window",
@@ -594,7 +678,7 @@
       "name": "pay-cash-window",
       "group": "pay-cash-group",
       "canMaximize": true,
-      "width": "narrow"
+      "width": "wider"
     },
     {
       "name": "record-details-window",
@@ -611,6 +695,12 @@
     {
       "name": "send-to-queue-workspace-window",
       "group": "send-to-queue-workspace-group",
+      "canMaximize": true,
+      "width": "wider"
+    },
+    {
+      "name": "registration-workflow-workspace-window",
+      "group": "registration-workflow-workspace-group",
       "canMaximize": true,
       "width": "wider"
     },
@@ -633,6 +723,12 @@
       "width": "extra-wide"
     },
     {
+      "name": "admissions-adt-window",
+      "group": "admissions-form-group",
+      "canMaximize": true,
+      "width": "narrow"
+    },
+    {
       "name": "elective-preauth-request-window",
       "group": "patient-chart",
       "canMaximize": true,
@@ -643,77 +739,152 @@
       "group": "patient-chart",
       "canMaximize": false,
       "width": "narrow"
+    },
+    {
+      "name": "claims-list-window",
+      "group": "claims-list-group",
+      "canMaximize": true,
+      "width": "extra-wide"
+    },
+    {
+      "name": "claim-details-window",
+      "group": "claim-details-group",
+      "canMaximize": true,
+      "width": "extra-wide"
+    },
+    {
+      "name": "patient-bill-window",
+      "group": "patient-bill-group",
+      "canMaximize": true,
+      "width": "extra-wide"
+    },
+    {
+      "name": "checked-in-patients-window",
+      "group": "checked-in-patients-group",
+      "canMaximize": true,
+      "width": "extra-wide"
+    },
+    {
+      "name": "registered-patients-window",
+      "group": "registered-patients-group",
+      "canMaximize": true,
+      "width": "extra-wide"
+    },
+    {
+      "name": "health-worker-window",
+      "group": "health-worker-group",
+      "canMaximize": true,
+      "width": "extra-wide"
     }
   ],
   "workspaceGroups2": [
     {
       "name": "upload-intervention-attachments-group",
-      "persistence": "closable",
+      "persistence": "app-wide",
       "overlay": false
     },
     {
       "name": "generate-intervention-attachments-group",
-      "persistence": "closable",
+      "persistence": "app-wide",
       "overlay": false
     },
     {
       "name": "bill-item-payment-group",
-      "persistence": "closable",
+      "persistence": "app-wide",
       "overlay": false
     },
     {
       "name": "add-claim-line-group",
-      "persistence": "closable",
+      "persistence": "app-wide",
       "overlay": false
     },
     {
       "name": "switch-intervention-group",
-      "persistence": "closable",
+      "persistence": "app-wide",
       "overlay": false
     },
     {
       "name": "preauth-form-group",
-      "persistence": "closable",
+      "persistence": "app-wide",
       "overlay": false
     },
     {
       "name": "pay-cash-group",
-      "persistence": "closable",
+      "persistence": "app-wide",
       "overlay": false
     },
     {
       "name": "record-details-group",
-      "persistence": "closable",
+      "persistence": "app-wide",
       "overlay": false
     },
     {
       "name": "emt-handover-group",
-      "persistence": "closable",
+      "persistence": "app-wide",
       "overlay": false
     },
     {
       "name": "send-to-queue-workspace-group",
-      "persistence": "closable",
+      "persistence": "app-wide",
+      "overlay": false
+    },
+    {
+      "name": "registration-workflow-workspace-group",
+      "persistence": "app-wide",
       "overlay": false
     },
     {
       "name": "payer-preview-workspace-group",
-      "persistence": "closable",
+      "persistence": "app-wide",
       "overlay": false
     },
     {
       "name": "create-order-bill-form-group",
-      "persistence": "closable",
+      "persistence": "app-wide",
       "overlay": false
     },
     {
       "name": "admissions-form-group",
       "scopePattern": "/admissions-clinical-forms",
-      "persistence": "closable",
+      "persistence": "app-wide",
+      "overlay": false
+    },
+    {
+      "name": "claims-list-group",
+      "persistence": "app-wide",
+      "overlay": false
+    },
+    {
+      "name": "claim-details-group",
+      "persistence": "app-wide",
+      "overlay": false
+    },
+    {
+      "name": "patient-bill-group",
+      "persistence": "app-wide",
+      "overlay": false
+    },
+    {
+      "name": "checked-in-patients-group",
+      "persistence": "app-wide",
+      "overlay": false
+    },
+    {
+      "name": "registered-patients-group",
+      "persistence": "app-wide",
+      "overlay": false
+    },
+    {
+      "name": "health-worker-group",
+      "persistence": "app-wide",
       "overlay": false
     }
   ],
   "modals": [
+    {
+      "name": "ward-discharge-summary-modal",
+      "component": "wardDischargeSummaryModal"
+    },
     {
       "name": "sign-off-queue-entry-modal",
       "component": "signOffModal"

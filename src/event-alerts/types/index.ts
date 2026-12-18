@@ -1,13 +1,4 @@
-export type EventAlertData = {
-  title: string;
-  message: string;
-  kind: 'info' | 'warning' | 'error'
-}
 
-export type DetetectedIssesDto = {
-    startDate: string;
-    endDate: string;
-}
 
 export interface Coding {
   system: string;
@@ -51,11 +42,4 @@ export interface DetectedIssueResource {
 
 export interface DetectedIssueBundleEntry {
   resource: DetectedIssueResource;
-}
-
-export interface DetectedIssueBundle {
-  resourceType: 'Bundle';
-  type: 'document' | 'message' | 'transaction' | 'transaction-response' | 'batch' | 'batch-response' | 'history' | 'searchset' | 'collection';
-  total: number;
-  entry: DetectedIssueBundleEntry[];
 }

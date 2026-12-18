@@ -1,35 +1,23 @@
+import { ServiceQueuesPictogram } from '@openmrs/esm-framework';
 import React from 'react';
 import styles from './renal-queues.component.scss';
-import { Tab, TabList, TabPanel, TabPanels, Tabs } from '@carbon/react';
 import FacilityAndWorkerSlot from '../../shared/ui/facility-worker-slot/facility-worker.component-slot.component';
+import ServiceTabs from '../../shared/ui/service-tabs/service-tabs.component';
 import RenalTriage from './queues/triage/renal-triage';
 import RenalConsultation from './queues/consultation/dialysis-consultation';
-interface RenalQueuesProps {}
-const RenalQueues: React.FC<RenalQueuesProps> = () => {
+
+/** Same layout as MCH: header, then Triage · Consultation service tabs with a Triage-style queue in each. */
+const RenalQueues: React.FC = () => {
   return (
     <div className={styles.renalLayout}>
-      <div className={styles.hwrSection}>
-            <FacilityAndWorkerSlot />
-      </div>
-      <div className={styles.renalHeader}>
-        <h4>Renal</h4>
-      </div>
-      <div className={styles.renalContent}>
-        <Tabs>
-          <TabList contained>
-            <Tab>Triage</Tab>
-            <Tab>Consultation</Tab>
-          </TabList>
-          <TabPanels>
-            <TabPanel>
-              <RenalTriage />
-            </TabPanel>
-            <TabPanel>
-              <RenalConsultation/>
-            </TabPanel>
-          </TabPanels>
-        </Tabs>
-      </div>
+      <FacilityAndWorkerSlot title="Renal" illustration={<ServiceQueuesPictogram />} />
+      <ServiceTabs
+        ariaLabel="Renal services"
+        tabs={[
+          { label: 'Triage', render: () => <RenalTriage /> },
+          { label: 'Consultation', render: () => <RenalConsultation /> },
+        ]}
+      />
     </div>
   );
 };

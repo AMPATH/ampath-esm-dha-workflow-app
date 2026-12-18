@@ -5,6 +5,8 @@ import { Modal, ModalBody, TextInput } from "@carbon/react";
 import { showSnackbar } from "@openmrs/esm-framework";
 import { addClaimDiagnosis } from "../../../../../billing-claims.resource";
 import { type AddClaimDiagnosisDto } from "../../../types";
+import modalStyles from '../../../../../../shared/ui/modal-standard/modal-standard.scss';
+
 interface addClaimDiagnosisModal {
      open: boolean;
      onClose: () => void;
@@ -63,6 +65,7 @@ const AddClaimDiagnosisModal:React.FC<addClaimDiagnosisModal> = ({open,onClose,o
   return (
     <>
       <Modal
+        className={modalStyles.standardModal}
         modalHeading="Add Claim Diagnosis"
         open={open}
         size="md"

@@ -1,0 +1,121 @@
+@use '@carbon/layout';
+@use '@openmrs/esm-styleguide/src/vars' as *;
+@use './brand';
+@use './page-layout' as page;
+
+// White section with contained Carbon tabs flush to its left edge, brand-coloured selected tab
+// and a count badge. Used by the queue pages and Registration so their tabs look the same.
+//   .section { @include tabbed-section.section; }
+//   .fullBleed { @include tabbed-section.full-bleed; }   (cancel the page gutter)
+//   .tabCount { @include tabbed-section.tab-count; }
+@mixin section {
+  @include brand.carbon-tokens;
+
+  display: flex;
+  flex-direction: column;
+  background-color: $ui-02;
+
+  /* Standard tab height across the app: 2.5rem (Carbon's default is 3rem) */
+  :global(.cds--tabs) {
+    min-height: 2.5rem;
+  }
+
+  :global(.cds--tabs__nav-item) {
+    height: 2.5rem;
+    min-height: 2.5rem;
+    padding-block: 0;
+  }
+
+  :global(.cds--tabs__nav-item--selected) {
+    color: brand.$brand-dark;
+    font-weight: 600;
+  }
+
+  :global(.cds--tabs__nav-item:not(.cds--tabs__nav-item--selected):hover) {
+    color: brand.$brand;
+  }
+
+  :global(.cds--tab-content) {
+    padding: 0 0 layout.$spacing-05;
+    background: $ui-02; // Carbon greys contained panels; keep the panel white like its tab
+  }
+}
+
+// Second-level tabs inside a tab panel: contained (boxed) like the tabs above them, at the
+// standard 2.5rem height, with the brand selected tab. Apply to a contained TabList's className.
+//   .subTabs { @include tabbed-section.sub-tabs; }
+// Even-width tabs, for bars whose labels differ a lot in length (Accounting).
+@mixin even-tabs {
+  /* Even tabs: a common minimum width, label centred, so short ones ("Charts") don't shrink */
+  :global(.cds--tabs__nav-item) {
+    min-width: 10rem;
+  }
+
+  :global(.cds--tabs__nav-item-label-wrapper) {
+    justify-content: center;
+  }
+}
+
+@mixin sub-tabs {
+  @include brand.carbon-tokens; // brand top border on the selected tab
+  @include even-tabs;
+
+  min-height: 2.5rem;
+
+  :global(.cds--tabs__nav-item) {
+    height: 2.5rem;
+    min-height: 2.5rem;
+    padding-block: 0;
+  }
+
+  :global(.cds--tabs__nav-item--selected) {
+    color: brand.$brand-dark;
+    font-weight: 600;
+  }
+
+  :global(.cds--tabs__nav-item:not(.cds--tabs__nav-item--selected):hover) {
+    color: brand.$brand;
+  }
+}
+
+@mixin full-bleed {
+  margin-inline: calc(-1 * #{page.$page-gutter});
+  margin-bottom: calc(-1 * #{page.$page-gutter-block});
+}
+
+@mixin tab-count {
+  display: inline-block;
+  min-width: 1.25rem;
+  margin-left: layout.$spacing-02;
+  padding: 0 layout.$spacing-02;
+  border-radius: 100px;
+  // White on the grey unselected tab (a grey pill would vanish into it); brand when selected.
+  background-color: $ui-02;
+  color: $ui-05;
+  font-size: 0.75rem;
+  line-height: 1.25rem;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+
+  :global(.cds--tabs__nav-item--selected) & {
+    background-color: brand.$brand;
+    color: $ui-02;
+  }
+}
+
+// The panels under a row of sub-tabs: one gap (spacing-05) between the tab row and whatever
+// the panel opens with, whichever list that is. The lists carry top margins of their own for
+// when they stand alone; under a tab row the panel's padding replaces them, so they don't add up.
+// Apply to the element that wraps the sub-tabs' <Tabs>.
+@mixin sub-tab-panels {
+  // !important: the page's main-tab rules reach every panel inside them, nested ones
+  // included, and some sit several classes deep; this panel's gap has to win wherever it is.
+  :global(.cds--tabs) ~ :global(.cds--tab-content) {
+    padding: layout.$spacing-05 0 0 !important;
+  }
+
+  :global(.cds--tabs) ~ :global(.cds--tab-content) > :first-child,
+  :global(.cds--tabs) ~ :global(.cds--tab-content) > :first-child > :first-child {
+    margin-top: 0;
+  }
+}

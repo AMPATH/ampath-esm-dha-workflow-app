@@ -1,7 +1,7 @@
 import React, { useState } from "react";
-import styles from './visit-diagnosis-details.component.scss';
+import './visit-diagnosis-details.component.scss';
 import { type AmrsVisitDiagnosis } from "../../../../types";
-import { Button, OverflowMenu, OverflowMenuItem, Table, TableBody, TableCell, TableHead, TableHeader, TableRow, Tag } from "@carbon/react";
+import { Button, Table, TableBody, TableCell, TableHead, TableHeader, TableRow, Tag } from "@carbon/react";
 import { formatDate, parseDate } from "@openmrs/esm-framework";
 import AddClaimDiagnosisModal from "../modals/add-claim-diagnosis/add-claim-diagnosis.modal";
 import { useInvalidateProviderClaimPreview } from "../../../../billing-claims.resource";
@@ -12,7 +12,7 @@ interface visitDiagnosisDetailsProps {
   consentToken: string;
   interventionCode: string;
   locationUuid: string;
-  claimsVisit: ClaimsVisit;
+  claimsVisit?: ClaimsVisit;
 }
 const VisitDiagnosisDetails: React.FC<visitDiagnosisDetailsProps> = ({ amrsVisitDiagnosis, consentToken, interventionCode, locationUuid, claimsVisit }) => {
   const [selectedAmrsDiagnosis, setSelectedAmrsDiagnosis] = useState<AmrsVisitDiagnosis | null>(null);

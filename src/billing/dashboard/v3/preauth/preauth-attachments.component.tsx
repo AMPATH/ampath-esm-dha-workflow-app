@@ -1,15 +1,19 @@
-import React, { useMemo, useRef, useState } from 'react';
-import { Button, Dropdown, InlineLoading, Modal, Tag } from '@carbon/react';
-import { DocumentPdf, TrashCan, View } from '@carbon/react/icons';
+import React, { useRef, useState } from 'react';
+import { Button, Dropdown, InlineLoading, Tag } from '@carbon/react';
+import { DocumentPdf, Launch, TrashCan, View } from '@carbon/react/icons';
 import { showSnackbar } from '@openmrs/esm-framework';
 import html2canvas from 'html2canvas';
 import jsPDF from 'jspdf';
 import InvoiceComponent from '../patient-bill-details/attachments/invoice.component';
 import FinalBillComponent from '../patient-bill-details/attachments/final-bill.component';
-import DischargeSummaryComponent from '../patient-bill-details/attachments/discharge-summary/discharge-summary';
-import { type VisitIntervention } from '../types';
-import { GENERATABLE_DOC_TYPES, type PreauthInterventionProps } from './preauth.resource';
+// The ward / maternity discharge summary (admissions), for every intervention including births.
+import WardDischargeSummary, {
+  PAGED_PDF_LAYOUT,
+} from '../../../../admissions/ward-discharge/discharge-summary-attachment.component';
+import { renderElementToPdf } from '../../../../shared/utils/download-element-as-pdf';
+import { billingDateToVisitDate, GENERATABLE_DOC_TYPES, type PreauthInterventionProps } from './preauth.resource';
 import styles from './preauth.workspace.scss';
+import DetailsModal from '../shared/details-modal.component';
 
 export type PreauthAttachmentRow = {
   id: string;
@@ -77,30 +81,17 @@ const PreauthAttachments: React.FC<Props> = ({
 }) => {
   const [previewUrl, setPreviewUrl] = useState<string>();
   const [previewOpen, setPreviewOpen] = useState(false);
+  const [previewTitle, setPreviewTitle] = useState('');
   const [docTypeToAdd, setDocTypeToAdd] = useState<string | null>(null);
   const fileInputRefs = useRef<Record<string, HTMLInputElement | null>>({});
 
   const invoiceRef = useRef<HTMLDivElement>(null);
-  const dischargeRef = useRef<HTMLDivElement>(null);
+  const wardDischargeRef = useRef<HTMLDivElement>(null);
   const finalBillRef = useRef<HTMLDivElement>(null);
 
-  const claimIntervention = useMemo(
-    () =>
-      ({
-        id: intervention.code,
-        intervention_code: intervention.code,
-        intervention_name: intervention.name ?? intervention.code,
-        applicable_document_types: (intervention.applicableDocumentTypes ??
-          []) as VisitIntervention['applicable_document_types'],
-        requires_surgical_preauth: !!intervention.requiresSurgicalPreauth,
-        requires_renal_preauth: !!intervention.requiresRenalPreauth,
-        requires_oncology_preauth: !!intervention.requiresOncologyPreauth,
-        requires_radiology_preauth: !!intervention.requiresRadiologyPreauth,
-        requires_optical_preauth: !!intervention.requiresOpticalPreauth,
-        required_preauth_document_types: intervention.requiredPreauthDocumentTypes ?? [],
-      }) as VisitIntervention,
-    [intervention],
-  );
+  // The discharge summary is the one from the admission covering the bill date (today if unknown).
+  const patientUuid = typeof billItem.patient_uuid === 'string' ? billItem.patient_uuid : '';
+  const visitDate = billingDateToVisitDate(typeof billItem.bill_date === 'string' ? billItem.bill_date : undefined);
 
   const updateRow = (id: string, patch: Partial<PreauthAttachmentRow>) => {
     onChange((prev) => prev.map((r) => (r.id === id ? { ...r, ...patch } : r)));
@@ -164,7 +155,10 @@ const PreauthAttachments: React.FC<Props> = ({
         element = finalBillRef.current;
         break;
       case 'DISCHARGE_SUMMARY':
-        element = dischargeRef.current;
+        element = wardDischargeRef.current;
+        break;
+      case 'GENERAL_DISCHARGE_SUMMARY':
+        element = wardDischargeRef.current;
         break;
       default:
         showSnackbar({
@@ -184,10 +178,19 @@ const PreauthAttachments: React.FC<Props> = ({
       return;
     }
 
+    // A document can say it has nothing to attach (no discharge summary saved for this admission).
+    if (element.dataset.pdfUnavailable) {
+      showSnackbar({ kind: 'warning', title: 'Generate not available', subtitle: element.dataset.pdfUnavailable });
+      return;
+    }
+
     updateRow(row.id, { generating: true });
     try {
       await new Promise((r) => setTimeout(r, 300));
-      const pdfBlob = await generatePdfFromElement(element);
+      const pdfBlob =
+        element.dataset.pdfLayout === PAGED_PDF_LAYOUT
+          ? (await renderElementToPdf(element)).output('blob')
+          : await generatePdfFromElement(element);
       const file = new File([pdfBlob], `${row.document_type.toLowerCase()}.pdf`, { type: 'application/pdf' });
       onChange((prev) =>
         prev.map((r) => {
@@ -310,6 +313,7 @@ const PreauthAttachments: React.FC<Props> = ({
                     disabled={disabled}
                     onClick={() => {
                       setPreviewUrl(row.previewUrl);
+                      setPreviewTitle(row.document_title || row.document_type);
                       setPreviewOpen(true);
                     }}
                   >
@@ -360,26 +364,36 @@ const PreauthAttachments: React.FC<Props> = ({
         )}
       </section>
 
-      <Modal
+      <DetailsModal
         open={previewOpen}
-        passiveModal
-        modalHeading="Document preview"
-        onRequestClose={() => setPreviewOpen(false)}
-        size="lg"
+        label="Document preview"
+        title={previewTitle || 'Document'}
+        documentPreview
+        onClose={() => setPreviewOpen(false)}
+        actions={
+          previewUrl ? (
+            <Button
+              kind="tertiary"
+              size="sm"
+              href={previewUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              renderIcon={Launch}
+            >
+              Open in new tab
+            </Button>
+          ) : null
+        }
       >
-        {previewUrl ? (
-          <iframe
-            src={previewUrl}
-            title="Document preview"
-            style={{ width: '100%', height: '80vh', border: 'none' }}
-          />
-        ) : null}
-      </Modal>
+        {previewUrl ? <iframe src={previewUrl} title="Document preview" className={styles.previewFrame} /> : null}
+      </DetailsModal>
 
       <div className={styles.offscreenTemplates} aria-hidden>
         <InvoiceComponent ref={invoiceRef} bill={billItem} />
         <FinalBillComponent ref={finalBillRef} bill={billItem} />
-        <DischargeSummaryComponent ref={dischargeRef} bill={billItem} claimIntervention={claimIntervention} />
+        {patientUuid ? (
+          <WardDischargeSummary ref={wardDischargeRef} patientUuid={patientUuid} visitDate={visitDate} />
+        ) : null}
       </div>
     </>
   );

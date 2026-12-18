@@ -1,11 +1,12 @@
 import React, { useRef } from 'react';
 import styles from './cancel-admission-request.scss';
 import { Modal, ModalBody, TextArea } from '@carbon/react';
-import { type FacilityAdmissionRequest, type CancelAdmissionDto, type Disposition } from '../../types';
-import { showSnackbar, useSession } from '@openmrs/esm-framework';
-import { AdmissionConcepts, AdmissionEncounterTypeUuids } from '../../constants';
+import { type FacilityAdmissionRequest, type CancelAdmissionDto } from '../../types';
+import { showSnackbar, useConfig } from '@openmrs/esm-framework';
+import { type ConfigObject } from '../../../config-schema';
 import { cancelAdmissionRequest } from '../../admissions.resource';
 
+import modalStyles from '../../../shared/ui/modal-standard/modal-standard.scss';
 interface CancelAdmissionRequestModalProps {
   open: boolean;
   facilityAdmissionRequest: FacilityAdmissionRequest;
@@ -19,8 +20,7 @@ const CancelAdmissionRequestModal: React.FC<CancelAdmissionRequestModalProps> = 
   onModalClose,
 }) => {
   const reasonRef = useRef<string>();
-  const session = useSession();
-  const location = session.sessionLocation;
+  const { adt } = useConfig<ConfigObject>();
   const handleReasonText = (reason: string) => {
     reasonRef.current = reason;
   };
@@ -48,18 +48,18 @@ const CancelAdmissionRequestModal: React.FC<CancelAdmissionRequestModalProps> = 
     return {
       patient: facilityAdmissionRequest.patient_uuid,
       encounterType: {
-        uuid: AdmissionEncounterTypeUuids.CANCEL_ADT_ENCOUNTER_TYPE_UUID,
+        uuid: adt.encounterTypes.cancelAdmission,
       },
       location: facilityAdmissionRequest.location_uuid,
       obs: [
         {
-          concept: AdmissionConcepts.CLINICAL_NOTES_UUID,
+          concept: adt.concepts.clinicalNotes,
           value: reasonRef.current,
         },
         {
-          concept: AdmissionConcepts.ADMISSION_TO_HOSPITAL_DECISION_UUID,
+          concept: adt.concepts.admissionToHospitalDecision,
           value: {
-            uuid: AdmissionConcepts.ADMISSION_DENIED_UUID,
+            uuid: adt.concepts.admissionDenied,
           },
         },
       ],
@@ -70,6 +70,7 @@ const CancelAdmissionRequestModal: React.FC<CancelAdmissionRequestModalProps> = 
   return (
     <>
       <Modal
+        className={modalStyles.standardModal}
         modalHeading="Cancel Admission Request"
         open={open}
         size="md"

@@ -1,8 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { type Queue } from '../../../../types/types';
 import { Button, IconButton, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@carbon/react';
-import { showNotification, showSnackbar, useSession } from '@openmrs/esm-framework';
-import { deleteQueue, getQueuesByLocationUuid, useQueues } from '../../../service-queues.resource';
+import { showSnackbar, useSession } from '@openmrs/esm-framework';
+import { deleteQueue, getQueuesByLocationUuid } from '../../../service-queues.resource';
 import styles from './queue-list.scss';
 import CreateQueueModal from '../modal/create-queue/create-queue.modal';
 import { Add, Delete, Edit } from '@carbon/react/icons';
@@ -14,7 +14,7 @@ const AdminQueueList: React.FC<QueueListProps> = () => {
   const session = useSession();
   const locationUuid = session.sessionLocation.uuid;
   const [queues, setQueues] = useState<Queue[]>([]);
-  const [selectedQueue,setSelectedQueue] = useState<Queue>()
+  const [selectedQueue, setSelectedQueue] = useState<Queue>();
   const [displayCreateQueueModal, setDisplayCreateQueueModal] = useState<boolean>(false);
   const [displayEditQueueModal, setDisplayEditQueueModal] = useState<boolean>(false);
   useEffect(() => {
@@ -45,9 +45,9 @@ const AdminQueueList: React.FC<QueueListProps> = () => {
     setDisplayCreateQueueModal(true);
     fetchQueues();
   };
-  const handleRefresh = ()=>{
+  const handleRefresh = () => {
     fetchQueues();
-  }
+  };
   const showAlert = (message: string, alertType: 'success' | 'error') => {
     showSnackbar({
       kind: alertType,
@@ -65,7 +65,7 @@ const AdminQueueList: React.FC<QueueListProps> = () => {
           <IconButton label="Add" onClick={() => handleAddQueue()}>
             <Add />
           </IconButton>
-          <Button kind='ghost' onClick={handleRefresh}>
+          <Button kind="ghost" onClick={handleRefresh}>
             Refresh
           </Button>
         </div>
@@ -101,10 +101,11 @@ const AdminQueueList: React.FC<QueueListProps> = () => {
           </Table>
         </div>
         <CreateQueueModal open={displayCreateQueueModal} onModalClose={handleCloseCreateQueueModal} />
-        {
-          selectedQueue && displayEditQueueModal ? (<EditQueueModal open={displayEditQueueModal} queue={selectedQueue} onModalClose={handleCloseEditQueueModal} />): (<></>)
-        }
-        
+        {selectedQueue && displayEditQueueModal ? (
+          <EditQueueModal open={displayEditQueueModal} queue={selectedQueue} onModalClose={handleCloseEditQueueModal} />
+        ) : (
+          <></>
+        )}
       </div>
     </>
   );

@@ -4,25 +4,81 @@
     width: 100%;
 
     .filterRow {
-        display: flex;
-        flex-direction: row;
+    display: flex;
+        flex-wrap: wrap;
+        align-items: flex-end;
+        gap: 0.75rem 1rem;
         width: 100%;
-        column-gap: 15px;
-        padding-top: 5px;
-        padding-bottom: 5px;
+        margin-block: 0 0.75rem;
 
+        /* Fields share the row; the buttons sit at its end, on the fields' baseline */
         .filter {
-            width: 25%;
+            flex: 1 1 12rem;
+            min-width: 10rem;
         }
 
         .actionCol {
-            width: 20%;
             display: flex;
-            flex-direction: row;
-            justify-content: flex-end;
-            column-gap: 5px;
-            align-items: center;
-            padding-top: 10px;
+            gap: 0.5rem;
+            margin-left: auto;
         }
     }
+
+    .tableCard {
+        overflow-x: auto;
+    }
+
+    /* Table cells: numbers right-aligned in tabular figures, dates and CRs on one line,
+       View at the row end. Scoped under .tableCard: Carbon's cell alignment rule is one
+       step more specific than a single class. */
+    .numCol {
+        width: 3rem;
+        color: var(--cds-text-secondary, #525252);
+        font-variant-numeric: tabular-nums;
+    }
+
+    .tableCard .amountCol {
+        text-align: right;
+        white-space: nowrap;
+        font-variant-numeric: tabular-nums;
+    }
+
+    .nowrap {
+        white-space: nowrap;
+    }
+
+    .tableCard .rowAction {
+        width: 1%;
+        text-align: right;
+        white-space: nowrap;
+    }
+
+    .none {
+        color: var(--cds-text-placeholder, #a8a8a8);
+    }
+
+    .srOnly {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip: rect(0 0 0 0);
+        white-space: nowrap;
+    }
+}
+
+/* One line per heading, as in Facility bills: wide tables scroll sideways instead */
+.claimVisitsLayout .tableCard th {
+  white-space: nowrap;
+}
+
+/* View: label and arrow sit close together, as in Facility bills */
+.claimVisitsLayout .tableCard .rowAction :global(.cds--btn) {
+  padding-inline: 0.5rem;
+  column-gap: 0.25rem;
+}
+
+.claimVisitsLayout .tableCard .rowAction :global(.cds--btn__icon) {
+  position: static;
+  margin-inline-start: 0.25rem;
 }

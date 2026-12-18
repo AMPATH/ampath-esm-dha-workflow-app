@@ -1,10 +1,9 @@
 import { openmrsFetch, restBaseUrl, useConfig, useSession, Visit } from '@openmrs/esm-framework';
 import dayjs from 'dayjs';
-import { useMemo } from 'react';
 import useSWR from 'swr';
 import { type ConfigObject } from '../../../../config-schema';
-import { fetchFacilityClaimVisits } from '../../../billing-claims.resource';
 import { getConsentToken } from '../../../../shared/services/claims.resource';
+import { isShaPaymentModeUuid } from '../../../../registry/insurance-payment-mode.util';
 
 // Visit attribute that records the payment mode chosen at registration.
 const PAYMENT_MODE_ATTRIBUTE_UUID = '8553afa0-bdb9-4d3c-8a98-05fa9350aa85';
@@ -41,45 +40,18 @@ export const useActiveVisits = (date?: string) => {
   };
 };
 
-// Patient identifiers (CR number, national id, SHA number…) that already have a
-// SHA claim visit for the location/day. Once a claim visit exists the patient has
-// moved into the claims workflow and is no longer pending clearance.
-const useClaimedPatientIds = (locationUuid: string, date?: string) => {
-  const { data } = useSWR(locationUuid && date ? ['facility-claim-visits', locationUuid, date] : null, () =>
-    fetchFacilityClaimVisits({ locationUuid, visitDate: date }),
-  );
-
-  return useMemo(() => new Set((data ?? []).map((cv) => cv.patientId?.trim()).filter(Boolean)), [data]);
-};
-
-// True when any of the visit's patient identifiers already has an associated SHA
-// claim visit.
-const visitHasClaim = (visit: Visit, claimedPatientIds: Set<string>): boolean => {
-  if (claimedPatientIds.size === 0) {
-    return false;
-  }
-  return (visit.patient?.identifiers ?? []).some(
-    (identifier: any) => identifier?.identifier && claimedPatientIds.has(identifier.identifier.trim()),
-  );
-};
-
 // The Pending clearance queue: active visits paying via SHA and awaiting their
 // claim. Shared by the ActiveVisits list and the tab count so they stay in sync.
 export const usePendingClearanceVisits = (date?: string) => {
   const { activeVisits, isLoading, error } = useActiveVisits(date);
-  const { shaPaymentModeUuid } = useConfig<ConfigObject>();
-  const sessionLocation = useSession();
-  const locationUuid = sessionLocation?.sessionLocation?.uuid ?? '';
-  const claimedPatientIds = useClaimedPatientIds(locationUuid, date);
+  const { shaPaymentModes } = useConfig<ConfigObject>();
 
   const dayFilter = date ? dayjs(date) : null;
   const visits = (activeVisits ?? [])
     .filter((visit) => !dayFilter || dayjs(visit.startDatetime).isSame(dayFilter, 'day'))
-    .filter((visit) => readPaymentModeUuid(visit) === shaPaymentModeUuid)
-    .filter((visit) => !getConsentToken(visit));
-  // Drop visits that already have an associated SHA claim visit — those have
-  // left "pending clearance" and are being handled in the claims workflow.
-  // .filter((visit) => !visitHasClaim(visit, claimedPatientIds));
+    .filter((visit) => isShaPaymentModeUuid(readPaymentModeUuid(visit), shaPaymentModes))
+    .filter((visit) => !getConsentToken(visit))
+    .sort((a, b) => dayjs(a.startDatetime).valueOf() - dayjs(b.startDatetime).valueOf());
 
   return { visits, count: visits.length, isLoading, error };
 };
