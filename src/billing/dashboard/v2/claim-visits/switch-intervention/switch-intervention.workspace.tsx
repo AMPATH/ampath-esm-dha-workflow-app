@@ -9,10 +9,12 @@ import {
   InlineLoading,
   RadioButton,
   RadioButtonGroup,
+  SkeletonPlaceholder,
+  SkeletonText,
   Tag,
   Toggle,
 } from '@carbon/react';
-import { Renew, WarningAltFilled } from '@carbon/react/icons';
+import { ArrowDown, CheckmarkFilled, ErrorFilled, WarningAltFilled } from '@carbon/react/icons';
 import {
   showSnackbar,
   useConfig,
@@ -39,6 +41,8 @@ import {
   useCashPoint,
 } from '../../../../workspaces/create-order-bill-form-workspace/create-order-bill-form.resource';
 import { createSwitchInterventionOrder } from './switch-intervention.resource';
+import ConfirmModal from '../../../../../shared/ui/confirm-modal/confirm-modal.component';
+import { formatKes, humanize } from '../../shared/table-format';
 
 type ServicePrice = { uuid: string; name: string; price: number; paymentMode?: { uuid: string; name: string } };
 
@@ -68,6 +72,56 @@ const toIso = (value?: string | Date): string => {
   return Number.isNaN(d.getTime()) ? '' : d.toISOString();
 };
 
+/** One intervention, laid out like a row of the claim's Interventions table. */
+const InterventionCard: React.FC<{
+  label: string;
+  code: string;
+  name?: string;
+  subBenefit?: string;
+  payment?: string;
+  needsPreauth?: boolean;
+  tone?: 'from' | 'to';
+}> = ({ label, code, name, subBenefit, payment, needsPreauth, tone = 'from' }) => (
+  <div className={`${styles.ivCard} ${tone === 'to' ? styles.ivCardTo : ''}`}>
+    <span className={styles.ivLabel}>{label}</span>
+    <span className={styles.ivName}>{name || code}</span>
+    <span className={styles.ivMeta}>
+      <span className={styles.ivKey}>Code</span> {code}
+      {subBenefit ? (
+        <>
+          <span className={styles.ivKey}>Sub-benefit</span> {subBenefit}
+        </>
+      ) : null}
+    </span>
+    {payment || needsPreauth ? (
+      <span className={styles.ivTags}>
+        {payment ? (
+          <Tag size="sm" type="gray">
+            {humanize(payment)}
+          </Tag>
+        ) : null}
+        {needsPreauth ? (
+          <Tag size="sm" type="magenta">
+            Needs preauth
+          </Tag>
+        ) : null}
+      </span>
+    ) : null}
+  </div>
+);
+
+/** A field still loading: its label and box as grey bars. */
+const FieldSkeleton: React.FC<{ label: string }> = ({ label }) => (
+  <div className={styles.fieldSkeleton} aria-busy="true" aria-label={label}>
+    <SkeletonText width="25%" />
+    <SkeletonPlaceholder className={styles.skeletonBox} />
+  </div>
+);
+
+/** Search boxes match what is typed anywhere in the item's text (code or name). */
+const matchesTyped = (text: string, inputValue?: string | null) =>
+  !inputValue?.trim() || text.toLowerCase().includes(inputValue.trim().toLowerCase());
+
 const SwitchInterventionForm: React.FC<SwitchInterventionFormProps> = ({
   closeWorkspace,
   consentToken,
@@ -81,12 +135,8 @@ const SwitchInterventionForm: React.FC<SwitchInterventionFormProps> = ({
   const { t } = useTranslation();
   const session = useSession();
   const locationUuid = session.sessionLocation?.uuid;
-  const {
-    orderEncounterTypeUuid,
-    outPatientCareSettingUuid,
-    shaInterventionSwitchingUuid,
-    shaPaymentModes,
-  } = useConfig<ConfigObject>();
+  const { orderEncounterTypeUuid, outPatientCareSettingUuid, shaInterventionSwitchingUuid, shaPaymentModes } =
+    useConfig<ConfigObject>();
 
   // Step 1 — the intervention being switched FROM.
   const [selectedCurrentCode, setSelectedCurrentCode] = useState<string>(
@@ -213,7 +263,9 @@ const SwitchInterventionForm: React.FC<SwitchInterventionFormProps> = ({
       onSwitchSuccess?.();
       await closeWorkspace({ discardUnsavedChanges: true });
     } catch (error) {
-      setBillItemError(typeof error === 'string' ? error : (error as Error)?.message ?? 'Failed to create bill item.');
+      setBillItemError(
+        typeof error === 'string' ? error : ((error as Error)?.message ?? 'Failed to create bill item.'),
+      );
       showSnackbar({
         kind: 'error',
         title: t('billItemCreationFailed', 'Bill item creation failed'),
@@ -251,7 +303,7 @@ const SwitchInterventionForm: React.FC<SwitchInterventionFormProps> = ({
       setOrderNumber(createdOrderNumber);
       await attemptCreateBillItem(createdOrderNumber);
     } catch (error) {
-      setOrderError(typeof error === 'string' ? error : (error as Error)?.message ?? 'Failed to create order.');
+      setOrderError(typeof error === 'string' ? error : ((error as Error)?.message ?? 'Failed to create order.'));
       showSnackbar({
         kind: 'error',
         title: t('orderCreationFailed', 'Order creation failed'),
@@ -272,7 +324,7 @@ const SwitchInterventionForm: React.FC<SwitchInterventionFormProps> = ({
 
   if (!activeInterventions.length) {
     return (
-      <Workspace2 title={t('switchIntervention', 'Switch Intervention')}>
+      <Workspace2 title={t('switchIntervention', 'Switch intervention')}>
         <WorkspaceFrame onClose={() => void closeWorkspace()}>
           <div className={styles.emptyState}>
             <p>{t('noInterventionsToSwitch', 'This claim has no active interventions to switch.')}</p>
@@ -357,8 +409,21 @@ const SwitchInterventionForm: React.FC<SwitchInterventionFormProps> = ({
     }
   };
 
+  const stepIcon = (state: 'done' | 'busy' | 'error' | 'waiting') =>
+    state === 'done' ? (
+      <CheckmarkFilled size={16} className={styles.stepDone} aria-hidden />
+    ) : state === 'error' ? (
+      <ErrorFilled size={16} className={styles.stepError} aria-hidden />
+    ) : state === 'busy' ? (
+      <InlineLoading className={styles.stepBusy} />
+    ) : (
+      <span className={styles.stepWaiting} aria-hidden />
+    );
+  const orderState = orderNumber ? 'done' : creatingOrder ? 'busy' : orderError ? 'error' : 'waiting';
+  const billState = billItemCreated ? 'done' : creatingBillItem ? 'busy' : billItemError ? 'error' : 'waiting';
+
   return (
-    <Workspace2 title={t('switchIntervention', 'Switch Intervention')} hasUnsavedChanges={hasUnsavedSelection}>
+    <Workspace2 title={t('switchIntervention', 'Switch intervention')} hasUnsavedChanges={hasUnsavedSelection}>
       <WorkspaceFrame
         closeLabel={t('cancel', 'Cancel')}
         onClose={() => !submitting && void closeWorkspace()}
@@ -375,274 +440,300 @@ const SwitchInterventionForm: React.FC<SwitchInterventionFormProps> = ({
       >
         <Form className={styles.form} onSubmit={(e) => e.preventDefault()}>
           <div className={styles.body}>
-            {/* Step 1 — intervention to switch from */}
+            {/* 1 — the intervention being switched out */}
             <section className={styles.section}>
-              <h5 className={styles.sectionTitle}>{t('switchFrom', 'Intervention to switch')}</h5>
-            {activeInterventions.length > 1 ? (
-              <RadioButtonGroup
-                legendText={t('whichToSwitch', 'Which intervention do you want to switch?')}
-                name="current-intervention"
-                orientation="vertical"
-                onChange={(value) => pickCurrent(value as string)}
-              >
-                {activeInterventions.map((iv) => (
-                  <RadioButton
-                    key={iv.intervention_code}
-                    id={`cur-${iv.intervention_code}`}
-                    value={iv.intervention_code}
-                    labelText={`${iv.intervention_code} · ${iv.intervention_name}`}
-                  />
-                ))}
-              </RadioButtonGroup>
-            ) : null}
-            {currentIntervention ? (
-              <div className={styles.currentCard}>
-                <div className={styles.ivHead}>
-                  <span className={styles.ivCode}>{currentIntervention.intervention_code}</span>
-                  <Tag size="sm" type="blue">
-                    {currentIntervention.sub_benefit_code || t('noSubBenefit', 'No sub-benefit')}
-                  </Tag>
-                </div>
-                <div className={styles.ivName}>{currentIntervention.intervention_name}</div>
-                <div className={styles.ivFlags}>
-                  <span>{currentIntervention.intervention_payment_mechanism}</span>
-                  {currentIntervention.needs_preauth ? (
-                    <>
-                      <span>·</span>
-                      <span>{t('preauth', 'preauth')}</span>
-                    </>
-                  ) : null}
-                </div>
+              <div className={styles.sectionHead}>
+                <h5>{t('currentIntervention', 'Current intervention')}</h5>
               </div>
-            ) : null}
-          </section>
-
-          {/* Step 2 — sub-benefit, then intervention to switch to */}
-          <section className={styles.section}>
-            <h5 className={styles.sectionTitle}>{t('switchTo', 'Switch to')}</h5>
-            <p className={styles.sectionSub}>
-              {t('pickSubBenefitFirst', 'Pick a sub-benefit to load its interventions — not limited to the source’s.')}
-            </p>
-
-            {!patientId ? (
-              <p className={styles.hintBad}>
-                {t('missingPatientId', "Patient identifier unavailable — can't load interventions.")}
-              </p>
-            ) : (
-              <>
-                <Dropdown
-                  id="sub-benefit"
-                  titleText={t('subBenefit', 'Sub-benefit')}
-                  label={
-                    isLoadingClientSubBenefits
-                      ? t('loading', 'Loading…')
-                      : t('selectSubBenefit', 'Select a sub-benefit')
-                  }
-                  items={clientSubBenefits ?? []}
-                  itemToString={(item) =>
-                    item ? `${(item as ClientSubBenefit).name} (${(item as ClientSubBenefit).code})` : ''
-                  }
-                  selectedItem={(clientSubBenefits ?? []).find((sb) => sb.code === selectedSubBenefitCode) ?? null}
-                  disabled={isLoadingClientSubBenefits}
-                  onChange={({ selectedItem }) => pickSubBenefit((selectedItem as ClientSubBenefit)?.code ?? '')}
-                />
-
-                {selectedSubBenefitCode ? (
-                  isLoadingInterventions ? (
-                    <InlineLoading description={t('loadingInterventions', 'Loading interventions…')} />
-                  ) : targetOptions.length === 0 ? (
-                    <p className={styles.hintBad}>
-                      {t('noInterventionsInSubBenefit', 'No other interventions available in this sub-benefit.')}
-                    </p>
-                  ) : (
-                    <ComboBox
-                      id="target-intervention"
-                      titleText={t('targetIntervention', 'Target intervention')}
-                      placeholder={t('searchIntervention', 'Search by code or name')}
-                      items={targetOptions}
-                      itemToString={(item) =>
-                        item ? `${(item as Intervention).code} · ${(item as Intervention).name}` : ''
-                      }
-                      selectedItem={target ?? null}
-                      onChange={({ selectedItem }) => pickTarget((selectedItem as Intervention)?.code ?? '')}
+              {activeInterventions.length > 1 ? (
+                <RadioButtonGroup
+                  legendText={t('whichToSwitch', 'Which intervention do you want to switch?')}
+                  name="current-intervention"
+                  orientation="vertical"
+                  valueSelected={selectedCurrentCode}
+                  onChange={(value) => pickCurrent(value as string)}
+                >
+                  {activeInterventions.map((iv) => (
+                    <RadioButton
+                      key={iv.intervention_code}
+                      id={`cur-${iv.intervention_code}`}
+                      value={iv.intervention_code}
+                      labelText={`${iv.intervention_code} · ${iv.intervention_name}`}
                     />
-                  )
-                ) : null}
-              </>
-            )}
-
-            {target ? (
-              <div className={styles.ivGrid}>
-                <div className={`${styles.ivTile} ${styles.ivTileActive}`}>
-                  <div className={styles.ivHead}>
-                    <span className={styles.ivCode}>{target.code}</span>
-                    <div className={styles.tagRow}>
-                      <Tag size="sm" type="cyan">
-                        {selectedSubBenefitCode || t('noSubBenefit', 'No sub-benefit')}
-                      </Tag>
-                      {target.needsPreauth ? (
-                        <Tag size="sm" type="magenta">
-                          {t('preauthTag', 'Preauth')}
-                        </Tag>
-                      ) : null}
-                    </div>
-                  </div>
-                  <div className={styles.ivName}>{target.name}</div>
-                  <div className={styles.ivFlags}>
-                    <span>{target.paymentMechanism}</span>
-                  </div>
-                </div>
-              </div>
-            ) : null}
-          </section>
-
-          {/* Step 2b — service type whose SHA-tariff price becomes the
-              switch's billed amount. The OpenMRS order itself is only created
-              after the switch succeeds (see the post-switch section below). */}
-          {target && !switchCompleted ? (
-            <section className={styles.section}>
-              <h5 className={styles.sectionTitle}>{t('serviceType', 'Service type')}</h5>
-              <ComboBox
-                id="service-type"
-                titleText={t('serviceType', 'Service type')}
-                placeholder={t('searchServiceType', 'Search billable service')}
-                items={billableItems ?? []}
-                itemToString={(item) => item?.name ?? ''}
-                selectedItem={selectedBillableItem ?? null}
-                onChange={({ selectedItem }) => setSelectedServiceUuid(selectedItem?.uuid ?? '')}
-              />
-              {selectedBillableItem ? (
-                shaPrice ? (
-                  <p className={styles.sectionSub}>{`${selectedBillableItem.name} (SHA: ${shaPrice.price})`}</p>
-                ) : (
-                  <p className={styles.hintBad}>{t('noShaPrice', 'This service has no SHA price configured.')}</p>
-                )
+                  ))}
+                </RadioButtonGroup>
+              ) : null}
+              {currentIntervention ? (
+                <InterventionCard
+                  label={t('switchingFrom', 'Switching from')}
+                  code={currentIntervention.intervention_code}
+                  name={currentIntervention.intervention_name}
+                  subBenefit={currentIntervention.sub_benefit_code}
+                  payment={currentIntervention.intervention_payment_mechanism}
+                  needsPreauth={currentIntervention.needs_preauth}
+                />
               ) : null}
             </section>
-          ) : null}
 
-          {/* Post-switch — the OpenMRS order is created only once the switch
-              itself has succeeded, so a failure here never leaves an
-              orphaned order; the user retries just this step. */}
-          {switchCompleted ? (
+            {/* 2 — sub-benefit, then the intervention to switch to */}
             <section className={styles.section}>
-              <h5 className={styles.sectionTitle}>{t('switchOrder', 'Switch order')}</h5>
-              {creatingOrder ? (
-                <InlineLoading description={t('creatingOrder', 'Creating order…')} />
-              ) : orderNumber ? (
-                <div className={styles.currentCard}>
-                  <span>
-                    {t('orderCreated', 'Order created')}: <strong>{orderNumber}</strong>
-                  </span>
-                </div>
-              ) : orderError ? (
-                <>
-                  <p className={styles.hintBad}>{orderError}</p>
-                  <Button kind="ghost" size="sm" onClick={attemptCreateOrder}>
-                    {t('retry', 'Retry')}
-                  </Button>
-                </>
-              ) : null}
-
-              {orderNumber ? (
-                creatingBillItem ? (
-                  <InlineLoading description={t('creatingBillItem', 'Creating bill item…')} />
-                ) : billItemCreated ? (
-                  <div className={styles.currentCard}>
-                    <span>{t('billItemCreated', 'Bill item created')}</span>
-                  </div>
-                ) : billItemError ? (
-                  <>
-                    <p className={styles.hintBad}>{billItemError}</p>
-                    <Button kind="ghost" size="sm" onClick={() => attemptCreateBillItem(orderNumber)}>
-                      {t('retry', 'Retry')}
-                    </Button>
-                  </>
-                ) : null
-              ) : null}
-            </section>
-          ) : null}
-
-          {/* Retain bill items */}
-          <section className={styles.section}>
-            <Toggle
-              id="retain-bill-items"
-              size="sm"
-              labelText={t('retainBillItems', 'Retain bill items')}
-              labelA={t('no', 'No')}
-              labelB={t('yes', 'Yes')}
-              toggled={retainBillItems}
-              onToggle={(checked) => setRetainBillItems(checked)}
-            />
-            {retainBillItems ? (
-              <div className={styles.dateRange}>
-                <DatePicker datePickerType="single" dateFormat="Y-m-d" onChange={(dates) => setBillFrom(toIso(dates?.[0]))}>
-                  <DatePickerInput id="bill-from" labelText={t('billFrom', 'Bill from')} placeholder="yyyy-mm-dd" size="md" />
-                </DatePicker>
-                <DatePicker datePickerType="single" dateFormat="Y-m-d" onChange={(dates) => setBillTo(toIso(dates?.[0]))}>
-                  <DatePickerInput id="bill-to" labelText={t('billTo', 'Bill to')} placeholder="yyyy-mm-dd" size="md" />
-                </DatePicker>
+              <div className={styles.sectionHead}>
+                <h5>{t('switchTo', 'Switch to')}</h5>
+                <span className={styles.sectionHint}>
+                  {t('pickSubBenefitFirst', 'Choose a sub-benefit, then one of its interventions')}
+                </span>
               </div>
-            ) : null}
-          </section>
 
-          {/* Confirmation prompt */}
-          {showConfirm && !switchCompleted && currentIntervention && target ? (
-            <div className={styles.switchPrompt}>
-              <Renew size={18} />
-              <div className={styles.switchBody}>
-                <p>
-                  {t('switchConfirmPrompt', 'Switch')}{' '}
-                  <strong>
-                    {currentIntervention.intervention_code} · {currentIntervention.intervention_name}
-                  </strong>{' '}
-                  →{' '}
-                  <strong>
-                    {target.code} · {target.name}
-                  </strong>
-                  , {t('billedAt', 'billed at')}{' '}
-                  <strong>
-                    {shaPrice?.price} {t('via', 'via')} {selectedBillableItem?.name}
-                  </strong>
-                  . {t('billItemsWillBe', 'Bill items will be')}{' '}
-                  <strong>{retainBillItems ? t('retained', 'retained') : t('notRetained', 'not retained')}</strong>.
+              {!patientId ? (
+                <p className={styles.hintBad}>
+                  {t('missingPatientId', "The patient's CR number is missing, so interventions can't be loaded.")}
                 </p>
-                {subBenefitDiffers ? (
-                  <p className={styles.warn}>
-                    <WarningAltFilled size={16} />
-                    <span>
-                      {t('subBenefitChanges', 'Sub-benefit changes from {{from}} to {{to}}.', {
-                        from: currentIntervention.sub_benefit_code || '—',
-                        to: selectedSubBenefitCode || '—',
-                      })}
-                    </span>
-                  </p>
-                ) : null}
-                {target.needsPreauth ? (
-                  <p className={styles.warn}>
-                    <WarningAltFilled size={16} />
-                    <span>{t('targetNeedsPreauth', '{{name}} requires preauthorisation.', { name: target.name })}</span>
-                  </p>
-                ) : null}
-                <div className={styles.switchActions}>
-                  <Button kind="danger--tertiary" size="sm" onClick={confirmSwitch} disabled={submitting}>
-                    {submitting ? (
-                      <InlineLoading description={t('switching', 'Switching…')} />
-                    ) : (
-                      t('confirmSwitch', 'Confirm switch')
-                    )}
-                  </Button>
-                  <Button kind="ghost" size="sm" onClick={() => setShowConfirm(false)} disabled={submitting}>
-                    {t('cancel', 'Cancel')}
-                  </Button>
-                </div>
-              </div>
-            </div>
-          ) : null}
-          </div>
+              ) : (
+                <>
+                  {isLoadingClientSubBenefits ? (
+                    <FieldSkeleton label={t('loadingSubBenefits', 'Loading sub-benefits')} />
+                  ) : (
+                    <Dropdown
+                      id="sub-benefit"
+                      size="sm"
+                      className={styles.wrapList}
+                      titleText={t('subBenefit', 'Sub-benefit')}
+                      label={t('selectSubBenefit', 'Select a sub-benefit')}
+                      items={clientSubBenefits ?? []}
+                      itemToString={(item) =>
+                        item ? `${(item as ClientSubBenefit).name} (${(item as ClientSubBenefit).code})` : ''
+                      }
+                      selectedItem={(clientSubBenefits ?? []).find((sb) => sb.code === selectedSubBenefitCode) ?? null}
+                      onChange={({ selectedItem }) => pickSubBenefit((selectedItem as ClientSubBenefit)?.code ?? '')}
+                    />
+                  )}
 
+                  {selectedSubBenefitCode ? (
+                    isLoadingInterventions ? (
+                      <FieldSkeleton label={t('loadingInterventions', 'Loading interventions')} />
+                    ) : targetOptions.length === 0 ? (
+                      <p className={styles.hintBad}>
+                        {t('noInterventionsInSubBenefit', 'No other interventions in this sub-benefit.')}
+                      </p>
+                    ) : (
+                      <ComboBox
+                        id="target-intervention"
+                        size="sm"
+                        className={styles.wrapList}
+                        titleText={t('targetIntervention', 'Intervention')}
+                        placeholder={t('searchIntervention', 'Search by code or name')}
+                        items={targetOptions}
+                        itemToString={(item) =>
+                          item ? `${(item as Intervention).code} · ${(item as Intervention).name}` : ''
+                        }
+                        shouldFilterItem={({ item, inputValue }) =>
+                          // Once chosen, the box shows the full label: list everything again then
+                          (target && inputValue === `${target.code} · ${target.name}`) ||
+                          matchesTyped(`${(item as Intervention).code} ${(item as Intervention).name}`, inputValue)
+                        }
+                        selectedItem={target ?? null}
+                        onChange={({ selectedItem }) => pickTarget((selectedItem as Intervention)?.code ?? '')}
+                      />
+                    )
+                  ) : null}
+                </>
+              )}
+
+              {target ? (
+                <InterventionCard
+                  tone="to"
+                  label={t('switchingTo', 'Switching to')}
+                  code={target.code}
+                  name={target.name}
+                  subBenefit={selectedSubBenefitCode}
+                  payment={target.paymentMechanism}
+                  needsPreauth={target.needsPreauth}
+                />
+              ) : null}
+            </section>
+
+            {/* 3 — the service whose SHA tariff becomes the switch's billed amount */}
+            {target && !switchCompleted ? (
+              <section className={styles.section}>
+                <div className={styles.sectionHead}>
+                  <h5>{t('billing', 'Billing')}</h5>
+                  <span className={styles.sectionHint}>{t('billingHint', 'Billed at the service’s SHA tariff')}</span>
+                </div>
+                <ComboBox
+                  id="service-type"
+                  size="sm"
+                  className={styles.wrapList}
+                  titleText={t('serviceBilled', 'Service billed')}
+                  placeholder={t('searchServiceType', 'Search billable services')}
+                  items={billableItems ?? []}
+                  itemToString={(item) => item?.name ?? ''}
+                  shouldFilterItem={({ item, inputValue }) =>
+                    inputValue === selectedBillableItem?.name || matchesTyped(item?.name ?? '', inputValue)
+                  }
+                  selectedItem={selectedBillableItem ?? null}
+                  onChange={({ selectedItem }) => setSelectedServiceUuid(selectedItem?.uuid ?? '')}
+                  invalid={Boolean(selectedBillableItem && !shaPrice)}
+                  invalidText={t('noShaPrice', 'This service has no SHA price. Choose another.')}
+                  helperText={
+                    selectedBillableItem && shaPrice
+                      ? t('shaTariff', 'SHA tariff {{amount}}', { amount: formatKes(shaPrice.price) })
+                      : undefined
+                  }
+                />
+              </section>
+            ) : null}
+
+            {/* 4 — whether the bill items already on the bill carry over */}
+            {!switchCompleted ? (
+              <section className={styles.section}>
+                <div className={styles.sectionHead}>
+                  <h5>{t('billItems', 'Bill items')}</h5>
+                </div>
+                <Toggle
+                  id="retain-bill-items"
+                  size="sm"
+                  labelText={t('retainBillItems', 'Keep the bill items already on this claim')}
+                  labelA={t('no', 'No')}
+                  labelB={t('yes', 'Yes')}
+                  toggled={retainBillItems}
+                  onToggle={(checked) => setRetainBillItems(checked)}
+                />
+                {retainBillItems ? (
+                  <div className={styles.dateRange}>
+                    <DatePicker
+                      datePickerType="single"
+                      dateFormat="Y-m-d"
+                      onChange={(dates) => setBillFrom(toIso(dates?.[0]))}
+                    >
+                      <DatePickerInput
+                        id="bill-from"
+                        labelText={t('billFrom', 'Bill from')}
+                        placeholder="yyyy-mm-dd"
+                        size="sm"
+                      />
+                    </DatePicker>
+                    <DatePicker
+                      datePickerType="single"
+                      dateFormat="Y-m-d"
+                      onChange={(dates) => setBillTo(toIso(dates?.[0]))}
+                    >
+                      <DatePickerInput
+                        id="bill-to"
+                        labelText={t('billTo', 'Bill to')}
+                        placeholder="yyyy-mm-dd"
+                        size="sm"
+                      />
+                    </DatePicker>
+                  </div>
+                ) : null}
+              </section>
+            ) : null}
+
+            {/* After the switch: the order, then its bill item. Each failure is retried on its own. */}
+            {switchCompleted ? (
+              <section className={styles.section}>
+                <div className={styles.sectionHead}>
+                  <h5>{t('finishingSwitch', 'Finishing the switch')}</h5>
+                </div>
+                <ol className={styles.steps}>
+                  <li>
+                    {stepIcon('done')}
+                    <span className={styles.stepText}>{t('interventionSwitched', 'Intervention switched')}</span>
+                  </li>
+                  <li>
+                    {stepIcon(orderState)}
+                    <span className={styles.stepText}>
+                      {orderNumber
+                        ? t('orderCreatedNo', 'Order {{orderNumber}} created', { orderNumber })
+                        : creatingOrder
+                          ? t('creatingOrder', 'Creating the order…')
+                          : t('createOrder', 'Create the order')}
+                      {orderError ? <span className={styles.hintBad}>{orderError}</span> : null}
+                    </span>
+                    {orderError && !creatingOrder ? (
+                      <Button kind="tertiary" size="sm" onClick={attemptCreateOrder}>
+                        {t('retry', 'Retry')}
+                      </Button>
+                    ) : null}
+                  </li>
+                  <li>
+                    {stepIcon(billState)}
+                    <span className={styles.stepText}>
+                      {billItemCreated
+                        ? t('billItemCreated', 'Bill item created')
+                        : creatingBillItem
+                          ? t('creatingBillItem', 'Creating the bill item…')
+                          : t('createBillItem', 'Create the bill item')}
+                      {billItemError ? <span className={styles.hintBad}>{billItemError}</span> : null}
+                    </span>
+                    {billItemError && orderNumber && !creatingBillItem ? (
+                      <Button kind="tertiary" size="sm" onClick={() => attemptCreateBillItem(orderNumber)}>
+                        {t('retry', 'Retry')}
+                      </Button>
+                    ) : null}
+                  </li>
+                </ol>
+              </section>
+            ) : null}
+          </div>
         </Form>
       </WorkspaceFrame>
+
+      {/* Confirm in the app's standard popup, as Retire intervention does */}
+      {currentIntervention && target ? (
+        <ConfirmModal
+          open={showConfirm && !switchCompleted}
+          label={t('shaClaim', 'SHA claim')}
+          title={t('switchIntervention', 'Switch intervention')}
+          confirmText={t('confirmSwitch', 'Confirm switch')}
+          busyText={t('switching', 'Switching…')}
+          busy={submitting}
+          onCancel={() => setShowConfirm(false)}
+          onConfirm={() => void confirmSwitch()}
+        >
+          <div className={styles.confirmCards}>
+            <InterventionCard
+              label={t('from', 'From')}
+              code={currentIntervention.intervention_code}
+              name={currentIntervention.intervention_name}
+              subBenefit={currentIntervention.sub_benefit_code}
+            />
+            <ArrowDown size={16} className={styles.confirmArrow} aria-hidden />
+            <InterventionCard
+              tone="to"
+              label={t('to', 'To')}
+              code={target.code}
+              name={target.name}
+              subBenefit={selectedSubBenefitCode}
+            />
+          </div>
+          <dl className={styles.confirmFacts}>
+            <dt>{t('billedAt', 'Billed at')}</dt>
+            <dd>
+              {formatKes(shaPrice?.price)} · {selectedBillableItem?.name}
+            </dd>
+            <dt>{t('billItems', 'Bill items')}</dt>
+            <dd>{retainBillItems ? t('kept', 'Kept') : t('notKept', 'Not kept')}</dd>
+          </dl>
+          {subBenefitDiffers ? (
+            <p className={styles.warn}>
+              <WarningAltFilled size={16} aria-hidden />
+              <span>
+                {t('subBenefitChanges', 'Sub-benefit changes from {{from}} to {{to}}.', {
+                  from: currentIntervention.sub_benefit_code || '—',
+                  to: selectedSubBenefitCode || '—',
+                })}
+              </span>
+            </p>
+          ) : null}
+          {target.needsPreauth ? (
+            <p className={styles.warn}>
+              <WarningAltFilled size={16} aria-hidden />
+              <span>{t('targetNeedsPreauth', '{{name}} needs a preauth.', { name: target.name })}</span>
+            </p>
+          ) : null}
+        </ConfirmModal>
+      ) : null}
     </Workspace2>
   );
 };

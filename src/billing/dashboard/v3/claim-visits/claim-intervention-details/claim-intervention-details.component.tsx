@@ -14,7 +14,7 @@ import {
   SkeletonPlaceholder,
   SkeletonText,
 } from '@carbon/react';
-import { CheckmarkFilled, Locked, WarningAltFilled } from '@carbon/react/icons';
+import { CheckmarkFilled, ErrorFilled, Locked, Time, WarningAltFilled } from '@carbon/react/icons';
 import { showSnackbar, useSession } from '@openmrs/esm-framework';
 import { useTranslation } from 'react-i18next';
 import { launchWorkspaceReturningToCurrent } from '../../../../../shared/utils/workspace-window';
@@ -256,6 +256,28 @@ const ClaimInterventionDetails: React.FC<claimInterventionDetailsProps> = ({
               const preauthGate = preauthGateFor(ci);
               // Preauth status still loading: its tag, lock and actions show as skeletons meanwhile
               const checkingPreauth = Boolean(ci.needs_preauth) && preauthLoading && !preauthPreview && !preauthError;
+              // Where the preauth stands, shown in Attachments since it decides when documents can go in
+              const preauthStatusLine = preauthGate?.locked ? (
+                <p
+                  className={`${styles.noteLine} ${styles.statusLine} ${
+                    preauthGate.tone === 'error'
+                      ? styles.statusError
+                      : preauthGate.tone === 'info'
+                        ? styles.statusInfo
+                        : styles.statusNeutral
+                  }`}
+                  title={[preauthGate.title, preauthGate.message].filter(Boolean).join('. ')}
+                >
+                  {preauthGate.tone === 'error' ? (
+                    <ErrorFilled size={16} aria-hidden />
+                  ) : preauthGate.tone === 'info' ? (
+                    <Time size={16} aria-hidden />
+                  ) : (
+                    <WarningAltFilled size={16} aria-hidden />
+                  )}
+                  <span>{preauthGate.title}</span>
+                </p>
+              ) : null;
               return (
                 <TableRow key={ci.id}>
                   <TableCell className={styles.indexCell}>{index + 1}</TableCell>
@@ -323,91 +345,93 @@ const ClaimInterventionDetails: React.FC<claimInterventionDetailsProps> = ({
                     )}
                   </TableCell>
                   <TableCell>
-                    {docs.length > 0 ? (
-                      <div className={styles.attachCell}>
+                    {/* The count, then where the preauth stands, then what can be done about the documents */}
+                    <div className={styles.attachCell}>
+                      {docs.length > 0 ? (
                         <Tag size="sm" type={missingCount === 0 ? 'green' : 'red'}>
                           {missingCount === 0
                             ? `All ${docs.length} attached`
                             : `${missingCount} of ${docs.length} missing`}
                         </Tag>
-                        {canEditDocuments && checkingPreauth ? (
-                          <SkeletonPlaceholder
-                            className={styles.skeletonButton}
-                            aria-label="Checking the preauth before documents can be attached"
-                          />
-                        ) : canEditDocuments && preauthGate?.locked ? (
-                          <>
-                            {/* No Attach button while the preauth is not approved: say when it can be done */}
-                            <span className={styles.attachWait}>
-                              <Locked size={12} aria-hidden />
-                              Attach documents once SHA approves the preauth.
-                            </span>
-                          </>
-                        ) : canEditDocuments ? (
-                          // All attached: still a real (outlined) button, since a draft's documents can
-                          // be changed; the menu says what each option does to them.
-                          <MenuButton
-                            label={needsDocuments ? 'Attach documents' : 'Update documents'}
-                            kind={needsDocuments ? 'primary' : 'tertiary'}
-                            size="sm"
-                            className={styles.attachMenu}
-                          >
-                            <MenuItem
-                              label={needsDocuments ? 'Generate from EMR' : 'Regenerate from EMR'}
-                              onClick={() => handleGenerateAttachment(ci)}
-                            />
-                            <MenuItem
-                              label={needsDocuments ? 'Upload file' : 'Change uploaded file'}
-                              onClick={() => handleAddAttachment(ci)}
-                            />
-                          </MenuButton>
-                        ) : null}
-                      </div>
-                    ) : (
-                      <Tag type="gray" size="sm">
-                        Not required
-                      </Tag>
-                    )}
-                  </TableCell>
-                  <TableCell>
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.15rem', padding: '0.15rem' }}>
-                      {/* Where the preauth stands, above the action that moves it on */}
+                      ) : (
+                        <Tag type="gray" size="sm">
+                          Not required
+                        </Tag>
+                      )}
                       {checkingPreauth ? (
-                        <div className={styles.skeletonActions} aria-busy="true" aria-label="Checking the preauth">
-                          <SkeletonText width="70%" />
-                          <SkeletonPlaceholder className={styles.skeletonTag} />
+                        <div className={styles.skeletonStatus} aria-busy="true" aria-label="Checking the preauth">
+                          <SkeletonText width="60%" />
+                          {canEditDocuments && docs.length > 0 ? (
+                            <SkeletonPlaceholder className={styles.skeletonButton} />
+                          ) : null}
                         </div>
                       ) : preauthGate?.locked ? (
-                        <Tag
+                        <div className={styles.notes}>
+                          {preauthStatusLine}
+                          {canEditDocuments && docs.length > 0 ? (
+                            // No Attach button while the preauth is not approved: say when it can be done
+                            <p className={styles.noteLine}>
+                              <Locked size={16} aria-hidden />
+                              <span>Attach documents once SHA approves the preauth.</span>
+                            </p>
+                          ) : null}
+                        </div>
+                      ) : canEditDocuments && docs.length > 0 ? (
+                        // All attached: still a real (outlined) button, since a draft's documents can
+                        // be changed; the menu says what each option does to them.
+                        <MenuButton
+                          label={needsDocuments ? 'Attach documents' : 'Update documents'}
+                          kind={needsDocuments ? 'primary' : 'tertiary'}
                           size="sm"
-                          className={styles.preauthState}
-                          type={preauthGate.tone === 'error' ? 'red' : preauthGate.tone === 'info' ? 'blue' : 'gray'}
-                          title={[preauthGate.title, preauthGate.message].filter(Boolean).join('. ')}
+                          className={styles.attachMenu}
                         >
-                          {preauthGate.title}
-                        </Tag>
+                          <MenuItem
+                            label={needsDocuments ? 'Generate from EMR' : 'Regenerate from EMR'}
+                            onClick={() => handleGenerateAttachment(ci)}
+                          />
+                          <MenuItem
+                            label={needsDocuments ? 'Upload file' : 'Change uploaded file'}
+                            onClick={() => handleAddAttachment(ci)}
+                          />
+                        </MenuButton>
                       ) : null}
-                      {checkingPreauth ? null : (
-                      <Tag
-                        type="outline"
-                        disabled={!canRaise || Boolean(openingPreauthFor)}
-                        onClick={() => void handleRaisePreauth(ci)}
-                      >
-                        {openingPreauthFor === ci.intervention_code ? (
-                          <span className={styles.opening}>
-                            <InlineLoading className={styles.openingSpinner} /> Opening…
-                          </span>
+                    </div>
+                  </TableCell>
+                  <TableCell>
+                    <div className={styles.actions}>
+                      {/* The actions, one width, evenly spaced: preauth first, then changes to the intervention */}
+                      <div className={styles.actionButtons}>
+                        {checkingPreauth ? (
+                          <SkeletonPlaceholder className={styles.skeletonTag} aria-label="Checking the preauth" />
                         ) : (
-                          raisePreauthLabel(ci)
+                          <Tag
+                            type="outline"
+                            disabled={!canRaise || Boolean(openingPreauthFor)}
+                            onClick={() => void handleRaisePreauth(ci)}
+                          >
+                            {openingPreauthFor === ci.intervention_code ? (
+                              <span className={styles.opening}>
+                                <InlineLoading className={styles.openingSpinner} /> Opening…
+                              </span>
+                            ) : (
+                              raisePreauthLabel(ci)
+                            )}
+                          </Tag>
                         )}
-                      </Tag>
-                      )}
-                      <Tag type="outline" disabled={!canSwitch} onClick={() => handleSwitchIntervention(ci)}>
-                        Switch intervention
-                      </Tag>
-                      <Tag type="red" disabled={!canSwitch || Boolean(retiringIntervention)} onClick={() => { if (canSwitch && !retiringIntervention) setRetiringIntervention(ci); }}>
-                        {t('retireIntervention', 'Retire intervention')}
-                      </Tag>
+                        <Tag type="outline" disabled={!canSwitch} onClick={() => handleSwitchIntervention(ci)}>
+                          {t('switchIntervention', 'Switch intervention')}
+                        </Tag>
+                        <Tag
+                          type="red"
+                          className={styles.retireTag}
+                          disabled={!canSwitch || Boolean(retiringIntervention)}
+                          onClick={() => {
+                            if (canSwitch && !retiringIntervention) setRetiringIntervention(ci);
+                          }}
+                        >
+                          {t('retireIntervention', 'Retire intervention')}
+                        </Tag>
+                      </div>
                     </div>
                   </TableCell>
                 </TableRow>
@@ -425,7 +449,9 @@ const ClaimInterventionDetails: React.FC<claimInterventionDetailsProps> = ({
           intervention={retiringIntervention}
           consentToken={consentToken}
           locationUuid={locationUuid}
-          canRetire={claimInterventions.some((intervention) => intervention.id === retiringIntervention.id && canSwitchFor(intervention))}
+          canRetire={claimInterventions.some(
+            (intervention) => intervention.id === retiringIntervention.id && canSwitchFor(intervention),
+          )}
           onClose={() => setRetiringIntervention(null)}
           onSuccess={() => {
             setRetiringIntervention(null);

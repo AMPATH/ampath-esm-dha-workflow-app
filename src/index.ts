@@ -21,6 +21,8 @@ import { telemedicinePatientChartMeta } from './dashboard-meta/telemedicine-pati
 import { claimsAdminDashboardMeta } from './dashboard-meta/claims-admin.meta';
 import { hidePageScrollbarUnderMaximizedWorkspace } from './shared/utils/workspace-window';
 import { prefetchPages } from './shared/utils/prefetch-pages';
+// Restyles the framework's "Discard unsaved changes?" popup to match the app's own popups
+import './shared/ui/framework-modals/framework-modals.scss';
 
 export const moduleName = '@ampath/esm-dha-workflow-app';
 
