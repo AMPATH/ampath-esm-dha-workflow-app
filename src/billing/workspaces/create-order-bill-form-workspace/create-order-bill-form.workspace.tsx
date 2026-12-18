@@ -14,11 +14,12 @@ import { createBillLineItem, createOrderBillInHie, createPatientBill, removePati
 import { resolveInventoryItem } from './inventory-item';
 import { IdentifierTypesUuids } from '../../../resources/identifier-types';
 import { type ConfigObject } from '../../../config-schema';
-import { ClientSubBenefit, VisitType, type ClaimIntervention } from '../../../claims';
+import { ClientSubBenefit, VisitType, type ClaimIntervention, type ServiceType } from '../../../claims';
 import { getConsentToken, getPaymentMode, getServiceType } from '../../../shared/services/claims.resource';
 import { VisitTypeUuids } from '../../../shared/constants/visit-types';
 import EligibilityTags from '../../../registry/eligibility/eliigibility-tags/eligibility-tags';
 import SendToQueueModal from '../../../registry/modal/send-to-triage/send-to-queue.modal';
+import EmergencySelectionFields, { type EmergencySelection } from './emergency-selection.component';
 
 interface CreateOrderBillFormProps {
   workspaceTitle?: string;
@@ -34,6 +35,23 @@ interface CreateOrderBillFormProps {
   inventoryProductUuid?: string;
   /** The batch already chosen when dispensing a commodity; recorded on the bill line as is. */
   batchNumber?: string;
+}
+
+interface BillOrderPayload {
+  bill_uuid: string;
+  order_no: string;
+  line_item_uuid: string;
+  patient_uuid: string;
+  intervention_code?: string;
+  protocal_code?: string;
+  sub_benefit_code?: string;
+  service_type?: ServiceType;
+  requires_preauth?: boolean;
+  normal_preauth?: boolean;
+  elective_preauth?: boolean;
+  consent_token?: string;
+  applicable_document_types?: string;
+  required_preauth_document_types?: string;
 }
 
 const CreateOrderBillForm: React.FC<Workspace2DefinitionProps<CreateOrderBillFormProps>> = ({
@@ -88,6 +106,7 @@ const CreateOrderBillForm: React.FC<Workspace2DefinitionProps<CreateOrderBillFor
   const [triggerAddIntervention, setTriggerAddIntervention] = useState<boolean>(false);
   const [interventionResult, setInterventionResult] = useState<ClaimIntervention>();
   const [selectedSubBenefit, setSelectedSubBenefit] = useState<ClientSubBenefit>();
+  const [emergencySelection, setEmergencySelection] = useState<EmergencySelection | null>(null);
   const [pendingSubmitData, setPendingSubmitData] = useState<CreateOrderBillFormSchema | null>(null);
   const [isSubmitPending, setIsSubmitPending] = useState(false);
   const [showStartVisitModal, setShowStartVisitModal] = useState(false);
@@ -204,7 +223,7 @@ const CreateOrderBillForm: React.FC<Workspace2DefinitionProps<CreateOrderBillFor
       return filteredItems;
     }
     return [];
-  }, [selectedBillableItem, initialPriceName]);
+  }, [selectedBillableItem, lineItems]);
 
   const defaultBillableItemUuid = useMemo(() => {
     if (isDrug && drugUuid) {
@@ -245,7 +264,7 @@ const CreateOrderBillForm: React.FC<Workspace2DefinitionProps<CreateOrderBillFor
       return sPs;
     }
     return [];
-  }, [billableItem, identifiers, isSHAEligible, isDrug]);
+  }, [billableItem, identifiers, isSHAEligible, isDrug, nonSHAPaymentModes]);
 
   const isSHAPaymentMode = useMemo(() => {
     if (servicePrices && selectedServicePriceUuid && shaPaymentModes) {
@@ -281,11 +300,18 @@ const CreateOrderBillForm: React.FC<Workspace2DefinitionProps<CreateOrderBillFor
     return null;
   }, [billableItem, initialPriceName, activeVisit, servicePrices]);
 
+  const selectedPriceIsAvailable = Boolean(
+    selectedServicePrice &&
+    servicePrices.some((price) =>
+      selectedServicePrice === `${billableItem[0]?.uuid}#${price?.uuid}#${price?.paymentMode?.uuid}`,
+    ),
+  );
+
   useEffect(() => {
-    if (initialUnitPriceUuid && !selectedServicePrice) {
-      setValue('unitPrice', initialUnitPriceUuid, { shouldValidate: true });
+    if (!selectedPriceIsAvailable && selectedServicePrice !== initialUnitPriceUuid) {
+      setValue('unitPrice', initialUnitPriceUuid ?? '', { shouldValidate: true });
     }
-  }, [initialUnitPriceUuid, selectedServicePrice, setValue]);
+  }, [initialUnitPriceUuid, selectedServicePrice, selectedPriceIsAvailable, setValue]);
 
   const visitType: VisitType = useMemo(() => {
     if (activeVisit) {
@@ -297,10 +323,21 @@ const CreateOrderBillForm: React.FC<Workspace2DefinitionProps<CreateOrderBillFor
         if (visitTypeUuid === VisitTypeUuids.INPATIENT_VISIT_TYPE_UUID) {
           return 'INPATIENT';
         }
+        if (visitTypeUuid === VisitTypeUuids.EMERGENCY_VISIT_TYPE_UUID) {
+          return 'EMERGENCY';
+        }
       }
     }
     return 'OUTPATIENT';
   }, [activeVisit, VisitTypeUuids]);
+
+  const isEmergencySha = isSHAPaymentMode && visitType === 'EMERGENCY';
+  console.log("isEmergencySha", isEmergencySha);
+  console.log("isSHAPaymentMode", isSHAPaymentMode);
+
+  useEffect(() => {
+    setEmergencySelection(null);
+  }, [isEmergencySha, sessionLocation?.sessionLocation?.uuid]);
 
   const consentToken = useMemo(() => {
     if (activeVisit) {
@@ -318,6 +355,12 @@ const CreateOrderBillForm: React.FC<Workspace2DefinitionProps<CreateOrderBillFor
   };
 
   const handleFormSubmit = async (data) => {
+    if (!selectedPriceIsAvailable || data.unitPrice !== selectedServicePrice) {
+      throw new Error(t('selectServicePrice', 'Select a valid service price before saving.'));
+    }
+    if (isEmergencySha && (!emergencySelection?.intervention?.code || !emergencySelection?.protocol?.protocolCode)) {
+      throw new Error(t('selectEmergencyInterventionAndProtocol', 'Select an emergency intervention and protocol before saving.'));
+    }
     const unitPriceTxt = data?.unitPrice;
     const servicePriceUuid = unitPriceTxt?.split('#')[1];
     const cashPointUuid = data?.cashPoint;
@@ -362,14 +405,35 @@ const CreateOrderBillForm: React.FC<Workspace2DefinitionProps<CreateOrderBillFor
     }
 
     if (billUuid) {
-      let hiePayload = {
+      let hiePayload: BillOrderPayload = {
         bill_uuid: billUuid,
         order_no: order?.orderNumber,
         line_item_uuid: lineItemUuid,
         patient_uuid: patientUuid,
       };
 
-      if (interventionResult) {
+      if (isEmergencySha && emergencySelection) {
+        const { intervention, protocol } = emergencySelection;
+        const requiresPreauth = Boolean(intervention.needsPreauth);
+        const isElective = requiresPreauth && Boolean(intervention.needsManualPreauthApproval);
+        hiePayload = {
+          ...hiePayload,
+          intervention_code: intervention.code,
+          // The bill-order API uses this legacy spelling for the protocol code.
+          protocal_code: protocol.protocolCode,
+          service_type: 'EMERGENCY',
+          requires_preauth: requiresPreauth,
+          normal_preauth: requiresPreauth && !isElective,
+          elective_preauth: isElective,
+          ...(consentToken && { consent_token: consentToken }),
+          ...(intervention.applicableDocumentTypes?.length && {
+            applicable_document_types: intervention.applicableDocumentTypes.join(','),
+          }),
+          ...(intervention.requiredPreauthDocumentTypes?.length && {
+            required_preauth_document_types: intervention.requiredPreauthDocumentTypes.join(','),
+          }),
+        };
+      } else if (isSHAPaymentMode && interventionResult) {
         const requiresPreauth = Boolean(interventionResult.needs_preauth);
         const isElective =
           Boolean(interventionResult.needs_preauth) && Boolean(interventionResult.needs_manual_preauth);
@@ -468,7 +532,7 @@ const CreateOrderBillForm: React.FC<Workspace2DefinitionProps<CreateOrderBillFor
   const onSubmit = async (data) => {
     try {
       // start claim visit
-      if (isSHAPaymentMode && canStartClaimVisit && !consentToken) {
+      if (isSHAPaymentMode && !isEmergencySha && canStartClaimVisit && !consentToken) {
         setShowStartVisitModal(true);
         return;
       }
@@ -478,7 +542,7 @@ const CreateOrderBillForm: React.FC<Workspace2DefinitionProps<CreateOrderBillFor
 
       setIsSubmitPending(true);
 
-      if (isSHAPaymentMode) {
+      if (isSHAPaymentMode && !isEmergencySha) {
         setPendingSubmitData(data);
         setTriggerAddIntervention(true);
         if (interventionResult) {
@@ -730,7 +794,7 @@ const CreateOrderBillForm: React.FC<Workspace2DefinitionProps<CreateOrderBillFor
                           >
                             <SelectItem value="" text="Select cashpoint" />
                             {cashPoints.map((cashPoint) => {
-                              return <SelectItem value={cashPoint?.uuid} text={cashPoint?.name} />;
+                              return <SelectItem key={cashPoint?.uuid} value={cashPoint?.uuid} text={cashPoint?.name} />;
                             })}
                           </Select>
                         ) : (
@@ -761,13 +825,13 @@ const CreateOrderBillForm: React.FC<Workspace2DefinitionProps<CreateOrderBillFor
                               onChange={(e) => {
                                 field.onChange(e.target.value);
                               }}
-                              defaultValue={initialUnitPriceUuid ?? null}
+                              value={field.value ?? ''}
                             >
                               <SelectItem value="" text="Select service price" />
                               {servicePrices.map((service) => {
                                 const value = serviceUuid + '#' + service?.uuid + '#' + service?.paymentMode?.uuid;
                                 const text = `${service?.name} - ${service?.price}`;
-                                return <SelectItem value={value} text={text} />;
+                                return <SelectItem key={value} value={value} text={text} />;
                               })}
                             </Select>
                           ) : (
@@ -785,7 +849,12 @@ const CreateOrderBillForm: React.FC<Workspace2DefinitionProps<CreateOrderBillFor
               </Column>
               {isSHAPaymentMode ? (
                 <Column>
-                  {canStartClaimVisit && !consentToken ? (
+                  {isEmergencySha ? (
+                    <EmergencySelectionFields
+                      locationUuid={sessionLocation?.sessionLocation?.uuid}
+                      onChange={setEmergencySelection}
+                    />
+                  ) : canStartClaimVisit && !consentToken ? (
                     <InlineNotification
                       kind="info-square"
                       title="No active claim visit. Continue to start a Claim visit."
@@ -821,12 +890,13 @@ const CreateOrderBillForm: React.FC<Workspace2DefinitionProps<CreateOrderBillFor
               kind="primary"
               type="submit"
               disabled={
-                isSubmitting || isSubmitPending || !isDirty || !isValid || (isDrug && switchDrug && !selectedSwitchedDrug)
+                isSubmitting || isSubmitPending || !isDirty || !isValid || !selectedPriceIsAvailable || (isDrug && switchDrug && !selectedSwitchedDrug) ||
+                (isEmergencySha && !emergencySelection)
               }
             >
               {isSubmitting || isSubmitPending ? (
                 <InlineLoading description={t('submitting', 'Submitting...')} />
-              ) : isSHAPaymentMode && canStartClaimVisit && !consentToken ? (
+              ) : isSHAPaymentMode && !isEmergencySha && canStartClaimVisit && !consentToken ? (
                 t('startClaimVisit', 'Start claim visit')
               ) : (
                 t('saveAndClose', 'Save & close')
