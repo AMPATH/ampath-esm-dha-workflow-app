@@ -527,6 +527,10 @@ const ClaimVisitDetails: React.FC<claimVisitDetailsProps> = ({
               <dt>Total Net Amount</dt>
               <dd>{claimsVisit.total_claim_net_amount}</dd>
             </div>
+            <div className={styles.detailRow}>
+              <dt>Consent Token</dt>
+              <dd>{claimsVisit.authorization_code}</dd>
+            </div>
           </dl>
         </section>
         {payerPreviewResult && (
