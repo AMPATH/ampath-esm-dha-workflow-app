@@ -52,6 +52,8 @@ interface BillOrderPayload {
   consent_token?: string;
   applicable_document_types?: string;
   required_preauth_document_types?: string;
+  prescription_status?: boolean;
+  dispense_status?: boolean;
 }
 
 const CreateOrderBillForm: React.FC<Workspace2DefinitionProps<CreateOrderBillFormProps>> = ({
@@ -476,6 +478,14 @@ const CreateOrderBillForm: React.FC<Workspace2DefinitionProps<CreateOrderBillFor
         hiePayload = {
           ...hiePayload,
           ...intervention,
+        };
+      }
+
+      if (isDrug) {
+        hiePayload = {
+          ...hiePayload,
+          prescription_status: true,
+          dispense_status: true,
         };
       }
 
