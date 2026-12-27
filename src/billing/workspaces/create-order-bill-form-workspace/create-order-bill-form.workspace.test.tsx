@@ -62,8 +62,13 @@ beforeEach(() => {
   jest.mocked(fetchEmergencyProtocals).mockResolvedValue({ results: [{ protocolCode: 'P-1', name: 'Protocol one' }] });
 });
 
-function renderWorkspace() {
-  return render(<CreateOrderBillForm closeWorkspace={jest.fn()} workspaceProps={{ order, quantity: 1, mutated: jest.fn(), serviceTypeUuid: 'type' } as any} />);
+function renderWorkspace(workspaceProps: Record<string, unknown> = {}) {
+  return render(
+    <CreateOrderBillForm
+      closeWorkspace={jest.fn()}
+      workspaceProps={{ order, quantity: 1, mutated: jest.fn(), serviceTypeUuid: 'type', ...workspaceProps } as any}
+    />,
+  );
 }
 
 it.each([
@@ -143,4 +148,41 @@ it('clears a stale price when the billable item changes', async () => {
   await waitFor(() => expect(screen.getByLabelText('Select service price *')).toHaveValue(''));
   expect(screen.queryByLabelText('Emergency intervention *')).not.toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'Save & close' })).toBeDisabled();
+});
+
+it('adds prescription fields to emergency SHA drug bills', async () => {
+  const drugOrder = { ...order, drug: { uuid: 'drug-1', display: 'Test drug' } };
+  jest.mocked(resources.useOrderBillableItems).mockReturnValue({
+    lineItems: [{
+      ...billableItem,
+      drug: { uuid: 'drug-1' },
+      drugPrices: billableItem.servicePrices,
+    }],
+  } as any);
+  jest.mocked(resources.useInventoryBatches).mockReturnValue({
+    drugBatches: { lots: [{ name: 'LOT-1', quantity: 10, expiration_date: '2027-01-01' }] },
+  } as any);
+
+  renderWorkspace({ order: drugOrder, servicePointName: 'PHARMACY' });
+  await screen.findByLabelText('Select service price *');
+  fireEvent.change(screen.getByLabelText('Select service price *'), {
+    target: { value: 'service-1#price-sha#sha' },
+  });
+  fireEvent.change(screen.getByLabelText('Select batch *'), { target: { value: 'LOT-1' } });
+  fireEvent.change(await screen.findByLabelText('Emergency intervention *'), { target: { value: 'I-1' } });
+  fireEvent.change(await screen.findByLabelText('Protocol *'), { target: { value: 'P-1' } });
+
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Save & close' })).toBeEnabled());
+  fireEvent.click(screen.getByRole('button', { name: 'Save & close' }));
+
+  await waitFor(() =>
+    expect(resources.createOrderBillInHie).toHaveBeenCalledWith(
+      expect.objectContaining({
+        intervention_code: 'I-1',
+        protocal_code: 'P-1',
+        prescription_status: true,
+        dispense_status: true,
+      }),
+    ),
+  );
 });
