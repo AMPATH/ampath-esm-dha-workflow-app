@@ -282,6 +282,8 @@ export type AddClaimLineDto = {
   orderNo: string;
   /** Best-effort; hie-saf may not forward yet */
   preauthCode?: string;
+  prescriptionStatus?: 'ISSUED' | 'NOT ISSUED';
+  dispenseStatus?: 'ISSUED' | 'NOT ISSUED' | 'NOT APPLICABLE';
 };
 
 export type RemoveClaimLineDto = {
