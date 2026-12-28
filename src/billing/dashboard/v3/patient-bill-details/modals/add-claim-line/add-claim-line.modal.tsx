@@ -11,7 +11,7 @@ import { addClaimItem, fetchProviderClaimPreview } from '../../../../../billing-
 import { showSnackbar } from '@openmrs/esm-framework';
 import { addEmergencyProtocal } from '../../../../../../registry/emergency/emergency.resource';
 import { fetchShaInterventionByCode } from '../../../../../../claims/claims.resource';
-import { hasActiveClaimLine, isCaseBased } from '../../claim-line-utils';
+import { getClaimLineOrderStatuses, hasActiveClaimLine, isCaseBased } from '../../claim-line-utils';
 
 const validTariff = (value: string) => /^\d+(?:\.\d+)?$/.test(value) && Number.isFinite(Number(value));
 
@@ -201,6 +201,7 @@ const AddClaimLineModal: React.FC<addClaimLineModalProps> = ({
       quantity: caseBased ? '1' : String(billItem.item_quantity),
       locationUuid: locationUuid,
       orderNo: String(billItem.order_no ?? ''),
+      ...getClaimLineOrderStatuses(billItem.prescription_status, billItem.dispense_status),
     };
   }
 

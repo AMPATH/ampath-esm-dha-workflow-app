@@ -42,6 +42,8 @@ export type PatientFacilityBillDetails = {
   requires_radiology_preauth?: boolean | number | string;
   requires_optical_preauth?: boolean | number | string;
   protocal_code?: string;
+  prescription_status?: boolean | number | string | null;
+  dispense_status?: boolean | number | string | null;
 };
 
 export type ClaimVisitsDto = {
@@ -238,6 +240,8 @@ export type AddClaimLineDto = {
   orderNo: string;
   /** Best-effort; hie-saf may not forward yet */
   preauthCode?: string;
+  prescriptionStatus?: 'ISSUED' | 'NOT ISSUED';
+  dispenseStatus?: 'ISSUED' | 'NOT ISSUED' | 'NOT APPLICABLE';
 };
 
 export type AddProtocalDto = {
