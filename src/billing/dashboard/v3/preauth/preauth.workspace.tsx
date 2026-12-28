@@ -1,7 +1,9 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { CheckmarkFilled } from '@carbon/react/icons';
+import { icd11CodeFrom, stripIcd11Code } from './icd11-code';
+import { humanizeDocType } from '../claim-visits/claim-intervention-details/required-documents';
 import {
   Button,
-  ButtonSet,
   Checkbox,
   ComboBox,
   DatePicker,
@@ -10,6 +12,8 @@ import {
   Form,
   InlineLoading,
   InlineNotification,
+  SkeletonPlaceholder,
+  SkeletonText,
   RadioButton,
   RadioButtonGroup,
   Tag,
@@ -31,7 +35,10 @@ import {
   DISABLE_DUPLICATE_PREAUTH_CHECK,
   extractHieErrorMessage,
   extractPreauthDoctorIdentifiers,
+  extractPreauthNotesFromItem,
+  extractPreauthStatusForIntervention,
   fetchShaInterventionByCode,
+  findPreauthPreviewForIntervention,
   findExistingPreauthForCrAndShaCode,
   getPreauthPreview,
   getServiceType,
@@ -40,10 +47,14 @@ import {
   preauthAttachmentFieldName,
   removePreauthDoctor,
   unwrapPreauthPreviewItems,
+  usePreauthPreview,
   type ExistingPreauthMatch,
   type PreauthFormPayload,
 } from '../../../../claims/claims.resource';
 import { resolvePreVisitConsentAuthorization, sendClaimsOTP } from '../../../../registry/hie.resource';
+import WorkspaceFooter from '../../../../shared/ui/workspace-footer/workspace-footer.component';
+import { preauthReasons } from '../../v2/facility-bills/preauths-datatables/preauth-notes';
+import { statusMeta } from '../../v2/facility-bills/claim-status';
 import type { PatientContactResult } from '../../../../registry/hie.types';
 import {
   createElectivePreauth,
@@ -52,7 +63,11 @@ import {
   resolveOrCreateElectivePreVisitAuthorization,
   sendElectivePreauthOtp,
 } from './elective/elective-authorize.resource';
-import { addClaimDiagnosis, fetchPatientDiagnosesForBilling, preferredDiagnosisForPreauth } from '../../../billing-claims.resource';
+import {
+  addClaimDiagnosis,
+  fetchPatientDiagnosesForBilling,
+  preferredDiagnosisForPreauth,
+} from '../../../billing-claims.resource';
 import { ensureInterventionOnVisit } from '../../../../claims/interventions.resource';
 import type { ConfigObject, ShaPaymentModes } from '../../../../config-schema';
 import { isShaPaymentModeUuid } from '../../../../registry/insurance-payment-mode.util';
@@ -112,8 +127,7 @@ function unitPriceFromBillableService(
 
 /** ComboBox row: visit diagnosis (ETL) or concept-dictionary hit. */
 type DiagnosisPick =
-  | { kind: 'visit'; key: string; dx: AmrsVisitDiagnosis }
-  | { kind: 'concept'; key: string; hit: DiagnosisConceptHit };
+  { kind: 'visit'; key: string; dx: AmrsVisitDiagnosis } | { kind: 'concept'; key: string; hit: DiagnosisConceptHit };
 
 const visitDxPick = (dx: AmrsVisitDiagnosis): DiagnosisPick => ({
   kind: 'visit',
@@ -127,20 +141,32 @@ const conceptDxPick = (hit: DiagnosisConceptHit): DiagnosisPick => ({
   hit,
 });
 
-const diagnosisPickLabel = (item: DiagnosisPick | null) => {
-  if (!item) return '';
-  if (item.kind === 'visit') {
-    const d = item.dx;
-    const rank =
-      d.dx_rank != null && Number.isFinite(Number(d.dx_rank)) ? ` · Rank ${Number(d.dx_rank)}` : '';
-    return `${d.icd11_code ?? '—'} · ${d.concept_source_name || d.encounter_type || 'Visit diagnosis'}${rank}`;
-  }
-  return `${item.hit.icd11Code} · ${item.hit.display}`;
-};
-
+/** The diagnosis's ICD-11 code: its mapped code, else one written in its name ("NC12.1 - …"). */
 const diagnosisPickCode = (item: DiagnosisPick | null) => {
   if (!item) return '';
-  return item.kind === 'visit' ? item.dx.icd11_code ?? '' : item.hit.icd11Code;
+  return item.kind === 'visit'
+    ? icd11CodeFrom(item.dx.icd11_code, item.dx.concept_name, item.dx.hl7_code)
+    : icd11CodeFrom(item.hit.icd11Code, item.hit.display);
+};
+
+/** The diagnosis's name, without its code when the name carries it too. */
+const diagnosisPickName = (item: DiagnosisPick | null) => {
+  if (!item) return '';
+  const name =
+    item.kind === 'visit'
+      ? item.dx.concept_name || item.dx.concept_source_name || item.dx.encounter_type || 'Visit diagnosis'
+      : item.hit.display;
+  return stripIcd11Code(name, diagnosisPickCode(item)) || name;
+};
+
+/** "NC12.1 · Fracture of scapula · Rank 1"; a diagnosis with no code shows just its name. */
+const diagnosisPickLabel = (item: DiagnosisPick | null) => {
+  if (!item) return '';
+  const rank =
+    item.kind === 'visit' && item.dx.dx_rank != null && Number.isFinite(Number(item.dx.dx_rank))
+      ? `Rank ${Number(item.dx.dx_rank)}`
+      : '';
+  return [diagnosisPickCode(item), diagnosisPickName(item), rank].filter(Boolean).join(' · ');
 };
 
 const DEFAULT_DOCTOR_ID_TYPE = 'National ID' as const;
@@ -236,11 +262,7 @@ const normalizeRegulationBody = (value?: string | null): RegulationBody => {
   if (upper.includes('KMPDC') || upper.includes('MEDICAL PRACTITIONER') || upper.includes('DOCTOR')) {
     return 'KMPDC';
   }
-  if (
-    upper.includes('CLINICAL OFFICER') ||
-    upper === 'COC' ||
-    upper.includes('CLINICAL OFFICERS COUNCIL')
-  ) {
+  if (upper.includes('CLINICAL OFFICER') || upper === 'COC' || upper.includes('CLINICAL OFFICERS COUNCIL')) {
     return 'COC';
   }
   if (upper.includes('NURS') || upper === 'NCK' || upper.includes('NURSING COUNCIL')) {
@@ -335,7 +357,9 @@ const PreauthForm: React.FC<PreauthFormProps> = ({
 
   const [serviceStart, setServiceStart] = useState(toIsoLocal());
   const [serviceEnd, setServiceEnd] = useState(toIsoLocal(dayjs().add(30, 'minute').toDate()));
-  const [providerEmail, setProviderEmail] = useState(session?.user?.username?.includes('@') ? session.user.username : '');
+  const [providerEmail, setProviderEmail] = useState(
+    session?.user?.username?.includes('@') ? session.user.username : '',
+  );
   const [unitPrice, setUnitPrice] = useState(() =>
     String(billItem.item_price ?? billItem.item_total_price ?? '').trim(),
   );
@@ -451,10 +475,7 @@ const PreauthForm: React.FC<PreauthFormProps> = ({
       showSnackbar({
         kind: 'error',
         title: t('missingConsentToken', 'Missing claim token'),
-        subtitle: t(
-          'missingConsentTokenDetail',
-          'A preexisting visit claim token is required to raise preauth.',
-        ),
+        subtitle: t('missingConsentTokenDetail', 'A preexisting visit claim token is required to raise preauth.'),
       });
       void closeWorkspace();
     }
@@ -493,6 +514,16 @@ const PreauthForm: React.FC<PreauthFormProps> = ({
   }, [isElective, consentMethod, crNo, locationUuid]);
 
   const consentToken = activeConsentToken;
+
+  // Resubmitting: the last preauth for this intervention and why SHA turned it down, so the user
+  // can fix that this time. Read from the same (cached) preview the claim screen used.
+  const { preview: priorPreview } = usePreauthPreview(isElective ? undefined : consentTokenProp, locationUuid);
+  const priorCode = (intervention.code || billItem.intervention_code || '').trim();
+  const priorStatus = extractPreauthStatusForIntervention(priorPreview, priorCode);
+  const priorReasons =
+    priorStatus && isPreauthResubmittable(priorStatus)
+      ? preauthReasons(extractPreauthNotesFromItem(findPreauthPreviewForIntervention(priorPreview, priorCode)))
+      : [];
 
   // Detect an existing active preauth for the same CR + SHA intervention code.
   useEffect(() => {
@@ -543,13 +574,22 @@ const PreauthForm: React.FC<PreauthFormProps> = ({
   ]);
 
   // Enrich specialty flags + preauth document types from SHA interventions coverage.
+  // The form opens at once; the attachments show a skeleton until SHA's document list is in.
+  const [loadingShaDocs, setLoadingShaDocs] = useState(true);
   useEffect(() => {
     const patientId = (billItem.cr_no ?? '').trim();
     const code = (intervention.code || billItem.intervention_code || '').trim();
     const subBenefit = String(billItem.sub_benefit_code ?? '').trim();
-    if (!patientId || !locationUuid || !code) return;
+    if (!patientId || !locationUuid || !code) {
+      setLoadingShaDocs(false);
+      return;
+    }
 
     let cancelled = false;
+    // A slow SHA must not hold the form: after 10 s keep the documents saved on the visit
+    const giveUp = window.setTimeout(() => {
+      if (!cancelled) setLoadingShaDocs(false);
+    }, 10000);
     (async () => {
       try {
         const sha = await fetchShaInterventionByCode(patientId, locationUuid, code, subBenefit || undefined);
@@ -579,9 +619,7 @@ const PreauthForm: React.FC<PreauthFormProps> = ({
         if (shaRequired.length || shaApplicable.length) {
           const nextRequired = shaRequired.length ? shaRequired : requiredDocs;
           const requiredSet = new Set(nextRequired);
-          const nextOptional = (shaApplicable.length ? shaApplicable : optionalDocs).filter(
-            (d) => !requiredSet.has(d),
-          );
+          const nextOptional = (shaApplicable.length ? shaApplicable : optionalDocs).filter((d) => !requiredSet.has(d));
           setRequiredDocs(nextRequired);
           setOptionalDocs(nextOptional);
           // Reseed required rows only when the user has not attached files yet.
@@ -599,20 +637,27 @@ const PreauthForm: React.FC<PreauthFormProps> = ({
         }
       } catch {
         // Keep launch-prop flags / docs if coverage lookup fails
+      } finally {
+        window.clearTimeout(giveUp);
+        if (!cancelled) setLoadingShaDocs(false);
       }
     })();
 
     return () => {
       cancelled = true;
+      window.clearTimeout(giveUp);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- seed once from SHA; avoid re-loop on doc state
   }, [billItem.cr_no, billItem.intervention_code, intervention.code, locationUuid]);
 
-  useEffect(() => () => {
-    abortRef.current?.abort();
-    if (providerSearchTimer.current) clearTimeout(providerSearchTimer.current);
-    if (dxSearchTimer.current) clearTimeout(dxSearchTimer.current);
-  }, []);
+  useEffect(
+    () => () => {
+      abortRef.current?.abort();
+      if (providerSearchTimer.current) clearTimeout(providerSearchTimer.current);
+      if (dxSearchTimer.current) clearTimeout(dxSearchTimer.current);
+    },
+    [],
+  );
 
   const markDirty = () => setDirty(true);
 
@@ -622,8 +667,9 @@ const PreauthForm: React.FC<PreauthFormProps> = ({
       markDirty();
     }
     setSelectedDx(pick);
+    // A pick without any code clears the field, so the last diagnosis's code is not sent by mistake
     const code = diagnosisPickCode(pick);
-    if (code) {
+    if (code || pick) {
       setIcdCode(code);
     }
     if (pick?.kind === 'visit') {
@@ -656,9 +702,14 @@ const PreauthForm: React.FC<PreauthFormProps> = ({
           locationUuid,
         });
         if (!cancelled) {
-          setVisitDiagnoses(results ?? []);
+          // Diagnoses with no ICD-11 mapping but the code in their name ("NC12.1 - …") count as coded
+          const coded = (results ?? []).map((d) => ({
+            ...d,
+            icd11_code: icd11CodeFrom(d.icd11_code, d.concept_name, d.hl7_code),
+          }));
+          setVisitDiagnoses(coded);
           if (!encounterDxAppliedRef.current) {
-            const preferred = preferredDiagnosisForPreauth(results ?? []);
+            const preferred = preferredDiagnosisForPreauth(coded);
             if (preferred) {
               applyDiagnosisPick(visitDxPick(preferred), { fromUser: false });
             }
@@ -716,7 +767,7 @@ const PreauthForm: React.FC<PreauthFormProps> = ({
       setSearchingDx(true);
       try {
         const hits = await searchDiagnosisConcepts(q);
-        setConceptDxHits(hits);
+        setConceptDxHits(hits.map((h) => ({ ...h, icd11Code: icd11CodeFrom(h.icd11Code, h.display) })));
       } catch {
         setConceptDxHits([]);
       } finally {
@@ -913,7 +964,7 @@ const PreauthForm: React.FC<PreauthFormProps> = ({
         const hit: DiagnosisConceptHit = {
           uuid: preferredDx.conceptUuid,
           display: preferredDx.display || preferredDx.icd11Code || preferredDx.conceptUuid,
-          icd11Code: preferredDx.icd11Code || '',
+          icd11Code: icd11CodeFrom(preferredDx.icd11Code, preferredDx.display),
         };
         setConceptDxHits((prev) => {
           if (prev.some((p) => p.uuid === hit.uuid)) return prev;
@@ -957,11 +1008,7 @@ const PreauthForm: React.FC<PreauthFormProps> = ({
       }
 
       const relevant = new Set<PreauthFormFieldKey>();
-      if (
-        specialty.requiresRadiologyPreauth ||
-        specialty.requiresOpticalPreauth ||
-        specialty.requiresRenalPreauth
-      ) {
+      if (specialty.requiresRadiologyPreauth || specialty.requiresOpticalPreauth || specialty.requiresRenalPreauth) {
         // Specialty: clinical indications must come from the Pre-authorization form (locked).
         relevant.add('clinicalIndications');
       }
@@ -977,9 +1024,7 @@ const PreauthForm: React.FC<PreauthFormProps> = ({
       }
 
       setFormRelevant(relevant);
-      setFormFound(
-        values ? new Set([...relevant].filter((k) => values.found.has(k))) : new Set(),
-      );
+      setFormFound(values ? new Set([...relevant].filter((k) => values.found.has(k))) : new Set());
       setFormLoadState(needsForm || model ? 'done' : 'idle');
     })();
 
@@ -1124,9 +1169,15 @@ const PreauthForm: React.FC<PreauthFormProps> = ({
     }, 300);
   };
 
-  const requiredAttachmentsReady = useMemo(() => {
-    return attachments.filter((a) => a.required).every((a) => Boolean(a.file));
-  }, [attachments]);
+  // Required documents still without a file: Submit preauth stays off until there are none
+  const missingRequiredDocs = useMemo(
+    () => attachments.filter((a) => a.required && !a.file).map((a) => humanizeDocType(a.document_type)),
+    [attachments],
+  );
+  const requiredAttachmentsReady = missingRequiredDocs.length === 0;
+  // Set when Submit preauth is clicked with documents missing: those rows are then outlined in red
+  const [showAttachmentErrors, setShowAttachmentErrors] = useState(false);
+  const attachmentsRef = useRef<HTMLDivElement>(null);
 
   const handleSendOtp = async () => {
     if (!crNo) {
@@ -1179,7 +1230,9 @@ const PreauthForm: React.FC<PreauthFormProps> = ({
   };
 
   const resolveElectiveServiceType = (): string => {
-    const fromBill = String(billItem.service_type ?? '').trim().toUpperCase();
+    const fromBill = String(billItem.service_type ?? '')
+      .trim()
+      .toUpperCase();
     if (fromBill === 'OUTPATIENT' || fromBill === 'INPATIENT' || fromBill === 'CAPITATION') {
       return fromBill;
     }
@@ -1252,11 +1305,11 @@ const PreauthForm: React.FC<PreauthFormProps> = ({
         beneficiaryCode: crNo,
       });
       const token = String(auth?.token ?? '').trim();
-      const status = String(auth?.status ?? '').trim().toUpperCase();
+      const status = String(auth?.status ?? '')
+        .trim()
+        .toUpperCase();
       if (!token) {
-        throw new Error(
-          'No pre-visit authorization found. Finish biometric authorize, then confirm here.',
-        );
+        throw new Error('No pre-visit authorization found. Finish biometric authorize, then confirm here.');
       }
       if (status && status !== 'AUTHORIZED_PENDING_VISIT') {
         throw new Error(
@@ -1414,13 +1467,8 @@ const PreauthForm: React.FC<PreauthFormProps> = ({
       const items = unwrapPreauthPreviewItems(preview);
       const match =
         items.find((item) => {
-          const interventionData = (item.interventionData ?? item.intervention_data ?? {}) as Record<
-            string,
-            unknown
-          >;
-          const itemCode = String(
-            item.interventionCode ?? item.intervention_code ?? interventionData.code ?? '',
-          )
+          const interventionData = (item.interventionData ?? item.intervention_data ?? {}) as Record<string, unknown>;
+          const itemCode = String(item.interventionCode ?? item.intervention_code ?? interventionData.code ?? '')
             .trim()
             .toUpperCase();
           return itemCode === code.toUpperCase();
@@ -1449,9 +1497,7 @@ const PreauthForm: React.FC<PreauthFormProps> = ({
 
   const handleCancelExistingPreauth = async () => {
     const code = String(intervention.code || billItem.intervention_code || '').trim();
-    const token = String(
-      existingPreauth?.consentToken || activeConsentToken || consentTokenProp || '',
-    ).trim();
+    const token = String(existingPreauth?.consentToken || activeConsentToken || consentTokenProp || '').trim();
     if (!token || !code || !locationUuid) {
       showSnackbar({
         kind: 'error',
@@ -1481,6 +1527,10 @@ const PreauthForm: React.FC<PreauthFormProps> = ({
   };
 
   const handleSubmit = async () => {
+    // Outline missing documents on every try, even when another check stops the submit first
+    if (!requiredAttachmentsReady) {
+      setShowAttachmentErrors(true);
+    }
     if (!consentDone) {
       showSnackbar({ kind: 'error', title: 'Consent required', subtitle: 'Complete OTP or biometric consent first.' });
       return;
@@ -1532,8 +1582,7 @@ const PreauthForm: React.FC<PreauthFormProps> = ({
         (isPlainNormalPreauth
           ? 'Clinical indications'
           : 'Clinical indications (complete Pre-authorization form on the patient chart)'),
-      missingFormFields.length > 0 &&
-        `Pre-authorization form fields (${missingFormFields.join(', ')})`,
+      missingFormFields.length > 0 && `Pre-authorization form fields (${missingFormFields.join(', ')})`,
     ].filter(Boolean);
     if (missingRequired.length) {
       showSnackbar({
@@ -1544,10 +1593,12 @@ const PreauthForm: React.FC<PreauthFormProps> = ({
       return;
     }
     if (!requiredAttachmentsReady) {
+      setShowAttachmentErrors(true);
+      attachmentsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
       showSnackbar({
         kind: 'error',
         title: 'Attachments required',
-        subtitle: 'Generate or add a file for every required document, then Submit preauth.',
+        subtitle: `Add ${missingRequiredDocs.join(', ')}, then Submit preauth.`,
       });
       return;
     }
@@ -1575,9 +1626,7 @@ const PreauthForm: React.FC<PreauthFormProps> = ({
           }
           setActiveConsentToken(tokenForPreauth);
         } else if (!tokenForPreauth) {
-          throw new Error(
-            'Missing pre-visit authorization token. Confirm biometric consent, then submit.',
-          );
+          throw new Error('Missing pre-visit authorization token. Confirm biometric consent, then submit.');
         }
       } else {
         await ensureInterventionOnVisit(tokenForPreauth, intervention.code, locationUuid);
@@ -1599,13 +1648,8 @@ const PreauthForm: React.FC<PreauthFormProps> = ({
         const items = unwrapPreauthPreviewItems(preview);
         const codeUpper = interventionForSubmit.code.trim().toUpperCase();
         const match = items.find((item) => {
-          const interventionData = (item.interventionData ?? item.intervention_data ?? {}) as Record<
-            string,
-            unknown
-          >;
-          const itemCode = String(
-            item.interventionCode ?? item.intervention_code ?? interventionData.code ?? '',
-          )
+          const interventionData = (item.interventionData ?? item.intervention_data ?? {}) as Record<string, unknown>;
+          const itemCode = String(item.interventionCode ?? item.intervention_code ?? interventionData.code ?? '')
             .trim()
             .toUpperCase();
           return itemCode === codeUpper;
@@ -1619,10 +1663,7 @@ const PreauthForm: React.FC<PreauthFormProps> = ({
           existingStatus === 'FINALISED' ||
           existingStatus === 'FINALIZED';
         const shouldReplace =
-          Boolean(match) &&
-          Boolean(existingStatus) &&
-          !approved &&
-          !isPreauthResubmittable(existingStatus);
+          Boolean(match) && Boolean(existingStatus) && !approved && !isPreauthResubmittable(existingStatus);
         if (shouldReplace) {
           await clearPreauthDoctorsThenCancel(tokenForPreauth, interventionForSubmit.code);
         }
@@ -1663,12 +1704,9 @@ const PreauthForm: React.FC<PreauthFormProps> = ({
       let status = 'PENDING_DOCTOR_APPROVAL';
       let preauthCode: string | undefined;
       try {
-        const polled = await pollPreauthUntilSubmitted(
-          tokenForPreauth,
-          locationUuid,
-          intervention.code,
-          { signal: abortRef.current.signal },
-        );
+        const polled = await pollPreauthUntilSubmitted(tokenForPreauth, locationUuid, intervention.code, {
+          signal: abortRef.current.signal,
+        });
         status = polled.status;
         preauthCode = polled.preauthCode;
       } catch (pollErr) {
@@ -1697,9 +1735,7 @@ const PreauthForm: React.FC<PreauthFormProps> = ({
             locationUuid,
             practitionerIdentificationNumber: (visitDx?.practioner_nat_id || doctorId || '').trim(),
             practitionerIdentificationType: DEFAULT_DOCTOR_ID_TYPE,
-            practitionerRegulationBody: normalizeRegulationBody(
-              visitDx?.practitioner_body || regulationBody,
-            ),
+            practitionerRegulationBody: normalizeRegulationBody(visitDx?.practitioner_body || regulationBody),
           });
         } catch {
           // Preauth succeeded; claim diagnosis can still be added from bill details.
@@ -1748,870 +1784,1004 @@ const PreauthForm: React.FC<PreauthFormProps> = ({
 
   return (
     <Workspace2
-      title={t('raisePreauth', 'Raise preauth')}
+      title={
+        priorStatus && isPreauthResubmittable(priorStatus)
+          ? t('resubmitPreauth', 'Resubmit preauth')
+          : t('raisePreauth', 'Raise preauth')
+      }
       hasUnsavedChanges={!allowCloseWithoutPromptRef.current && (dirty || submitting || polling)}
     >
       <Form className={styles.form}>
-      <div className={styles.body}>
-        <div className={styles.header}>
-          <div>
-            <h4>{t('raisePreauth', 'Raise preauth')}</h4>
-            <p className={styles.muted}>
-              {[
-                patientName || crNo || null,
-                interventionCode || null,
-                billableService &&
-                billableService.toUpperCase() !== interventionCode.toUpperCase()
-                  ? billableService
-                  : null,
-              ]
-                .filter(Boolean)
-                .join(' · ')}
-            </p>
-          </div>
-          <Tag type={isElective ? 'magenta' : 'blue'} size="md">
-            {isElective ? 'Elective' : specialtyLabel} preauth
-          </Tag>
-        </div>
-
-        {checkingExistingPreauth ? (
-          <InlineLoading description="Checking for existing preauth…" />
-        ) : existingPreauth ? (
-          <div
-            className={`${styles.existingBanner} ${
-              existingPreauth.blocking ? styles.existingBannerError : styles.existingBannerWarning
-            }`}
-            role="status"
-          >
-            <p className={styles.existingBannerTitle}>
-              {existingPreauth.blocking ? 'Existing active preauth' : 'Prior preauth found'}
-            </p>
-            <p className={styles.existingBannerMeta}>
-              {[
-                `SHA ${intervention.code}`,
-                `Status: ${existingPreauth.status}`,
-                existingPreauth.preauthCode ? `Code: ${existingPreauth.preauthCode}` : null,
-              ]
-                .filter(Boolean)
-                .join(' · ')}
-            </p>
-            <p className={styles.existingBannerHint}>
-              {existingPreauth.blocking
-                ? 'Submit is blocked to avoid duplicates.'
-                : String(existingPreauth.status).toUpperCase().includes('EXPIRED')
-                  ? 'This preauth has expired. You can raise a new one.'
-                  : 'You may resubmit after correcting the prior request.'}
-            </p>
-            <div className={styles.existingBannerActions}>
-              <button
-                type="button"
-                className={styles.existingBannerCancel}
-                onClick={() => void handleCancelExistingPreauth()}
-                disabled={submitting || polling || cancellingExistingPreauth}
-              >
-                {cancellingExistingPreauth ? 'Cancelling…' : 'Cancel preauth'}
-              </button>
+        <div className={styles.body}>
+          <div className={styles.header}>
+            <div>
+              {/* The drawer's title already says Raise / Resubmit preauth: lead with who and what */}
+              <p className={styles.headerSubject}>
+                {[
+                  patientName || crNo || null,
+                  interventionCode || null,
+                  billableService && billableService.toUpperCase() !== interventionCode.toUpperCase()
+                    ? billableService
+                    : null,
+                ]
+                  .filter(Boolean)
+                  .join(' · ')}
+              </p>
             </div>
+            <Tag type={isElective ? 'magenta' : 'blue'} size="md">
+              {isElective ? 'Elective' : specialtyLabel} preauth
+            </Tag>
           </div>
-        ) : null}
 
-        {isElective ? (
+          {priorStatus && isPreauthResubmittable(priorStatus) ? (
+            <div className={styles.priorReason} role="status">
+              <p className={styles.priorReasonTitle}>Last preauth {statusMeta(priorStatus).label.toLowerCase()}</p>
+              {priorReasons.length > 1 ? (
+                <ul className={styles.priorReasonList}>
+                  {priorReasons.map((reason) => (
+                    <li key={reason}>{reason}</li>
+                  ))}
+                </ul>
+              ) : (
+                <p className={styles.priorReasonText}>{priorReasons[0] ?? 'SHA gave no reason.'}</p>
+              )}
+            </div>
+          ) : null}
+
+          {checkingExistingPreauth ? (
+            <InlineLoading description="Checking for existing preauth…" />
+          ) : existingPreauth ? (
+            <div
+              className={`${styles.existingBanner} ${
+                existingPreauth.blocking ? styles.existingBannerError : styles.existingBannerWarning
+              }`}
+              role="status"
+            >
+              <p className={styles.existingBannerTitle}>
+                {existingPreauth.blocking ? 'Existing active preauth' : 'Prior preauth found'}
+              </p>
+              <p className={styles.existingBannerMeta}>
+                {[
+                  `SHA ${intervention.code}`,
+                  `Status: ${existingPreauth.status}`,
+                  existingPreauth.preauthCode ? `Code: ${existingPreauth.preauthCode}` : null,
+                ]
+                  .filter(Boolean)
+                  .join(' · ')}
+              </p>
+              <p className={styles.existingBannerHint}>
+                {existingPreauth.blocking
+                  ? 'Submit is blocked to avoid duplicates.'
+                  : String(existingPreauth.status).toUpperCase().includes('EXPIRED')
+                    ? 'This preauth has expired. You can raise a new one.'
+                    : 'You may resubmit after correcting the prior request.'}
+              </p>
+              <div className={styles.existingBannerActions}>
+                <button
+                  type="button"
+                  className={styles.existingBannerCancel}
+                  onClick={() => void handleCancelExistingPreauth()}
+                  disabled={submitting || polling || cancellingExistingPreauth}
+                >
+                  {cancellingExistingPreauth ? 'Cancelling…' : 'Cancel preauth'}
+                </button>
+              </div>
+            </div>
+          ) : null}
+
+          {isElective ? (
+            <section className={styles.section}>
+              <h5>Expected service start</h5>
+              <DatePicker
+                datePickerType="single"
+                dateFormat="Y-m-d"
+                value={expectedServiceStartDate ? dayjs(expectedServiceStartDate).toDate() : undefined}
+                onChange={(dates: Date[]) => {
+                  markDirty();
+                  if (dates?.[0]) setExpectedServiceStartDate(dateToServiceIso(dates[0]));
+                }}
+              >
+                <DatePickerInput
+                  size="sm"
+                  id="expected-service-start"
+                  labelText="Expected service start date"
+                  placeholder="yyyy-mm-dd"
+                />
+              </DatePicker>
+            </section>
+          ) : null}
+
           <section className={styles.section}>
-            <h5>Expected service start</h5>
-            <DatePicker
-              datePickerType="single"
-              dateFormat="Y-m-d"
-              value={expectedServiceStartDate ? dayjs(expectedServiceStartDate).toDate() : undefined}
-              onChange={(dates: Date[]) => {
-                markDirty();
-                if (dates?.[0]) setExpectedServiceStartDate(dateToServiceIso(dates[0]));
+            <div className={styles.sectionHead}>
+              <h5>Consent</h5>
+              {consentDone ? (
+                <Tag type="green" size="sm">
+                  Consent complete
+                </Tag>
+              ) : null}
+            </div>
+            <RadioButtonGroup
+              legendText="Consent method"
+              name="consent-method"
+              valueSelected={consentMethod}
+              onChange={(v) => {
+                setConsentMethod(v as 'biometric' | 'otp');
+                setConsentDone(false);
               }}
             >
-              <DatePickerInput
-                id="expected-service-start"
-                labelText="Expected service start date"
-                placeholder="yyyy-mm-dd"
-              />
-            </DatePicker>
+              <RadioButton labelText="OTP" value="otp" id="preauth-otp" />
+              <RadioButton labelText="Biometrics" value="biometric" id="preauth-bio" />
+            </RadioButtonGroup>
+            {/* Once consent is given, the OTP / biometric controls are no longer needed */}
+            {consentDone ? null : consentMethod === 'otp' ? (
+              <div className={styles.otpRow}>
+                {isElective ? (
+                  loadingContacts ? (
+                    <div className={styles.fieldSkeleton} aria-busy="true" aria-label="Loading patient contacts">
+                      <SkeletonText width="35%" />
+                      <SkeletonPlaceholder className={styles.skeletonField} />
+                    </div>
+                  ) : (
+                    <Dropdown
+                      size="sm"
+                      id="preauth-otp-contact"
+                      titleText="Patient contact (OTP)"
+                      label="Select contact"
+                      items={patientContacts}
+                      itemToString={(item: PatientContactResult | null) =>
+                        item
+                          ? `${item.contactType || 'Contact'}: ${item.contactValue}${
+                              item.isConfirmed ? ' (confirmed)' : ''
+                            }`
+                          : ''
+                      }
+                      selectedItem={patientContacts.find((c) => String(c.id) === selectedContactId) ?? null}
+                      onChange={({ selectedItem }) => {
+                        setSelectedContactId(selectedItem?.id != null ? String(selectedItem.id) : '');
+                        setOtpSent(false);
+                        setConsentDone(false);
+                        setOtp('');
+                      }}
+                    />
+                  )
+                ) : null}
+                <Button
+                  type="button"
+                  kind="tertiary"
+                  size="sm"
+                  onClick={handleSendOtp}
+                  disabled={
+                    sendingOtp ||
+                    consentDone ||
+                    (isElective && (loadingContacts || (!selectedContactId && patientContacts.length > 0)))
+                  }
+                >
+                  {sendingOtp ? <InlineLoading description="Sending…" /> : 'Send OTP'}
+                </Button>
+                <TextInput
+                  id="preauth-otp-input"
+                  labelText="OTP"
+                  hideLabel
+                  placeholder="Enter OTP"
+                  size="sm"
+                  value={otp}
+                  disabled={!otpSent || consentDone}
+                  onChange={(e) => setOtp(e.target.value)}
+                />
+                <Button
+                  type="button"
+                  kind="primary"
+                  size="sm"
+                  onClick={handleVerifyOtp}
+                  disabled={!otpSent || consentDone}
+                >
+                  Confirm OTP
+                </Button>
+              </div>
+            ) : (
+              <div className={styles.row}>
+                <p className={styles.muted}>Complete biometric capture on the patient device, then confirm below.</p>
+                <Button kind="primary" size="sm" onClick={handleConfirmBiometric} disabled={consentDone}>
+                  Confirm biometric consent
+                </Button>
+              </div>
+            )}
           </section>
-        ) : null}
 
-        <section className={styles.section}>
-          <h5>Consent</h5>
-          <RadioButtonGroup
-            legendText="Consent method"
-            name="consent-method"
-            valueSelected={consentMethod}
-            onChange={(v) => {
-              setConsentMethod(v as 'biometric' | 'otp');
-              setConsentDone(false);
-            }}
-          >
-            <RadioButton labelText="OTP" value="otp" id="preauth-otp" />
-            <RadioButton labelText="Biometrics" value="biometric" id="preauth-bio" />
-          </RadioButtonGroup>
-          {consentMethod === 'otp' ? (
-            <div className={styles.row}>
-              {isElective ? (
-                loadingContacts ? (
-                  <InlineLoading description="Loading contacts…" />
+          <section className={styles.section}>
+            <h5>Service</h5>
+            <div className={styles.dateTimeGrid}>
+              <DatePicker
+                datePickerType="single"
+                dateFormat="Y-m-d"
+                value={serviceStart ? dayjs(serviceStart).toDate() : undefined}
+                onChange={([date]) => {
+                  if (!date) return;
+                  markDirty();
+                  setServiceStart(dateToServiceIso(date, dayjs(serviceStart).format('HH:mm:ss')));
+                }}
+              >
+                <DatePickerInput
+                  size="sm"
+                  id="preauth-service-start"
+                  labelText="Service start"
+                  placeholder="yyyy-mm-dd"
+                />
+              </DatePicker>
+              <TextInput
+                size="sm"
+                id="preauth-service-start-time"
+                type="time"
+                labelText="Start time"
+                value={dayjs(serviceStart).format('HH:mm')}
+                onChange={(e) => {
+                  markDirty();
+                  setServiceStart(dateToServiceIso(dayjs(serviceStart).toDate(), `${e.target.value}:00`));
+                }}
+              />
+              <DatePicker
+                datePickerType="single"
+                dateFormat="Y-m-d"
+                value={serviceEnd ? dayjs(serviceEnd).toDate() : undefined}
+                onChange={([date]) => {
+                  if (!date) return;
+                  markDirty();
+                  setServiceEnd(dateToServiceIso(date, dayjs(serviceEnd).format('HH:mm:ss')));
+                }}
+              >
+                <DatePickerInput size="sm" id="preauth-service-end" labelText="Service end" placeholder="yyyy-mm-dd" />
+              </DatePicker>
+              <TextInput
+                size="sm"
+                id="preauth-service-end-time"
+                type="time"
+                labelText="End time"
+                value={dayjs(serviceEnd).format('HH:mm')}
+                onChange={(e) => {
+                  markDirty();
+                  setServiceEnd(dateToServiceIso(dayjs(serviceEnd).toDate(), `${e.target.value}:00`));
+                }}
+              />
+            </div>
+
+            {needsBillableServicePicker ? (
+              <div className={styles.searchBlock}>
+                <p className={styles.fieldHint}>
+                  No unit price on a patient bill for this intervention. Select a billable service to use its SHA tariff
+                  as the preauth unit price.
+                </p>
+                {loadingBillableItems ? (
+                  <div className={styles.fieldSkeleton} aria-busy="true" aria-label="Loading billable services">
+                    <SkeletonText width="35%" />
+                    <SkeletonPlaceholder className={styles.skeletonField} />
+                  </div>
                 ) : (
-                  <Dropdown
-                    id="preauth-otp-contact"
-                    titleText="Patient contact (OTP)"
-                    label="Select contact"
-                    items={patientContacts}
-                    itemToString={(item: PatientContactResult | null) =>
-                      item
-                        ? `${item.contactType || 'Contact'}: ${item.contactValue}${
-                            item.isConfirmed ? ' (confirmed)' : ''
-                          }`
-                        : ''
-                    }
-                    selectedItem={
-                      patientContacts.find((c) => String(c.id) === selectedContactId) ?? null
-                    }
+                  <ComboBox
+                    size="sm"
+                    id="preauth-billable-service"
+                    titleText="Billable service"
+                    placeholder="Search billable service"
+                    items={(billableItems ?? []) as BillableServiceOption[]}
+                    itemToString={(item: BillableServiceOption | null) => item?.name ?? ''}
+                    selectedItem={selectedBillableService}
                     onChange={({ selectedItem }) => {
-                      setSelectedContactId(selectedItem?.id != null ? String(selectedItem.id) : '');
-                      setOtpSent(false);
-                      setConsentDone(false);
-                      setOtp('');
+                      markDirty();
+                      const item = (selectedItem as BillableServiceOption | null) ?? null;
+                      setSelectedBillableService(item);
+                      const price = unitPriceFromBillableService(item, shaPaymentModes);
+                      setUnitPrice(price);
+                      if (price) {
+                        setCostPerSession((prev) => (prev.trim() ? prev : price));
+                      }
                     }}
                   />
-                )
-              ) : null}
-              <Button
-                type="button"
-                kind="tertiary"
-                size="sm"
-                onClick={handleSendOtp}
-                disabled={
-                  sendingOtp ||
-                  consentDone ||
-                  (isElective && (loadingContacts || (!selectedContactId && patientContacts.length > 0)))
-                }
-              >
-                {sendingOtp ? <InlineLoading description="Sending…" /> : 'Send OTP'}
-              </Button>
+                )}
+                {selectedBillableService && !unitPrice.trim() ? (
+                  <InlineNotification
+                    kind="warning"
+                    lowContrast
+                    hideCloseButton
+                    title="No price on service"
+                    subtitle="This billable service has no SHA (or other) price configured."
+                  />
+                ) : null}
+              </div>
+            ) : null}
+            <div className={styles.pairGrid}>
+              {/* Elective: the unit price comes from the patient's bills; a skeleton until it is found */}
+              {!billPriceLookupDone && isElective ? (
+                <div className={styles.fieldSkeleton} aria-busy="true" aria-label="Looking up the unit price">
+                  <SkeletonText width="35%" />
+                  <SkeletonPlaceholder className={styles.skeletonField} />
+                </div>
+              ) : (
+                <TextInput
+                  size="sm"
+                  id="unit-price"
+                  labelText={
+                    needsBillableServicePicker ? 'Unit price (from billable service)' : 'Unit price (from bill)'
+                  }
+                  type="number"
+                  value={unitPrice}
+                  onChange={(e) => {
+                    markDirty();
+                    setUnitPrice(e.target.value);
+                  }}
+                />
+              )}
               <TextInput
-                id="preauth-otp-input"
-                labelText="OTP"
-                value={otp}
-                disabled={!otpSent || consentDone}
-                onChange={(e) => setOtp(e.target.value)}
-              />
-              <Button
-                type="button"
-                kind="primary"
                 size="sm"
-                onClick={handleVerifyOtp}
-                disabled={!otpSent || consentDone}
-              >
-                Confirm OTP
-              </Button>
+                id="provider-email"
+                labelText="Provider notification email"
+                value={providerEmail}
+                onChange={(e) => {
+                  markDirty();
+                  setProviderEmail(e.target.value);
+                }}
+              />
             </div>
-          ) : (
-            <div className={styles.row}>
-              <p className={styles.muted}>
-                Complete biometric capture on the patient device, then confirm below.
-              </p>
-              <Button kind="primary" size="sm" onClick={handleConfirmBiometric} disabled={consentDone}>
-                Confirm biometric consent
-              </Button>
+          </section>
+
+          <section className={styles.section}>
+            <div className={styles.sectionHead}>
+              <h5>Diagnosis</h5>
+              <span className={styles.fieldHint}>ICD-11 · rank 1 is filled in when known</span>
             </div>
-          )}
-          {consentDone ? <Tag type="green" size="sm">Consent complete</Tag> : null}
-        </section>
-
-        <section className={styles.section}>
-          <h5>Service &amp; provider</h5>
-          <div className={styles.row}>
-            <DatePicker
-              datePickerType="single"
-              dateFormat="Y-m-d"
-              value={serviceStart ? dayjs(serviceStart).toDate() : undefined}
-              onChange={([date]) => {
-                if (!date) return;
-                markDirty();
-                setServiceStart(dateToServiceIso(date, dayjs(serviceStart).format('HH:mm:ss')));
-              }}
-            >
-              <DatePickerInput id="preauth-service-start" labelText="Service start" placeholder="yyyy-mm-dd" />
-            </DatePicker>
-            <TextInput
-              id="preauth-service-start-time"
-              type="time"
-              labelText="Start time"
-              value={dayjs(serviceStart).format('HH:mm')}
-              onChange={(e) => {
-                markDirty();
-                setServiceStart(dateToServiceIso(dayjs(serviceStart).toDate(), `${e.target.value}:00`));
-              }}
-            />
-          </div>
-          <div className={styles.row}>
-            <DatePicker
-              datePickerType="single"
-              dateFormat="Y-m-d"
-              value={serviceEnd ? dayjs(serviceEnd).toDate() : undefined}
-              onChange={([date]) => {
-                if (!date) return;
-                markDirty();
-                setServiceEnd(dateToServiceIso(date, dayjs(serviceEnd).format('HH:mm:ss')));
-              }}
-            >
-              <DatePickerInput id="preauth-service-end" labelText="Service end" placeholder="yyyy-mm-dd" />
-            </DatePicker>
-            <TextInput
-              id="preauth-service-end-time"
-              type="time"
-              labelText="End time"
-              value={dayjs(serviceEnd).format('HH:mm')}
-              onChange={(e) => {
-                markDirty();
-                setServiceEnd(dateToServiceIso(dayjs(serviceEnd).toDate(), `${e.target.value}:00`));
-              }}
-            />
-          </div>
-
-          <TextInput
-            id="provider-email"
-            labelText="Provider notification email"
-            value={providerEmail}
-            onChange={(e) => {
-              markDirty();
-              setProviderEmail(e.target.value);
-            }}
-          />
-
-          {needsBillableServicePicker ? (
-            <div className={styles.searchBlock}>
-              <p className={styles.fieldHint}>
-                No unit price on a patient bill for this intervention. Select a billable service to
-                use its SHA tariff as the preauth unit price.
-              </p>
-              {loadingBillableItems ? (
-                <InlineLoading description="Loading billable services…" />
+            {/* The picker gets the full width; long names wrap in its list and in full under it */}
+            <div className={styles.diagnosisPicker}>
+              {loadingDx ? (
+                <div aria-busy="true" aria-label="Loading patient diagnoses">
+                  <SkeletonText width="25%" />
+                  <SkeletonPlaceholder className={styles.skeletonField} />
+                </div>
               ) : (
                 <ComboBox
-                  id="preauth-billable-service"
-                  titleText="Billable service"
-                  placeholder="Search billable service"
-                  items={(billableItems ?? []) as BillableServiceOption[]}
-                  itemToString={(item: BillableServiceOption | null) => item?.name ?? ''}
-                  selectedItem={selectedBillableService}
+                  size="sm"
+                  id="preauth-diagnosis"
+                  titleText="Select diagnosis"
+                  placeholder="Search diagnosis / ICD-11 code"
+                  items={diagnosisItems}
+                  itemToString={diagnosisPickLabel}
+                  selectedItem={selectedDx}
+                  shouldFilterItem={() => true}
+                  onInputChange={handleDiagnosisInputChange}
                   onChange={({ selectedItem }) => {
-                    markDirty();
-                    const item = (selectedItem as BillableServiceOption | null) ?? null;
-                    setSelectedBillableService(item);
-                    const price = unitPriceFromBillableService(item, shaPaymentModes);
-                    setUnitPrice(price);
-                    if (price) {
-                      setCostPerSession((prev) => (prev.trim() ? prev : price));
+                    applyDiagnosisPick(selectedItem as DiagnosisPick | null, { fromUser: true });
+                    if (selectedItem) {
+                      setConceptDxHits([]);
                     }
                   }}
                 />
               )}
-              {selectedBillableService && !unitPrice.trim() ? (
-                <InlineNotification
-                  kind="warning"
-                  lowContrast
-                  hideCloseButton
-                  title="No price on service"
-                  subtitle="This billable service has no SHA (or other) price configured."
-                />
+              {searchingDx ? <InlineLoading description="Searching concepts…" /> : null}
+            </div>
+            <div className={styles.diagnosisDetail}>
+              <TextInput
+                size="sm"
+                id="preauth-icd11"
+                labelText="ICD-11 code"
+                placeholder="e.g. 6A70"
+                value={icdCode}
+                onChange={(e) => {
+                  markDirty();
+                  setIcdCode(e.target.value.trim());
+                }}
+              />
+              {selectedDx ? (
+                <div className={styles.diagnosisChosen}>
+                  <span className={styles.diagnosisChosenLabel}>Selected</span>
+                  <span>{diagnosisPickName(selectedDx)}</span>
+                </div>
               ) : null}
             </div>
-          ) : null}
-          {!billPriceLookupDone && isElective ? (
-            <InlineLoading description="Looking up unit price from patient bills…" />
-          ) : null}
-          <TextInput
-            id="unit-price"
-            labelText={
-              needsBillableServicePicker ? 'Unit price (from billable service)' : 'Unit price (from bill)'
-            }
-            type="number"
-            value={unitPrice}
-            onChange={(e) => {
-              markDirty();
-              setUnitPrice(e.target.value);
-            }}
-          />
+          </section>
 
-          <div className={styles.searchBlock}>
-            <p className={styles.fieldHint}>
-              Diagnosis (ICD-11). Prefills rank 1 when available; choose another if needed.
-            </p>
-            {loadingDx ? (
-              <InlineLoading description="Loading patient diagnoses…" />
-            ) : (
+          <section className={styles.section}>
+            <h5>Provider</h5>
+            <div>
               <ComboBox
-                id="preauth-diagnosis"
-                titleText="Select diagnosis"
-                placeholder="Search diagnosis / ICD-11 code"
-                items={diagnosisItems}
-                itemToString={diagnosisPickLabel}
-                selectedItem={selectedDx}
+                size="sm"
+                id="preauth-provider"
+                titleText="Provider"
+                placeholder="Type at least 2 characters to search"
+                items={providerHits}
+                itemToString={providerItemLabel}
+                selectedItem={selectedProvider}
                 shouldFilterItem={() => true}
-                onInputChange={handleDiagnosisInputChange}
-                onChange={({ selectedItem }) => {
-                  applyDiagnosisPick(selectedItem as DiagnosisPick | null, { fromUser: true });
-                  if (selectedItem) {
-                    setConceptDxHits([]);
-                  }
+                onInputChange={handleProviderInputChange}
+                onChange={({ selectedItem }) => applyProviderSelection(selectedItem as OpenMrsProviderHit | null)}
+              />
+              {searchingProviders ? <InlineLoading description="Searching providers…" /> : null}
+            </div>
+
+            <div className={styles.doctorGrid}>
+              <TextInput
+                size="sm"
+                id="doctor-id"
+                labelText="Doctor National ID"
+                value={doctorId}
+                onChange={(e) => {
+                  markDirty();
+                  setDoctorId(e.target.value);
+                  setHwrHit(null);
                 }}
+              />
+              <TextInput
+                size="sm"
+                id="doctor-id-type"
+                labelText="Doctor ID type"
+                value={DEFAULT_DOCTOR_ID_TYPE}
+                readOnly
+              />
+              <Button
+                kind="tertiary"
+                size="sm"
+                className={styles.hwrButton}
+                onClick={() => handleSearchHwr()}
+                disabled={searchingHwr || !doctorId.trim()}
+              >
+                {searchingHwr ? 'Searching HWR…' : 'Look up in HWR'}
+              </Button>
+            </div>
+            {/* What the health worker registry returned for that ID: name first, then body and number */}
+            {hwrHit ? (
+              <div className={styles.hwrResult} role="status">
+                <CheckmarkFilled size={16} className={styles.hwrIcon} />
+                <div className={styles.hwrText}>
+                  <span className={styles.hwrLabel}>Found in the health worker registry</span>
+                  <span className={styles.hwrName}>{hwrHit.membership?.full_name || 'Name not given'}</span>
+                  <span className={styles.hwrMeta}>
+                    {[
+                      normalizeRegulationBody(hwrHit.membership?.licensing_body),
+                      hwrHit.membership?.registration_id ? `Reg. no ${hwrHit.membership.registration_id}` : '',
+                      hwrHit.membership?.specialty || '',
+                    ]
+                      .filter(Boolean)
+                      .join(' · ')}
+                  </span>
+                </div>
+              </div>
+            ) : null}
+            <div className={styles.regBody}>
+              <Dropdown
+                size="sm"
+                id="reg-body"
+                helperText="COC = Clinical Officers Council · NCK = Nursing Council of Kenya"
+                titleText="Regulation body"
+                label="Select regulation body"
+                items={[...REGULATION_BODIES]}
+                selectedItem={normalizeRegulationBody(regulationBody)}
+                onChange={({ selectedItem }) => {
+                  markDirty();
+                  setRegulationBody(normalizeRegulationBody(selectedItem));
+                }}
+              />
+            </div>
+          </section>
+
+          {isPlainNormalPreauth ? (
+            <section className={styles.section}>
+              <h5>Clinical indications</h5>
+              <TextArea id="normal-clinical-indications" {...clinicalIndicationsFieldProps} />
+            </section>
+          ) : null}
+
+          {specialty.requiresSurgicalPreauth ? (
+            <section className={styles.section}>
+              <h5>Surgical preauth</h5>
+              <TextArea
+                id="chief-complaint"
+                labelText="Chief complaint"
+                value={formFieldStatus('chiefComplaint') === 'loading' ? '' : chiefComplaint}
+                readOnly={formFieldLocked('chiefComplaint')}
+                invalid={formFieldInvalid('chiefComplaint')}
+                invalidText={formFieldInvalid('chiefComplaint') ? FORM_MISSING_HINT : undefined}
+                onChange={(e) => {
+                  if (formFieldLocked('chiefComplaint')) return;
+                  markDirty();
+                  setChiefComplaint(e.target.value);
+                }}
+              />
+              <TextInput
+                size="sm"
+                id="vital-signs"
+                labelText="Vital signs"
+                value={vitalSigns}
+                onChange={(e) => {
+                  markDirty();
+                  setVitalSigns(e.target.value);
+                }}
+              />
+              <TextArea
+                id="hpi"
+                labelText="History of present illness"
+                value={formFieldStatus('hpi') === 'loading' ? '' : hpi}
+                readOnly={formFieldLocked('hpi')}
+                invalid={formFieldInvalid('hpi')}
+                invalidText={formFieldInvalid('hpi') ? FORM_MISSING_HINT : undefined}
+                onChange={(e) => {
+                  if (formFieldLocked('hpi')) return;
+                  markDirty();
+                  setHpi(e.target.value);
+                }}
+              />
+              <TextArea
+                id="physical-exam"
+                labelText="Physical examination"
+                value={formFieldStatus('physicalExam') === 'loading' ? '' : physicalExam}
+                readOnly={formFieldLocked('physicalExam')}
+                invalid={formFieldInvalid('physicalExam')}
+                invalidText={formFieldInvalid('physicalExam') ? FORM_MISSING_HINT : undefined}
+                onChange={(e) => {
+                  if (formFieldLocked('physicalExam')) return;
+                  markDirty();
+                  setPhysicalExam(e.target.value);
+                }}
+              />
+              <TextArea
+                id="investigations"
+                labelText="Investigation report details"
+                value={formFieldStatus('investigations') === 'loading' ? '' : investigations}
+                readOnly={formFieldLocked('investigations')}
+                invalid={formFieldInvalid('investigations')}
+                invalidText={formFieldInvalid('investigations') ? FORM_MISSING_HINT : undefined}
+                onChange={(e) => {
+                  if (formFieldLocked('investigations')) return;
+                  markDirty();
+                  setInvestigations(e.target.value);
+                }}
+              />
+              <div className={styles.row}>
+                <Dropdown
+                  size="sm"
+                  id="anaesthesia"
+                  titleText="Type of anaesthesia"
+                  label="Select"
+                  items={ANAESTHESIA}
+                  selectedItem={anaesthesia || null}
+                  disabled={formFieldLocked('anaesthesia')}
+                  invalid={formFieldInvalid('anaesthesia')}
+                  invalidText={formFieldInvalid('anaesthesia') ? FORM_MISSING_HINT : undefined}
+                  onChange={({ selectedItem }) => {
+                    if (formFieldLocked('anaesthesia')) return;
+                    markDirty();
+                    setAnaesthesia(selectedItem ?? '');
+                  }}
+                />
+                <DatePicker
+                  datePickerType="single"
+                  dateFormat="Y-m-d"
+                  value={surgeryDate ? dayjs(surgeryDate).toDate() : undefined}
+                  onChange={(dates: Date[]) => {
+                    if (formFieldLocked('surgeryDate')) return;
+                    markDirty();
+                    if (dates?.[0]) setSurgeryDate(dateToServiceIso(dates[0]));
+                  }}
+                >
+                  <DatePickerInput
+                    size="sm"
+                    id="surgery-date"
+                    labelText="Surgery date"
+                    placeholder="yyyy-mm-dd"
+                    readOnly={formFieldLocked('surgeryDate')}
+                    invalid={formFieldInvalid('surgeryDate')}
+                    invalidText={formFieldInvalid('surgeryDate') ? FORM_MISSING_HINT : undefined}
+                  />
+                </DatePicker>
+              </div>
+              <div className={styles.row}>
+                <Checkbox
+                  id="related-employment"
+                  labelText="Related to employment"
+                  checked={relatedToEmployment}
+                  readOnly={formFieldLocked('relatedToEmployment')}
+                  onChange={(_, { checked }) => {
+                    if (formFieldLocked('relatedToEmployment')) return;
+                    markDirty();
+                    setRelatedToEmployment(checked);
+                  }}
+                />
+                <Checkbox
+                  id="related-accident"
+                  labelText="Related to auto/other accident"
+                  checked={relatedToAccident}
+                  readOnly={formFieldLocked('relatedToAccident')}
+                  onChange={(_, { checked }) => {
+                    if (formFieldLocked('relatedToAccident')) return;
+                    markDirty();
+                    setRelatedToAccident(checked);
+                  }}
+                />
+                <Checkbox
+                  id="surgical-co-insured"
+                  labelText="Is co-insured"
+                  checked={isCoInsured}
+                  readOnly={formFieldLocked('isCoInsured')}
+                  onChange={(_, { checked }) => {
+                    if (formFieldLocked('isCoInsured')) return;
+                    markDirty();
+                    setIsCoInsured(checked);
+                  }}
+                />
+              </div>
+              {formFieldInvalid('relatedToEmployment') ||
+              formFieldInvalid('relatedToAccident') ||
+              formFieldInvalid('isCoInsured') ? (
+                <InlineNotification
+                  kind="error"
+                  lowContrast
+                  hideCloseButton
+                  title="Missing Pre-authorization form answers"
+                  subtitle={FORM_MISSING_HINT}
+                />
+              ) : null}
+              {isCoInsured ? (
+                <TextArea
+                  id="co-insurance-details"
+                  labelText="Co-insurance details"
+                  value={formFieldStatus('coInsuranceDetails') === 'loading' ? '' : coInsuranceDetails}
+                  readOnly={formFieldLocked('coInsuranceDetails')}
+                  invalid={formFieldInvalid('coInsuranceDetails')}
+                  invalidText={formFieldInvalid('coInsuranceDetails') ? FORM_MISSING_HINT : undefined}
+                  onChange={(e) => {
+                    if (formFieldLocked('coInsuranceDetails')) return;
+                    markDirty();
+                    setCoInsuranceDetails(e.target.value);
+                  }}
+                />
+              ) : null}
+            </section>
+          ) : null}
+
+          {specialty.requiresRenalPreauth ? (
+            <section className={styles.section}>
+              <h5>Renal preauth</h5>
+              <div className={styles.row}>
+                <TextInput
+                  size="sm"
+                  id="sessions-required"
+                  labelText="Number of sessions required"
+                  value={formFieldStatus('sessionsRequired') === 'loading' ? '' : sessionsRequired}
+                  readOnly={formFieldLocked('sessionsRequired')}
+                  invalid={formFieldInvalid('sessionsRequired')}
+                  invalidText={formFieldInvalid('sessionsRequired') ? FORM_MISSING_HINT : undefined}
+                  onChange={(e) => {
+                    if (formFieldLocked('sessionsRequired')) return;
+                    markDirty();
+                    setSessionsRequired(e.target.value);
+                  }}
+                />
+                <TextInput
+                  size="sm"
+                  id="cost-per-session"
+                  labelText="Cost per session"
+                  value={costPerSession}
+                  onChange={(e) => {
+                    markDirty();
+                    setCostPerSession(e.target.value);
+                  }}
+                />
+                <Dropdown
+                  size="sm"
+                  id="frequency"
+                  titleText="Frequency of sessions"
+                  label="Select"
+                  items={FREQUENCY}
+                  selectedItem={frequency || null}
+                  disabled={formFieldLocked('frequency')}
+                  invalid={formFieldInvalid('frequency')}
+                  invalidText={formFieldInvalid('frequency') ? FORM_MISSING_HINT : undefined}
+                  onChange={({ selectedItem }) => {
+                    if (formFieldLocked('frequency')) return;
+                    markDirty();
+                    setFrequency(selectedItem ?? '');
+                  }}
+                />
+              </div>
+              <TextArea id="renal-indications" {...clinicalIndicationsFieldProps} />
+              <div className={styles.row}>
+                <DatePicker
+                  datePickerType="single"
+                  dateFormat="Y-m-d"
+                  value={startDate ? dayjs(startDate).toDate() : undefined}
+                  onChange={(dates: Date[]) => {
+                    if (formFieldLocked('startDate')) return;
+                    markDirty();
+                    if (dates?.[0]) setStartDate(dateToServiceIso(dates[0]));
+                  }}
+                >
+                  <DatePickerInput
+                    size="sm"
+                    id="renal-start"
+                    labelText="Start date"
+                    placeholder="yyyy-mm-dd"
+                    readOnly={formFieldLocked('startDate')}
+                    invalid={formFieldInvalid('startDate')}
+                    invalidText={formFieldInvalid('startDate') ? FORM_MISSING_HINT : undefined}
+                  />
+                </DatePicker>
+                <Checkbox
+                  id="renal-co-insured"
+                  labelText="Is co-insured"
+                  checked={isCoInsured}
+                  readOnly={formFieldLocked('isCoInsured')}
+                  onChange={(_, { checked }) => {
+                    if (formFieldLocked('isCoInsured')) return;
+                    markDirty();
+                    setIsCoInsured(checked);
+                  }}
+                />
+              </div>
+              {formFieldInvalid('isCoInsured') ? (
+                <InlineNotification
+                  kind="error"
+                  lowContrast
+                  hideCloseButton
+                  title="Missing co-insured answer"
+                  subtitle={FORM_MISSING_HINT}
+                />
+              ) : null}
+              {isCoInsured ? (
+                <TextArea
+                  id="renal-co-insurance-details"
+                  labelText="Co-insurance details"
+                  value={formFieldStatus('coInsuranceDetails') === 'loading' ? '' : coInsuranceDetails}
+                  readOnly={formFieldLocked('coInsuranceDetails')}
+                  invalid={formFieldInvalid('coInsuranceDetails')}
+                  invalidText={formFieldInvalid('coInsuranceDetails') ? FORM_MISSING_HINT : undefined}
+                  onChange={(e) => {
+                    if (formFieldLocked('coInsuranceDetails')) return;
+                    markDirty();
+                    setCoInsuranceDetails(e.target.value);
+                  }}
+                />
+              ) : null}
+            </section>
+          ) : null}
+
+          {specialty.requiresOpticalPreauth ? (
+            <section className={styles.section}>
+              <h5>Optical preauth</h5>
+              <TextArea id="optical-indications" {...clinicalIndicationsFieldProps} />
+              <TextArea
+                id="necessity"
+                labelText="Necessity of service"
+                value={necessity}
+                onChange={(e) => {
+                  markDirty();
+                  setNecessity(e.target.value);
+                }}
+              />
+              <div className={styles.row}>
+                <Dropdown
+                  size="sm"
+                  id="lens-rx"
+                  titleText="Lens prescription"
+                  label="Select"
+                  items={LENS}
+                  selectedItem={lensPrescription || null}
+                  onChange={({ selectedItem }) => {
+                    markDirty();
+                    setLensPrescription(selectedItem ?? '');
+                  }}
+                />
+                <Dropdown
+                  size="sm"
+                  id="new-or-repl"
+                  titleText="New or replacement"
+                  label="Select"
+                  items={NEW_OR_REPL}
+                  selectedItem={newOrReplacement || null}
+                  onChange={({ selectedItem }) => {
+                    markDirty();
+                    setNewOrReplacement(selectedItem ?? '');
+                  }}
+                />
+              </div>
+              <div className={styles.row}>
+                <TextInput
+                  size="sm"
+                  id="lens-amount"
+                  labelText="Lens amount"
+                  value={lensAmount}
+                  onChange={(e) => {
+                    markDirty();
+                    setLensAmount(e.target.value);
+                  }}
+                />
+                <TextInput
+                  size="sm"
+                  id="eye-exam-amount"
+                  labelText="Eye examination amount"
+                  value={eyeExamAmount}
+                  onChange={(e) => {
+                    markDirty();
+                    setEyeExamAmount(e.target.value);
+                  }}
+                />
+                <TextInput
+                  size="sm"
+                  id="frame-amount"
+                  labelText="Frame amount"
+                  value={frameAmount}
+                  onChange={(e) => {
+                    markDirty();
+                    setFrameAmount(e.target.value);
+                  }}
+                />
+              </div>
+            </section>
+          ) : null}
+
+          {specialty.requiresOncologyPreauth ? (
+            <section className={styles.section}>
+              <h5>Oncology preauth</h5>
+              <div className={styles.row}>
+                <Dropdown
+                  size="sm"
+                  id="carcinoma-staging"
+                  titleText="Carcinoma staging"
+                  label="Select"
+                  items={STAGING}
+                  selectedItem={carcinomaStaging || null}
+                  onChange={({ selectedItem }) => {
+                    markDirty();
+                    setCarcinomaStaging(selectedItem ?? '');
+                  }}
+                />
+                <Dropdown
+                  size="sm"
+                  id="metastases"
+                  titleText="Metastases"
+                  label="Select"
+                  items={METASTASES}
+                  selectedItem={metastases || null}
+                  onChange={({ selectedItem }) => {
+                    markDirty();
+                    setMetastases(selectedItem ?? '');
+                  }}
+                />
+                <Dropdown
+                  size="sm"
+                  id="treatment-setting"
+                  titleText="Treatment setting"
+                  label="Select"
+                  items={TREATMENT}
+                  selectedItem={treatmentSetting || null}
+                  onChange={({ selectedItem }) => {
+                    markDirty();
+                    setTreatmentSetting(selectedItem ?? '');
+                  }}
+                />
+              </div>
+              <TextArea
+                id="comorbidity"
+                labelText="Comorbidity"
+                value={comorbidity}
+                onChange={(e) => {
+                  markDirty();
+                  setComorbidity(e.target.value);
+                }}
+              />
+              <TextArea
+                id="progress-report"
+                labelText="Progress report"
+                value={progressReport}
+                onChange={(e) => {
+                  markDirty();
+                  setProgressReport(e.target.value);
+                }}
+              />
+              <div className={styles.row}>
+                <DatePicker
+                  datePickerType="single"
+                  dateFormat="Y-m-d"
+                  value={startDate ? dayjs(startDate).toDate() : undefined}
+                  onChange={(dates: Date[]) => {
+                    markDirty();
+                    if (dates?.[0]) setStartDate(dateToServiceIso(dates[0]));
+                  }}
+                >
+                  <DatePickerInput size="sm" id="oncology-start" labelText="Start date" placeholder="yyyy-mm-dd" />
+                </DatePicker>
+              </div>
+              <div className={styles.row}>
+                <TextInput
+                  size="sm"
+                  id="onc-sessions"
+                  labelText="Number of sessions required"
+                  value={sessionsRequired}
+                  onChange={(e) => {
+                    markDirty();
+                    setSessionsRequired(e.target.value);
+                  }}
+                />
+                <TextInput
+                  size="sm"
+                  id="onc-cost"
+                  labelText="Cost per session"
+                  value={costPerSession}
+                  onChange={(e) => {
+                    markDirty();
+                    setCostPerSession(e.target.value);
+                  }}
+                />
+                <Checkbox
+                  id="onc-co-insured"
+                  labelText="Is co-insured"
+                  checked={isCoInsured}
+                  onChange={(_, { checked }) => {
+                    markDirty();
+                    setIsCoInsured(checked);
+                  }}
+                />
+              </div>
+            </section>
+          ) : null}
+
+          {specialty.requiresRadiologyPreauth ? (
+            <section className={styles.section}>
+              <h5>Imaging / radiology preauth</h5>
+              <TextArea id="imaging-indications" {...clinicalIndicationsFieldProps} />
+            </section>
+          ) : null}
+
+          <div ref={attachmentsRef}>
+            {loadingShaDocs ? (
+              <section className={styles.section} aria-busy="true" aria-label="Loading the documents SHA needs">
+                <h5>Attachments</h5>
+                <SkeletonText width="70%" />
+                {[0, 1, 2].map((i) => (
+                  <div key={i} className={styles.skeletonRow}>
+                    <SkeletonPlaceholder className={styles.skeletonIcon} />
+                    <div className={styles.skeletonText}>
+                      <SkeletonText width="40%" />
+                      <SkeletonText width="60%" />
+                    </div>
+                    <SkeletonPlaceholder className={styles.skeletonButton} />
+                  </div>
+                ))}
+              </section>
+            ) : (
+              <PreauthAttachments
+                showErrors={showAttachmentErrors}
+                attachments={attachments}
+                onChange={handleAttachmentsChange}
+                addableDocTypes={addableDocTypes}
+                billItem={billItem as Record<string, unknown>}
+                intervention={interventionForSubmit}
+                disabled={submitting || polling}
               />
             )}
-            {searchingDx ? <InlineLoading description="Searching concepts…" /> : null}
-            <TextInput
-              id="preauth-icd11"
-              labelText="ICD-11 code"
-              placeholder="Filled from selection (or type manually)"
-              value={icdCode}
-              onChange={(e) => {
-                markDirty();
-                setIcdCode(e.target.value.trim());
-              }}
-            />
           </div>
+        </div>
 
-          <div className={styles.searchBlock}>
-            <p className={styles.fieldHint}>Search OpenMRS providers</p>
-            <ComboBox
-              id="preauth-provider"
-              titleText="Provider"
-              placeholder="Type at least 2 characters to search"
-              items={providerHits}
-              itemToString={providerItemLabel}
-              selectedItem={selectedProvider}
-              shouldFilterItem={() => true}
-              onInputChange={handleProviderInputChange}
-              onChange={({ selectedItem }) => applyProviderSelection(selectedItem as OpenMrsProviderHit | null)}
-            />
-            {searchingProviders ? <InlineLoading description="Searching providers…" /> : null}
-          </div>
-
-          <div className={styles.row}>
-            <TextInput
-              id="doctor-id"
-              labelText="Doctor National ID"
-              value={doctorId}
-              onChange={(e) => {
-                markDirty();
-                setDoctorId(e.target.value);
-                setHwrHit(null);
-              }}
-            />
-            <TextInput
-              id="doctor-id-type"
-              labelText="Doctor ID type"
-              value={DEFAULT_DOCTOR_ID_TYPE}
-              readOnly
-            />
-            <Button kind="tertiary" size="md" onClick={() => handleSearchHwr()} disabled={searchingHwr || !doctorId.trim()}>
-              {searchingHwr ? 'Searching HWR…' : 'Search HWR (body)'}
-            </Button>
-          </div>
-          {hwrHit ? (
-            <Tag type="green" size="sm">
-              {hwrHit.membership?.full_name || 'Match'} · {normalizeRegulationBody(hwrHit.membership?.licensing_body)}
-            </Tag>
-          ) : null}
-          <div className={styles.row}>
-            <Dropdown
-              id="reg-body"
-              titleText="Regulation body"
-              label="Select regulation body"
-              items={[...REGULATION_BODIES]}
-              selectedItem={normalizeRegulationBody(regulationBody)}
-              onChange={({ selectedItem }) => {
-                markDirty();
-                setRegulationBody(normalizeRegulationBody(selectedItem));
-              }}
-            />
-            <p className={styles.fieldHint}>COC = Clinical Officers Council · NCK = Nursing Council of Kenya</p>
-          </div>
-        </section>
-
-        {isPlainNormalPreauth ? (
-          <section className={styles.section}>
-            <h5>Clinical indications</h5>
-            <TextArea id="normal-clinical-indications" {...clinicalIndicationsFieldProps} />
-          </section>
-        ) : null}
-
-        {specialty.requiresSurgicalPreauth ? (
-          <section className={styles.section}>
-            <h5>Surgical preauth</h5>
-            <TextArea
-              id="chief-complaint"
-              labelText="Chief complaint"
-              value={formFieldStatus('chiefComplaint') === 'loading' ? '' : chiefComplaint}
-              readOnly={formFieldLocked('chiefComplaint')}
-              invalid={formFieldInvalid('chiefComplaint')}
-              invalidText={formFieldInvalid('chiefComplaint') ? FORM_MISSING_HINT : undefined}
-              onChange={(e) => {
-                if (formFieldLocked('chiefComplaint')) return;
-                markDirty();
-                setChiefComplaint(e.target.value);
-              }}
-            />
-            <TextInput
-              id="vital-signs"
-              labelText="Vital signs"
-              value={vitalSigns}
-              onChange={(e) => {
-                markDirty();
-                setVitalSigns(e.target.value);
-              }}
-            />
-            <TextArea
-              id="hpi"
-              labelText="History of present illness"
-              value={formFieldStatus('hpi') === 'loading' ? '' : hpi}
-              readOnly={formFieldLocked('hpi')}
-              invalid={formFieldInvalid('hpi')}
-              invalidText={formFieldInvalid('hpi') ? FORM_MISSING_HINT : undefined}
-              onChange={(e) => {
-                if (formFieldLocked('hpi')) return;
-                markDirty();
-                setHpi(e.target.value);
-              }}
-            />
-            <TextArea
-              id="physical-exam"
-              labelText="Physical examination"
-              value={formFieldStatus('physicalExam') === 'loading' ? '' : physicalExam}
-              readOnly={formFieldLocked('physicalExam')}
-              invalid={formFieldInvalid('physicalExam')}
-              invalidText={formFieldInvalid('physicalExam') ? FORM_MISSING_HINT : undefined}
-              onChange={(e) => {
-                if (formFieldLocked('physicalExam')) return;
-                markDirty();
-                setPhysicalExam(e.target.value);
-              }}
-            />
-            <TextArea
-              id="investigations"
-              labelText="Investigation report details"
-              value={formFieldStatus('investigations') === 'loading' ? '' : investigations}
-              readOnly={formFieldLocked('investigations')}
-              invalid={formFieldInvalid('investigations')}
-              invalidText={formFieldInvalid('investigations') ? FORM_MISSING_HINT : undefined}
-              onChange={(e) => {
-                if (formFieldLocked('investigations')) return;
-                markDirty();
-                setInvestigations(e.target.value);
-              }}
-            />
-            <div className={styles.row}>
-              <Dropdown
-                id="anaesthesia"
-                titleText="Type of anaesthesia"
-                label="Select"
-                items={ANAESTHESIA}
-                selectedItem={anaesthesia || null}
-                disabled={formFieldLocked('anaesthesia')}
-                invalid={formFieldInvalid('anaesthesia')}
-                invalidText={formFieldInvalid('anaesthesia') ? FORM_MISSING_HINT : undefined}
-                onChange={({ selectedItem }) => {
-                  if (formFieldLocked('anaesthesia')) return;
-                  markDirty();
-                  setAnaesthesia(selectedItem ?? '');
-                }}
-              />
-              <DatePicker
-                datePickerType="single"
-                dateFormat="Y-m-d"
-                value={surgeryDate ? dayjs(surgeryDate).toDate() : undefined}
-                onChange={(dates: Date[]) => {
-                  if (formFieldLocked('surgeryDate')) return;
-                  markDirty();
-                  if (dates?.[0]) setSurgeryDate(dateToServiceIso(dates[0]));
-                }}
+        {/* The app's drawer footer: small Cancel and Submit on the right */}
+        <WorkspaceFooter
+          onClose={() => closeWorkspace()}
+          closeLabel="Cancel"
+          closeDisabled={submitting || polling}
+          actions={
+            <>
+              <Button
+                kind="primary"
+                size="sm"
+                onClick={handleSubmit}
+                disabled={
+                  !consentDone || submitting || polling || Boolean(existingPreauth?.blocking) || checkingExistingPreauth
+                }
               >
-                <DatePickerInput
-                  id="surgery-date"
-                  labelText="Surgery date"
-                  placeholder="yyyy-mm-dd"
-                  readOnly={formFieldLocked('surgeryDate')}
-                  invalid={formFieldInvalid('surgeryDate')}
-                  invalidText={formFieldInvalid('surgeryDate') ? FORM_MISSING_HINT : undefined}
-                />
-              </DatePicker>
-            </div>
-            <div className={styles.row}>
-              <Checkbox
-                id="related-employment"
-                labelText="Related to employment"
-                checked={relatedToEmployment}
-                readOnly={formFieldLocked('relatedToEmployment')}
-                onChange={(_, { checked }) => {
-                  if (formFieldLocked('relatedToEmployment')) return;
-                  markDirty();
-                  setRelatedToEmployment(checked);
-                }}
-              />
-              <Checkbox
-                id="related-accident"
-                labelText="Related to auto/other accident"
-                checked={relatedToAccident}
-                readOnly={formFieldLocked('relatedToAccident')}
-                onChange={(_, { checked }) => {
-                  if (formFieldLocked('relatedToAccident')) return;
-                  markDirty();
-                  setRelatedToAccident(checked);
-                }}
-              />
-              <Checkbox
-                id="surgical-co-insured"
-                labelText="Is co-insured"
-                checked={isCoInsured}
-                readOnly={formFieldLocked('isCoInsured')}
-                onChange={(_, { checked }) => {
-                  if (formFieldLocked('isCoInsured')) return;
-                  markDirty();
-                  setIsCoInsured(checked);
-                }}
-              />
-            </div>
-            {formFieldInvalid('relatedToEmployment') ||
-            formFieldInvalid('relatedToAccident') ||
-            formFieldInvalid('isCoInsured') ? (
-              <InlineNotification
-                kind="error"
-                lowContrast
-                hideCloseButton
-                title="Missing Pre-authorization form answers"
-                subtitle={FORM_MISSING_HINT}
-              />
-            ) : null}
-            {isCoInsured ? (
-              <TextArea
-                id="co-insurance-details"
-                labelText="Co-insurance details"
-                value={formFieldStatus('coInsuranceDetails') === 'loading' ? '' : coInsuranceDetails}
-                readOnly={formFieldLocked('coInsuranceDetails')}
-                invalid={formFieldInvalid('coInsuranceDetails')}
-                invalidText={formFieldInvalid('coInsuranceDetails') ? FORM_MISSING_HINT : undefined}
-                onChange={(e) => {
-                  if (formFieldLocked('coInsuranceDetails')) return;
-                  markDirty();
-                  setCoInsuranceDetails(e.target.value);
-                }}
-              />
-            ) : null}
-          </section>
-        ) : null}
-
-        {specialty.requiresRenalPreauth ? (
-          <section className={styles.section}>
-            <h5>Renal preauth</h5>
-            <div className={styles.row}>
-              <TextInput
-                id="sessions-required"
-                labelText="Number of sessions required"
-                value={formFieldStatus('sessionsRequired') === 'loading' ? '' : sessionsRequired}
-                readOnly={formFieldLocked('sessionsRequired')}
-                invalid={formFieldInvalid('sessionsRequired')}
-                invalidText={formFieldInvalid('sessionsRequired') ? FORM_MISSING_HINT : undefined}
-                onChange={(e) => {
-                  if (formFieldLocked('sessionsRequired')) return;
-                  markDirty();
-                  setSessionsRequired(e.target.value);
-                }}
-              />
-              <TextInput
-                id="cost-per-session"
-                labelText="Cost per session"
-                value={costPerSession}
-                onChange={(e) => {
-                  markDirty();
-                  setCostPerSession(e.target.value);
-                }}
-              />
-              <Dropdown
-                id="frequency"
-                titleText="Frequency of sessions"
-                label="Select"
-                items={FREQUENCY}
-                selectedItem={frequency || null}
-                disabled={formFieldLocked('frequency')}
-                invalid={formFieldInvalid('frequency')}
-                invalidText={formFieldInvalid('frequency') ? FORM_MISSING_HINT : undefined}
-                onChange={({ selectedItem }) => {
-                  if (formFieldLocked('frequency')) return;
-                  markDirty();
-                  setFrequency(selectedItem ?? '');
-                }}
-              />
-            </div>
-            <TextArea id="renal-indications" {...clinicalIndicationsFieldProps} />
-            <div className={styles.row}>
-              <DatePicker
-                datePickerType="single"
-                dateFormat="Y-m-d"
-                value={startDate ? dayjs(startDate).toDate() : undefined}
-                onChange={(dates: Date[]) => {
-                  if (formFieldLocked('startDate')) return;
-                  markDirty();
-                  if (dates?.[0]) setStartDate(dateToServiceIso(dates[0]));
-                }}
-              >
-                <DatePickerInput
-                  id="renal-start"
-                  labelText="Start date"
-                  placeholder="yyyy-mm-dd"
-                  readOnly={formFieldLocked('startDate')}
-                  invalid={formFieldInvalid('startDate')}
-                  invalidText={formFieldInvalid('startDate') ? FORM_MISSING_HINT : undefined}
-                />
-              </DatePicker>
-              <Checkbox
-                id="renal-co-insured"
-                labelText="Is co-insured"
-                checked={isCoInsured}
-                readOnly={formFieldLocked('isCoInsured')}
-                onChange={(_, { checked }) => {
-                  if (formFieldLocked('isCoInsured')) return;
-                  markDirty();
-                  setIsCoInsured(checked);
-                }}
-              />
-            </div>
-            {formFieldInvalid('isCoInsured') ? (
-              <InlineNotification
-                kind="error"
-                lowContrast
-                hideCloseButton
-                title="Missing co-insured answer"
-                subtitle={FORM_MISSING_HINT}
-              />
-            ) : null}
-            {isCoInsured ? (
-              <TextArea
-                id="renal-co-insurance-details"
-                labelText="Co-insurance details"
-                value={formFieldStatus('coInsuranceDetails') === 'loading' ? '' : coInsuranceDetails}
-                readOnly={formFieldLocked('coInsuranceDetails')}
-                invalid={formFieldInvalid('coInsuranceDetails')}
-                invalidText={formFieldInvalid('coInsuranceDetails') ? FORM_MISSING_HINT : undefined}
-                onChange={(e) => {
-                  if (formFieldLocked('coInsuranceDetails')) return;
-                  markDirty();
-                  setCoInsuranceDetails(e.target.value);
-                }}
-              />
-            ) : null}
-          </section>
-        ) : null}
-
-        {specialty.requiresOpticalPreauth ? (
-          <section className={styles.section}>
-            <h5>Optical preauth</h5>
-            <TextArea id="optical-indications" {...clinicalIndicationsFieldProps} />
-            <TextArea
-              id="necessity"
-              labelText="Necessity of service"
-              value={necessity}
-              onChange={(e) => {
-                markDirty();
-                setNecessity(e.target.value);
-              }}
-            />
-            <div className={styles.row}>
-              <Dropdown
-                id="lens-rx"
-                titleText="Lens prescription"
-                label="Select"
-                items={LENS}
-                selectedItem={lensPrescription || null}
-                onChange={({ selectedItem }) => {
-                  markDirty();
-                  setLensPrescription(selectedItem ?? '');
-                }}
-              />
-              <Dropdown
-                id="new-or-repl"
-                titleText="New or replacement"
-                label="Select"
-                items={NEW_OR_REPL}
-                selectedItem={newOrReplacement || null}
-                onChange={({ selectedItem }) => {
-                  markDirty();
-                  setNewOrReplacement(selectedItem ?? '');
-                }}
-              />
-            </div>
-            <div className={styles.row}>
-              <TextInput
-                id="lens-amount"
-                labelText="Lens amount"
-                value={lensAmount}
-                onChange={(e) => {
-                  markDirty();
-                  setLensAmount(e.target.value);
-                }}
-              />
-              <TextInput
-                id="eye-exam-amount"
-                labelText="Eye examination amount"
-                value={eyeExamAmount}
-                onChange={(e) => {
-                  markDirty();
-                  setEyeExamAmount(e.target.value);
-                }}
-              />
-              <TextInput
-                id="frame-amount"
-                labelText="Frame amount"
-                value={frameAmount}
-                onChange={(e) => {
-                  markDirty();
-                  setFrameAmount(e.target.value);
-                }}
-              />
-            </div>
-          </section>
-        ) : null}
-
-        {specialty.requiresOncologyPreauth ? (
-          <section className={styles.section}>
-            <h5>Oncology preauth</h5>
-            <div className={styles.row}>
-              <Dropdown
-                id="carcinoma-staging"
-                titleText="Carcinoma staging"
-                label="Select"
-                items={STAGING}
-                selectedItem={carcinomaStaging || null}
-                onChange={({ selectedItem }) => {
-                  markDirty();
-                  setCarcinomaStaging(selectedItem ?? '');
-                }}
-              />
-              <Dropdown
-                id="metastases"
-                titleText="Metastases"
-                label="Select"
-                items={METASTASES}
-                selectedItem={metastases || null}
-                onChange={({ selectedItem }) => {
-                  markDirty();
-                  setMetastases(selectedItem ?? '');
-                }}
-              />
-              <Dropdown
-                id="treatment-setting"
-                titleText="Treatment setting"
-                label="Select"
-                items={TREATMENT}
-                selectedItem={treatmentSetting || null}
-                onChange={({ selectedItem }) => {
-                  markDirty();
-                  setTreatmentSetting(selectedItem ?? '');
-                }}
-              />
-            </div>
-            <TextArea
-              id="comorbidity"
-              labelText="Comorbidity"
-              value={comorbidity}
-              onChange={(e) => {
-                markDirty();
-                setComorbidity(e.target.value);
-              }}
-            />
-            <TextArea
-              id="progress-report"
-              labelText="Progress report"
-              value={progressReport}
-              onChange={(e) => {
-                markDirty();
-                setProgressReport(e.target.value);
-              }}
-            />
-            <div className={styles.row}>
-              <DatePicker
-                datePickerType="single"
-                dateFormat="Y-m-d"
-                value={startDate ? dayjs(startDate).toDate() : undefined}
-                onChange={(dates: Date[]) => {
-                  markDirty();
-                  if (dates?.[0]) setStartDate(dateToServiceIso(dates[0]));
-                }}
-              >
-                <DatePickerInput id="oncology-start" labelText="Start date" placeholder="yyyy-mm-dd" />
-              </DatePicker>
-            </div>
-            <div className={styles.row}>
-              <TextInput
-                id="onc-sessions"
-                labelText="Number of sessions required"
-                value={sessionsRequired}
-                onChange={(e) => {
-                  markDirty();
-                  setSessionsRequired(e.target.value);
-                }}
-              />
-              <TextInput
-                id="onc-cost"
-                labelText="Cost per session"
-                value={costPerSession}
-                onChange={(e) => {
-                  markDirty();
-                  setCostPerSession(e.target.value);
-                }}
-              />
-              <Checkbox
-                id="onc-co-insured"
-                labelText="Is co-insured"
-                checked={isCoInsured}
-                onChange={(_, { checked }) => {
-                  markDirty();
-                  setIsCoInsured(checked);
-                }}
-              />
-            </div>
-          </section>
-        ) : null}
-
-        {specialty.requiresRadiologyPreauth ? (
-          <section className={styles.section}>
-            <h5>Imaging / radiology preauth</h5>
-            <TextArea id="imaging-indications" {...clinicalIndicationsFieldProps} />
-          </section>
-        ) : null}
-
-        <PreauthAttachments
-          attachments={attachments}
-          onChange={handleAttachmentsChange}
-          addableDocTypes={addableDocTypes}
-          billItem={billItem as Record<string, unknown>}
-          intervention={interventionForSubmit}
-          disabled={submitting || polling}
+                {polling ? (
+                  <InlineLoading description="Confirming submission…" />
+                ) : submitting ? (
+                  <InlineLoading description="Submitting…" />
+                ) : (
+                  t('submitPreauth', 'Submit preauth')
+                )}
+              </Button>
+            </>
+          }
         />
-      </div>
-
-      <ButtonSet className={styles.buttonSet}>
-        <Button kind="secondary" onClick={() => closeWorkspace()} disabled={submitting || polling}>
-          Cancel
-        </Button>
-        <Button
-          kind="primary"
-          onClick={handleSubmit}
-          disabled={!consentDone || submitting || polling || Boolean(existingPreauth?.blocking) || checkingExistingPreauth}
-        >
-          {polling ? (
-            <InlineLoading description="Confirming submission…" />
-          ) : submitting ? (
-            <InlineLoading description="Submitting…" />
-          ) : (
-            t('submitPreauth', 'Submit preauth')
-          )}
-        </Button>
-      </ButtonSet>
       </Form>
     </Workspace2>
   );

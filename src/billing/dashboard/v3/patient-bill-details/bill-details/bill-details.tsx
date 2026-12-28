@@ -13,7 +13,11 @@ import {
   useInvalidatePatientBillDetails,
   useInvalidateProviderClaimPreview,
 } from '../../../../billing-claims.resource';
-import { isPomsfActive, setEffectiveCoverage, type PomsfCoveragePayload } from '../../../../../registry/drawer/pomsf-balance.util';
+import {
+  isPomsfActive,
+  setEffectiveCoverage,
+  type PomsfCoveragePayload,
+} from '../../../../../registry/drawer/pomsf-balance.util';
 import { getClientEligibityStatus } from '../../../../../shared/services/eligibility.resource';
 import { type Scheme } from '../../../../../registry/types';
 import { fetchPomsfBalance } from '../../../../../claims/claims.resource';
@@ -39,6 +43,23 @@ interface billDetailsProps {
   alreadyBilledServiceNames?: string[];
   onBillItemsAdded?: () => void;
 }
+const formatOrderStatus = (value: boolean | number | string | null | undefined): string => {
+  if (value === null || value === undefined || value === '') {
+    return '—';
+  }
+  if (typeof value === 'boolean' || typeof value === 'number') {
+    return value ? 'Yes' : 'No';
+  }
+  const normalized = value.trim().toLowerCase();
+  if (['1', 'true'].includes(normalized)) {
+    return 'Yes';
+  }
+  if (['0', 'false'].includes(normalized)) {
+    return 'No';
+  }
+  return humanize(value);
+};
+
 const BillDetails: React.FC<billDetailsProps> = ({
   patientBillDetails,
   patientPayments,
@@ -122,8 +143,7 @@ const BillDetails: React.FC<billDetailsProps> = ({
           showSnackbar({
             kind: 'error',
             title: 'Error setting effective coverage',
-            subtitle:
-              ('message' in result && result.message) || 'An error occurred while setting effective coverage.',
+            subtitle: ('message' in result && result.message) || 'An error occurred while setting effective coverage.',
           });
         }
       } catch (error: any) {
@@ -220,7 +240,7 @@ const BillDetails: React.FC<billDetailsProps> = ({
     const consultationBill = patientBillDetails.find((b) => {
       return b.billable_service?.toLocaleLowerCase()?.trim()?.includes('consultation');
     });
-    if (consultationBill) {
+    if (consultationBill && consultationBill?.intervention_code) {
       return consultationBill.intervention_code;
     } else {
       const firstIntervention = patientBillDetails?.find((i) => !!i.intervention_code);
@@ -243,33 +263,38 @@ const BillDetails: React.FC<billDetailsProps> = ({
       (item) => normalizeInterventionCode(item.intervention_code) === code,
     );
     return Boolean(
-      code && b.service_type !== 'EMERGENCY' &&
+      code &&
+      b.service_type !== 'EMERGENCY' &&
       isCaseBased(intervention?.intervention_payment_mechanism ?? '') &&
       hasActiveClaimLine(claimsVisit?.invoices, code),
     );
   }
 
-  const addBillItemButton = isInpatientVisit && billUuid ? (
-    <ExtensionSlot
-      state={{
-        billUuid,
-        patientUuid,
-        visitUuid,
-        locationUuid,
-        consentToken,
-        preferredInterventionCode: inpatientReferenceBillItem?.intervention_code,
-        existingInterventionLines: scopedBillDetails
-          .filter((item) => item.cashier_bill_line_item_uuid && item.intervention_code?.trim())
-          .map((item) => ({ lineItemUuid: item.cashier_bill_line_item_uuid, interventionCode: item.intervention_code })),
-        admissionDate,
-        dischargeDate,
-        defaultPaymentModeName,
-        alreadyBilledServiceNames,
-        onBillItemsAdded,
-      }}
-      name="add-bill-item-button-slot"
-    />
-  ) : null;
+  const addBillItemButton =
+    isInpatientVisit && billUuid ? (
+      <ExtensionSlot
+        state={{
+          billUuid,
+          patientUuid,
+          visitUuid,
+          locationUuid,
+          consentToken,
+          preferredInterventionCode: inpatientReferenceBillItem?.intervention_code,
+          existingInterventionLines: scopedBillDetails
+            .filter((item) => item.cashier_bill_line_item_uuid && item.intervention_code?.trim())
+            .map((item) => ({
+              lineItemUuid: item.cashier_bill_line_item_uuid,
+              interventionCode: item.intervention_code,
+            })),
+          admissionDate,
+          dischargeDate,
+          defaultPaymentModeName,
+          alreadyBilledServiceNames,
+          onBillItemsAdded,
+        }}
+        name="add-bill-item-button-slot"
+      />
+    ) : null;
 
   const billDetailsLayout = (
     <div className={styles.billDetailsLayout}>
@@ -287,6 +312,8 @@ const BillDetails: React.FC<billDetailsProps> = ({
                   <TableHeader>Service type</TableHeader>
                   <TableHeader>Payer</TableHeader>
                   <TableHeader>Payment status</TableHeader>
+                  <TableHeader>Prescription status</TableHeader>
+                  <TableHeader>Dispense status</TableHeader>
                   <TableHeader className={styles.amountCol}>Qty</TableHeader>
                   <TableHeader className={styles.amountCol}>Total</TableHeader>
                   <TableHeader className={styles.rowAction}>
@@ -306,65 +333,70 @@ const BillDetails: React.FC<billDetailsProps> = ({
                     : b.service_type;
 
                   return (
-                  <TableRow key={b.cashier_bill_line_item_uuid || `${b.patient_uuid}-${index}`}>
-                    <TableCell className={styles.numCol}>{index + 1}</TableCell>
-                    <TableCell>{b.billable_service}</TableCell>
-                    <TableCell className={styles.nowrap}>{displayedInterventionCode || '—'}</TableCell>
-                    <TableCell className={styles.nowrap}>{b.order_no || '—'}</TableCell>
-                    <TableCell>{humanize(displayedServiceType)}</TableCell>
-                    <TableCell>
-                      {b.payment_scheme ? (
-                        <Tag size="sm" type="teal">
-                          {b.payment_scheme}
-                        </Tag>
-                      ) : (
-                        '—'
-                      )}
-                    </TableCell>
-                    <TableCell>
-                      {b.payment_status ? (
-                        <Tag size="sm" type={payerTagType(b.payment_status)}>
-                          {humanize(b.payment_status)}
-                        </Tag>
-                      ) : (
-                        '—'
-                      )}
-                    </TableCell>
-                    <TableCell className={styles.amountCol}>{b.item_quantity}</TableCell>
-                    <TableCell className={styles.amountCol}>{formatKes(b.item_total_price)}</TableCell>
-                    <TableCell className={styles.rowAction}>
-                      {!isRecurringBillableService && !(b.status == 'PAID' || b.paid_status == 'PAID') && !b.intervention_code && (
-                        <Button size="sm" kind="tertiary" onClick={() => handleBillItemPayment(b)}>
-                          Pay
-                        </Button>
-                      )}
-                      {(!isRecurringBillableService || hasActivePomsf) && b.intervention_code?.trim() ? (
-                        claimsVisit ? (
-                          claimsVisit.workflow_state === 'DRAFT' ? (
-                            !interventionAddedToClaimLine(b) && !hasCaseBasedClaimLine(b) && (
-                              <Button
-                                size="sm"
-                                kind="tertiary"
-                                onClick={() =>
-                                  b.service_type === 'EMERGENCY'
-                                    ? handleProtocalAddition(b)
-                                    : handleClaimLineAddition(b)
-                                }
-                              >
-                                {b.service_type === 'EMERGENCY' ? 'Add Protocol' : 'Add Claim Line'}
-                              </Button>
+                    <TableRow key={b.cashier_bill_line_item_uuid || `${b.patient_uuid}-${index}`}>
+                      <TableCell className={styles.numCol}>{index + 1}</TableCell>
+                      <TableCell>{b.billable_service}</TableCell>
+                      <TableCell className={styles.nowrap}>{displayedInterventionCode || '—'}</TableCell>
+                      <TableCell className={styles.nowrap}>{b.order_no || '—'}</TableCell>
+                      <TableCell>{humanize(displayedServiceType)}</TableCell>
+                      <TableCell>
+                        {b.payment_scheme ? (
+                          <Tag size="sm" type="teal">
+                            {b.payment_scheme}
+                          </Tag>
+                        ) : (
+                          '—'
+                        )}
+                      </TableCell>
+                      <TableCell>
+                        {b.payment_status ? (
+                          <Tag size="sm" type={payerTagType(b.payment_status)}>
+                            {humanize(b.payment_status)}
+                          </Tag>
+                        ) : (
+                          '—'
+                        )}
+                      </TableCell>
+                      <TableCell>{formatOrderStatus(b.prescription_status)}</TableCell>
+                      <TableCell>{formatOrderStatus(b.dispense_status)}</TableCell>
+                      <TableCell className={styles.amountCol}>{b.item_quantity}</TableCell>
+                      <TableCell className={styles.amountCol}>{formatKes(b.item_total_price)}</TableCell>
+                      <TableCell className={styles.rowAction}>
+                        {!isRecurringBillableService &&
+                          !(b.status == 'PAID' || b.paid_status == 'PAID') &&
+                          !b.intervention_code && (
+                            <Button size="sm" kind="tertiary" onClick={() => handleBillItemPayment(b)}>
+                              Pay
+                            </Button>
+                          )}
+                        {(!isRecurringBillableService || hasActivePomsf) && b.intervention_code?.trim() ? (
+                          claimsVisit ? (
+                            claimsVisit.workflow_state === 'DRAFT' ? (
+                              !interventionAddedToClaimLine(b) &&
+                              !hasCaseBasedClaimLine(b) && (
+                                <Button
+                                  size="sm"
+                                  kind="tertiary"
+                                  onClick={() =>
+                                    b.service_type === 'EMERGENCY'
+                                      ? handleProtocalAddition(b)
+                                      : handleClaimLineAddition(b)
+                                  }
+                                >
+                                  {b.service_type === 'EMERGENCY' ? 'Add Protocol' : 'Add Claim Line'}
+                                </Button>
+                              )
+                            ) : (
+                              <Tag size="sm">{humanize(claimsVisit.workflow_state)}</Tag>
                             )
                           ) : (
-                            <Tag size="sm">{humanize(claimsVisit.workflow_state)}</Tag>
+                            <></>
                           )
                         ) : (
                           <></>
-                        )
-                      ) : (
-                        <></>
-                      )}
-                    </TableCell>
-                  </TableRow>
+                        )}
+                      </TableCell>
+                    </TableRow>
                   );
                 })}
               </TableBody>
@@ -444,7 +476,9 @@ const BillDetails: React.FC<billDetailsProps> = ({
           consentToken={consentToken}
           memberNumber={claimsVisit?.member_number}
           visitIntervention={claimsVisit?.interventions?.find(
-            (intervention) => normalizeInterventionCode(intervention.intervention_code) === normalizeInterventionCode(selectedBillItem.intervention_code),
+            (intervention) =>
+              normalizeInterventionCode(intervention.intervention_code) ===
+              normalizeInterventionCode(selectedBillItem.intervention_code),
           )}
         />
       )}

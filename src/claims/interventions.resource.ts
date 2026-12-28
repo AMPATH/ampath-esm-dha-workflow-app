@@ -35,6 +35,24 @@ export async function addIntervention(consentToken: string, interventionCode: st
     return result?.data;
 }
 
+export async function retireIntervention(consentToken: string, interventionCode: string, locationUuid: string) {
+    const { hieBaseUrl } = await getHieBaseUrl();
+    const response = await openmrsFetch<{ error?: unknown; message?: unknown }>(`${hieBaseUrl}/interventions/retire`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ consentToken, interventionCode, locationUuid }),
+    });
+    const data = response?.data;
+    if (!data || typeof data !== 'object') {
+        throw new Error('No response received when retiring the intervention.');
+    }
+    if (data.error) {
+        const detail = data.message ?? data.error;
+        throw new Error(Array.isArray(detail) ? detail.join(', ') : String(detail));
+    }
+    return data;
+}
+
 export async function checkInterventionExists(consentToken: string, interventionCode: string): Promise<boolean> {
     const { hieBaseUrl } = await getHieBaseUrl();
     const url = `${hieBaseUrl}/interventions/check-intervention-exists?consentToken=${encodeURIComponent(consentToken)}&interventionCode=${encodeURIComponent(interventionCode)}`;

@@ -12,6 +12,10 @@ export interface PatientBillWorkspaceProps {
   locationUuid: string;
   billingDate: string;
   patientName?: string;
+  /** The visit of the row that was opened: shown first when the patient has several that day. */
+  visitUuid?: string;
+  /** Its start time: picks the visit when the row has no visit id (the Facility bills list often doesn't). */
+  visitStartDate?: string;
 }
 
 /** O3 side drawer, opened maximised: one patient's visits, bill and claim, from the Facility bills tab. */
@@ -21,7 +25,8 @@ const PatientBillWorkspace: React.FC<Workspace2DefinitionProps<PatientBillWorksp
   closeWorkspace,
 }) => {
   useMaximizedWorkspace(windowName);
-  const { patientUuid, locationUuid, billingDate, patientName } = workspaceProps ?? ({} as PatientBillWorkspaceProps);
+  const { patientUuid, locationUuid, billingDate, patientName, visitUuid, visitStartDate } =
+    workspaceProps ?? ({} as PatientBillWorkspaceProps);
 
   // Esc closes the drawer, like the header's ✕ (same as the other drawers).
   useEffect(() => {
@@ -38,6 +43,8 @@ const PatientBillWorkspace: React.FC<Workspace2DefinitionProps<PatientBillWorksp
             patientUuid={patientUuid}
             locationUuid={locationUuid}
             billingDate={billingDate}
+            initialVisitUuid={visitUuid}
+            initialVisitStart={visitStartDate}
           />
         </div>
       </WorkspaceFrame>

@@ -6,7 +6,15 @@ import {
   type PatientPayment,
   type PatientPaymentsDto,
 } from '../types';
-import { fetchMaternityDiagnosis, fetchPatientBillPayments, fetchPatientDiagnosis, fetchPatientEncounterDiagnosis, fetchPatientVisits, useInvalidatePatientBillDetails, usePatientBillDetails } from '../../../billing-claims.resource';
+import {
+  fetchMaternityDiagnosis,
+  fetchPatientBillPayments,
+  fetchPatientDiagnosis,
+  fetchPatientEncounterDiagnosis,
+  fetchPatientVisits,
+  useInvalidatePatientBillDetails,
+  usePatientBillDetails,
+} from '../../../billing-claims.resource';
 import { ContentSwitcher, Switch, Tab, TabList, TabPanel, TabPanels, Tabs } from '@carbon/react';
 import { showSnackbar } from '@openmrs/esm-framework';
 import VisitPicker from './visit-picker/visit-picker.component';
@@ -29,6 +37,10 @@ interface PatientVisitDetailsComponentProps {
   patientUuid: string;
   billingDate: string;
   locationUuid: string;
+  /** The visit the user opened (e.g. its Facility bills row); otherwise the day's first visit. */
+  initialVisitUuid?: string;
+  /** That visit's start time, used when the id is not known. */
+  initialVisitStart?: string;
 }
 
 /**
@@ -36,15 +48,23 @@ interface PatientVisitDetailsComponentProps {
  * Claim tab replaces this drawer, which is brought back when the attachment drawer closes: this
  * lets it come back where the user was instead of on the first tab and visit.
  */
+/** Two timestamps for the same moment, whatever their format ("…T03:26:45.000Z" vs "…06:26:45+03:00"). */
+const sameInstant = (a?: string, b?: string) =>
+  Boolean(a && b) && !Number.isNaN(Date.parse(a)) && Date.parse(a) === Date.parse(b);
+
 const lastView = new Map<string, { tab: number; visitUuid: string }>();
 
 const PatientVisitDetailsComponent: React.FC<PatientVisitDetailsComponentProps> = ({
   patientUuid,
   locationUuid,
   billingDate,
+  initialVisitUuid,
+  initialVisitStart,
 }) => {
   const { t } = useTranslation();
-  const viewKey = `${patientUuid}|${billingDate}`;
+  // Per opened row: coming back to the same drawer restores the user's tab and visit, while opening
+  // another of the patient's rows that day starts on that row's visit.
+  const viewKey = `${patientUuid}|${billingDate}|${initialVisitUuid || initialVisitStart || ''}`;
   const [patientVisits, setPatientVisits] = useState<PatientBillVisit[]>([]);
   const [selectedVisitUuid, setSelectedVisitUuid] = useState<string>('');
   const [claimsVisit, setClaimsVisit] = useState<ClaimsVisit>();
@@ -80,7 +100,12 @@ const PatientVisitDetailsComponent: React.FC<PatientVisitDetailsComponentProps> 
     setPatientVisits(res);
     if (res && res.length > 0) {
       const lastVisitUuid = lastView.get(viewKey)?.visitUuid;
-      const visit = res.find((v) => lastVisitUuid && v.visit_uuid === lastVisitUuid) ?? res[0];
+      // Coming back to this drawer: the visit the user was on. Opening it: the visit they opened.
+      const visit =
+        res.find((v) => lastVisitUuid && v.visit_uuid === lastVisitUuid) ??
+        res.find((v) => initialVisitUuid && v.visit_uuid === initialVisitUuid) ??
+        res.find((v) => sameInstant(v.date_started, initialVisitStart)) ??
+        res[0];
       setSelectedVisitUuid(visit?.visit_uuid ?? '');
       setConsentToken(visit.consent_token ?? '');
     }
@@ -218,7 +243,9 @@ const PatientVisitDetailsComponent: React.FC<PatientVisitDetailsComponentProps> 
   const isInpatientVisit = activeVisit?.visit_type?.toLowerCase().includes('inpatient') ?? false;
   const dischargeDate = activeVisit?.date_stopped ?? undefined;
   const defaultPaymentModeName = patientBillDetails?.find((bill) => bill.payment_scheme?.trim())?.payment_scheme;
-  const billConsentTokens = Array.from(new Set(patientBillDetails.map((bill) => bill.consent_token?.trim()).filter(Boolean)));
+  const billConsentTokens = Array.from(
+    new Set(patientBillDetails.map((bill) => bill.consent_token?.trim()).filter(Boolean)),
+  );
   const visitConsentToken = consentToken?.trim() || (billConsentTokens.length === 1 ? billConsentTokens[0] : '');
 
   return (

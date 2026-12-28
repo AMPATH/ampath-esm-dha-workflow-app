@@ -141,7 +141,7 @@ export async function fetchEmergencyProtocals(interventionCode: string, location
 
   if (!response.ok) {
     const errorText = data.message || 'Failed to fetch emergency protocals';
-    return new Error(`Request failed with ${response.status}: ${errorText}`);
+    throw new Error(`Request failed with ${response.status}: ${errorText}`);
   }
 
   return data;

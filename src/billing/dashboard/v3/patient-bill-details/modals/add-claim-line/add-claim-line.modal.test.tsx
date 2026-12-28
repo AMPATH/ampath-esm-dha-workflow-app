@@ -76,6 +76,7 @@ describe('AddClaimLineModal', () => {
     await waitFor(() => expect(addClaimItem).toHaveBeenCalledWith({
       consentToken: 'token', interventionCode: 'SHA-12-020', unitPrice: '10650.00', quantity: '1',
       locationUuid: 'location', orderNo: 'ORD-1',
+      prescriptionStatus: 'NOT ISSUED', dispenseStatus: 'NOT APPLICABLE',
     }));
   });
 

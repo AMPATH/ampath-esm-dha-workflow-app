@@ -1,4 +1,5 @@
 import { ApplicableDocumentType, type ClaimAttachment, type VisitIntervention } from '../../types';
+import { PREAUTH_BUCKETS, preauthBucketKeyForStatus } from '../../../v2/facility-bills/claim-status';
 
 export interface RequiredDocumentStatus {
   /** Normalised code, e.g. CLAIM_FORM — the value the attachment API takes. */
@@ -97,4 +98,66 @@ export function missingDocumentsByIntervention(
       missing: requiredDocumentsFor(intervention, claimAttachments, hasDeathNotice).filter((doc) => !doc.attached),
     }))
     .filter((entry) => entry.missing.length > 0);
+}
+
+export interface AttachmentPreauthGate {
+  /** Attaching is not possible yet. */
+  locked: boolean;
+  /** Where the preauth stands, in a few words, e.g. "Preauth rejected". */
+  title: string;
+  /** What to do, and when documents can be attached. */
+  message: string;
+  /** The next step in two or three words, for a one-line note: "resubmit first". */
+  hint: string;
+  /** How it reads at a glance: waiting on SHA (info), turned down (error), not started (neutral). */
+  tone: 'info' | 'error' | 'neutral';
+}
+
+const WHEN_APPROVED = 'Documents can be attached once SHA approves it.';
+
+/**
+ * SHA takes claim documents for an intervention that needs a preauth only once that preauth is
+ * approved. Null when nothing stands in the way: no preauth needed, or it is approved.
+ *
+ * `loading` is the preauth check still running. When the check itself failed (`checkFailed`)
+ * attaching is left open and the HIE has the last word, rather than blocking on our own error.
+ */
+export function attachmentPreauthGate(
+  needsPreauth: boolean | undefined,
+  preauthStatus: string | undefined,
+  { loading = false, checkFailed = false }: { loading?: boolean; checkFailed?: boolean } = {},
+): AttachmentPreauthGate | null {
+  if (!needsPreauth || checkFailed) {
+    return null;
+  }
+  if (loading) {
+    return { locked: true, title: 'Checking the preauth…', message: '', hint: '', tone: 'neutral' };
+  }
+  const status = (preauthStatus ?? '').trim();
+  if (!status) {
+    return {
+      locked: true,
+      title: 'Preauth needed',
+      message: `Raise the preauth first. ${WHEN_APPROVED}`,
+      hint: 'raise it first',
+      tone: 'neutral',
+    };
+  }
+  const bucket = preauthBucketKeyForStatus(status);
+  if (bucket === 'approved') {
+    return null;
+  }
+  // Named like the Preauthorizations tab's lists: ACTIVE is "submitted" (with SHA), not "active".
+  const bucketLabel = PREAUTH_BUCKETS.find((b) => b.key === bucket)?.label ?? status;
+  const title = `Preauth ${bucketLabel.toLowerCase()}`;
+  if (bucket === 'pending' || bucket === 'submitted') {
+    return { locked: true, title, message: `Waiting for SHA. ${WHEN_APPROVED}`, hint: 'awaiting SHA', tone: 'info' };
+  }
+  return {
+    locked: true,
+    title,
+    message: `Resubmit the preauth. ${WHEN_APPROVED}`,
+    hint: 'resubmit first',
+    tone: 'error',
+  };
 }

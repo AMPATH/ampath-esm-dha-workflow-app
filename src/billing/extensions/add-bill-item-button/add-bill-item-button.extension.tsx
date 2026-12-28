@@ -54,7 +54,7 @@ const AddBillItemButton: React.FC<AddBillItemButtonProps> = ({
 
   return (
     <Button size="md" kind="primary" onClick={launchAddBillItemWorkspace}>
-      {t('addDailyBills', 'Add daily bills')}
+      {t('addBills', 'Add bills')}
     </Button>
   )
 };
