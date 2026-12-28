@@ -421,3 +421,12 @@
     margin: 0;
   }
 }
+
+/* Attachment preview (shared DetailsModal documentPreview): the viewer fills the popup's body. */
+.previewFrame {
+  flex: 1;
+  inline-size: 100%;
+  min-block-size: 12rem;
+  border: 1px solid var(--cds-border-subtle-01, #e0e0e0);
+  background: #ffffff;
+}

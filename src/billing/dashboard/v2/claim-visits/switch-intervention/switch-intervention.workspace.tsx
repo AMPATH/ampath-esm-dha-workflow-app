@@ -582,6 +582,7 @@ const SwitchInterventionForm: React.FC<SwitchInterventionFormProps> = ({
                 />
               </section>
             ) : null}
+          </section>
 
             {/* 4 — whether the bill items already on the bill carry over */}
             {!switchCompleted ? (
