@@ -19,7 +19,7 @@ it('opens the recurring billing workspace with the bill context and refresh call
     />,
   );
 
-  fireEvent.click(screen.getByRole('button', { name: 'Add daily bills' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Add bills' }));
   expect(launchMaximizedWorkspace).toHaveBeenCalledWith(
     'recurring-billable-service-workspace',
     expect.objectContaining({
