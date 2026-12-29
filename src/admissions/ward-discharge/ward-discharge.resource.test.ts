@@ -10,10 +10,14 @@ jest.mock('@openmrs/esm-framework', () => ({
 }));
 
 // get-base-url pulls in the whole app entry; the summary lookup does not use it.
-jest.mock('../../shared/utils/get-base-url', () => ({ getEtlBaseUrl: jest.fn(), getHieBaseUrl: jest.fn() }));
+jest.mock('../../shared/utils/get-base-url', () => ({ getEtlBaseUrl: jest.fn(), getHieBaseUrl: async () => '/hie' }));
 
 import { configSchema, type ConfigObject } from '../../config-schema';
-import { dischargeSummaryEncounterTypes, fetchDischargeSummaryEncounter } from './ward-discharge.resource';
+import {
+  dischargeSummaryEncounterTypes,
+  fetchDischargeSummaryEncounter,
+  loadDischargeSummarySources,
+} from './ward-discharge.resource';
 
 function defaultsOf(schema: Record<string, any>): any {
   if ('_default' in schema) return schema._default;
@@ -77,5 +81,56 @@ describe('fetchDischargeSummaryEncounter', () => {
   it('takes the latest across both forms when no date is given', async () => {
     const found = await fetchDischargeSummaryEncounter('p1', [GENERAL, MATERNITY]);
     expect(found?.uuid).toBe('maternity');
+  });
+});
+
+describe('the discharging doctor', () => {
+  const load = async (obs: Array<unknown>, registry: () => unknown) => {
+    mockFetch.mockReset();
+    mockFetch.mockImplementation(async (url: string) => {
+      if (url.includes('/practitioner/search')) return { data: registry() };
+      if (url.includes('/encounter/e1')) return { data: { uuid: 'e1', encounterDatetime: '2026-12-28', obs } };
+      return { data: null };
+    });
+    const sources = await loadDischargeSummarySources('p1', config, { encounterUuid: 'e1', locationUuid: 'loc' });
+    const urls = mockFetch.mock.calls.map(([url]) => String(url));
+    return { sources, urls, searches: urls.filter((url) => url.includes('/practitioner/search')) };
+  };
+  const doctorObs = { uuid: 'o', concept: { uuid: config.wardDischarge.fields.doctor.conceptUuid }, value: 25900815 };
+
+  it('is looked up in the registry by the saved national ID, not in the provider list', async () => {
+    const record = { membership: { full_name: 'Mike Kibor' } };
+    const { sources, urls, searches } = await load([doctorObs], () => [{ message: record }]);
+    expect(sources?.doctor).toEqual(record);
+    expect(searches).toHaveLength(1);
+    const params = new URL(searches[0], 'http://x').searchParams;
+    expect(Object.fromEntries(params)).toEqual({
+      identifierType: 'National ID',
+      identifierValue: '25900815',
+      locationUuid: 'loc',
+    });
+    expect(urls.some((url) => url.includes('/providers/licensed'))).toBe(false);
+  });
+
+  it('is not looked up when none was saved', async () => {
+    const { sources, searches } = await load([{ ...doctorObs, voided: true }], () => null);
+    expect(sources?.doctor).toBeNull();
+    expect(searches).toEqual([]);
+  });
+
+  it('is not filled from an error the registry reports with HTTP 200', async () => {
+    const { sources } = await load([doctorObs], () => ({
+      error: 'Bad Request',
+      message: 'failed to fetch practitioner: Unauthorized.',
+    }));
+    expect(sources?.doctor).toBeNull();
+  });
+
+  it('does not stop the summary loading when the registry fails', async () => {
+    const { sources } = await load([doctorObs], () => {
+      throw new Error('registry down');
+    });
+    expect(sources?.encounter.uuid).toBe('e1');
+    expect(sources?.doctor).toBeNull();
   });
 });

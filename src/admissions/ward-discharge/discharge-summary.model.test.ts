@@ -9,7 +9,7 @@ import { configSchema } from '../../config-schema';
 import { DECEASED_CONCEPT, DISCHARGE_SUMMARY_DEFAULTS as S } from '../config/adt-config.defaults';
 import {
   buildDischargeSummaryModel,
-  parseDoctorLabel,
+  doctorDetails,
   selectSummaryEncounter,
   type SummaryConfig,
   type SummaryEncounter,
@@ -43,7 +43,6 @@ const encounter: SummaryEncounter = {
   auditInfo: { dateCreated: '2026-12-16T14:00:00.000+0300' },
   visit: { uuid: 'visit-1' },
   location: { display: 'Hospital' },
-  encounterProviders: [{ provider: { display: 'Provider X' } }],
   diagnoses: [
     {
       rank: 1,
@@ -183,7 +182,9 @@ const sources: SummarySources = {
       reactions: [{ reaction: { uuid: 'r', display: 'Rash' } }],
     },
   ],
-  doctorLabels: new Map([['25900815', 'Mike Kibor - (CLINICAL OFFICER) (PUID-100669) (Licensed)']]),
+  doctor: {
+    membership: { full_name: 'Mike Kibor', registration_id: 'PUID-100669', specialty: 'CLINICAL OFFICER' },
+  },
   facility: { name: 'Uasin Gishu District Hospital', code: 'FID-1' },
 };
 
@@ -313,7 +314,7 @@ describe('buildDischargeSummaryModel', () => {
 
   it('falls back to the saved dates, national ID and empty sections without a visit', () => {
     const bare = buildDischargeSummaryModel(
-      { ...sources, visit: null, patient: null, allergies: null, doctorLabels: new Map(), facility: {} },
+      { ...sources, visit: null, patient: null, allergies: null, doctor: null, facility: {} },
       config,
     );
     expect(bare.stay.admittedAt).toBe('10 Dec 2026');
@@ -325,7 +326,7 @@ describe('buildDischargeSummaryModel', () => {
     expect(bare.diagnosis.admission).toEqual([]);
   });
 
-  it('signs off with the clinician, designation and PUID from the licensed-provider label', () => {
+  it('signs off with the clinician, designation and registration number from the registry', () => {
     expect(m.authentication).toMatchObject({
       clinician: 'Mike Kibor',
       designation: 'Clinical Officer',
@@ -376,25 +377,25 @@ describe('procedures', () => {
   });
 });
 
-describe('parseDoctorLabel', () => {
-  const parse = (label: string) =>
-    parseDoctorLabel(label, S.doctorDesignationPattern, S.doctorRegistrationNumberPattern);
-
-  it('reads name, designation and PUID', () => {
-    expect(parse('Jane Achieng - (MEDICAL OFFICER) (PUID-2001) (Licensed)')).toEqual({
+describe('doctorDetails', () => {
+  it('prefers the profession over the specialty', () => {
+    const practitioner = {
+      membership: { full_name: 'Jane Achieng', registration_id: 'A1', specialty: 'PAEDIATRICS' },
+      professional_details: { profession: 'MEDICAL OFFICER' },
+    };
+    expect(doctorDetails('123', practitioner)).toEqual({
       name: 'Jane Achieng',
       designation: 'Medical Officer',
-      registrationNumber: 'PUID-2001',
+      registrationNumber: 'A1',
     });
   });
 
-  it('copes with labels missing parts and with a bad pattern', () => {
-    expect(parse('Provider X')).toEqual({ name: 'Provider X', designation: '', registrationNumber: '' });
-    expect(parseDoctorLabel('A - (NURSE) (PUID-1)', '(', S.doctorRegistrationNumberPattern)).toEqual({
-      name: 'A',
-      designation: '',
-      registrationNumber: 'PUID-1',
-    });
+  it('shows only the saved national ID when the registry has no record', () => {
+    expect(doctorDetails('123', null)).toEqual({ name: 'National ID 123', designation: '', registrationNumber: '' });
+  });
+
+  it('is blank when no doctor was chosen', () => {
+    expect(doctorDetails('', null)).toEqual({ name: '', designation: '', registrationNumber: '' });
   });
 });
 
