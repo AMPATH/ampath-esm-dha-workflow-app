@@ -365,12 +365,6 @@ export const DISCHARGE_SUMMARY_DEFAULTS = {
   procedureOrderTypeUuids: [] as Array<string>,
   /** REST order subtypes listed as procedures (OpenMRS ProcedureOrder is "procedureorder"). */
   procedureOrderSubtypes: ['procedureorder'],
-  /**
-   * Reading the licensed-provider label, e.g. "Mike Kibor - (CLINICAL OFFICER) (PUID-100669) (Licensed)".
-   * Each pattern's first capture group is used; the name is the text before the designation.
-   */
-  doctorDesignationPattern: '-\\s*\\(([^)]+)\\)',
-  doctorRegistrationNumberPattern: '\\((PUID-[^)]+)\\)',
   /** Letterhead: logos (URL, ${openmrsSpaBase}-style paths allowed), header lines above and contact lines below the facility name. */
   letterhead: {
     logoSrc: '',

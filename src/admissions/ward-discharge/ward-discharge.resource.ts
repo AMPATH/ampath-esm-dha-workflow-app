@@ -2,6 +2,7 @@ import useSWR from 'swr';
 import { getVisitCaseSummary } from '../../case-summary/case-summary.resource';
 import { openmrsFetch, restBaseUrl, useConfig, useSession, type Visit } from '@openmrs/esm-framework';
 import { type ConfigObject } from '../../config-schema';
+import { fetchPractitionerByNationalId } from '../../shared/ui/health-worker/health-worker.resource';
 import { getEtlBaseUrl } from '../../shared/utils/get-base-url';
 import { DISCHARGE_FIELD_KEYS } from '../config/adt-config.defaults';
 import {
@@ -249,7 +250,7 @@ const DIAGNOSIS_REP =
 
 const DISCHARGE_SUMMARY_REP =
   'custom:(uuid,encounterDatetime,voided,auditInfo,visit:(uuid,startDatetime,stopDatetime),location:(display),' +
-  `encounterProviders:(provider:(display)),${DIAGNOSIS_REP},` +
+  `${DIAGNOSIS_REP},` +
   'obs:(uuid,voided,display,concept:(uuid,display),value,groupMembers:(uuid,voided,concept:(uuid,display),value)))';
 
 /** Just enough to pick the summary of a stay, for "is there one?" checks. */
@@ -302,7 +303,7 @@ export async function fetchDischargeSummaryEncounter(
 
 /**
  * Everything the printed discharge summary needs, loaded in parallel. Only the summary encounter
- * is required; the visit, patient, allergies and doctor list fill in what they can.
+ * is required; the visit, patient, allergies and doctor's registry record fill in what they can.
  */
 export async function loadDischargeSummarySources(
   patientUuid: string,
@@ -316,8 +317,12 @@ export async function loadDischargeSummarySources(
   );
   if (!encounter) return null;
 
+  const doctorConcept = config.wardDischarge.fields.doctor.conceptUuid;
+  const doctorObs = encounter.obs?.find((o) => !o.voided && doctorConcept && o.concept?.uuid === doctorConcept);
+  const doctorNationalId = normaliseObsValue(doctorObs?.value, DISCHARGE_FIELD_KINDS.doctor);
+
   const optional = <T>(request: Promise<T>, fallback: T) => request.catch(() => fallback);
-  const [visit, patient, allergies, doctors, caseSummary] = await Promise.all([
+  const [visit, patient, allergies, doctor, caseSummary] = await Promise.all([
     encounter.visit?.uuid
       ? optional(
           openmrsFetch<SummaryVisit>(`${restBaseUrl}/visit/${encounter.visit.uuid}?v=${SUMMARY_VISIT_REP}`).then(
@@ -338,7 +343,9 @@ export async function loadDischargeSummarySources(
       ),
       null,
     ),
-    optional(fetchLicensedDoctors(config), [] as Array<LicensedDoctor>),
+    doctorNationalId && target.locationUuid
+      ? optional(fetchPractitionerByNationalId(doctorNationalId, target.locationUuid), null)
+      : null,
     // Vitals as the case summary reports them, for the discharge's own visit
     encounter.visit?.uuid && target.locationUuid
       ? optional(getVisitCaseSummary(patientUuid, target.locationUuid, encounter.visit.uuid), null)
@@ -350,7 +357,7 @@ export async function loadDischargeSummarySources(
     visit,
     patient,
     allergies,
-    doctorLabels: new Map(doctors.map((d) => [String(Number(d.value)), d.label])),
+    doctor,
     facility: {},
     caseSummaryVitals: caseSummary?.vitals ?? null,
   };
