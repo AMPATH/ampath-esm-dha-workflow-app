@@ -759,17 +759,6 @@ export const configSchema = {
         _description: 'REST order subtypes listed as procedures (e.g. "procedureorder")',
         _default: DISCHARGE_SUMMARY_DEFAULTS.procedureOrderSubtypes,
       },
-      doctorDesignationPattern: {
-        _type: Type.String,
-        _description: 'Regular expression; its first group is the designation in the licensed-provider label',
-        _default: DISCHARGE_SUMMARY_DEFAULTS.doctorDesignationPattern,
-      },
-      doctorRegistrationNumberPattern: {
-        _type: Type.String,
-        _description:
-          'Regular expression; its first group is the registration number (PUID) in the licensed-provider label',
-        _default: DISCHARGE_SUMMARY_DEFAULTS.doctorRegistrationNumberPattern,
-      },
       letterhead: {
         logoSrc: {
           _type: Type.String,

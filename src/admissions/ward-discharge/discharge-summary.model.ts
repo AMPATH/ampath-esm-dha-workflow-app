@@ -1,4 +1,5 @@
 import dayjs from 'dayjs';
+import { type Practitioner } from '../../shared/ui/health-worker/health-worker.resource';
 import { type LabComponent, orderLabComponents } from './lab-panel';
 import { type CaseSummaryVitals } from '../../case-summary/types/case-summary.types';
 import { type AdtConfig, type ConfigObject, type WardDischargeConfig } from '../../config-schema';
@@ -80,7 +81,6 @@ export interface SummaryEncounter {
   auditInfo?: { dateCreated?: string };
   visit?: { uuid: string; startDatetime?: string; stopDatetime?: string | null } | null;
   location?: { display?: string };
-  encounterProviders?: Array<{ provider?: { display?: string } }>;
   diagnoses?: Array<SummaryDiagnosis>;
   obs?: Array<SummaryObs>;
 }
@@ -129,8 +129,8 @@ export interface SummarySources {
   patient: SummaryPatient | null;
   /** null when the allergy list could not be loaded. */
   allergies: Array<SummaryAllergy> | null;
-  /** Licensed doctors' labels, by national ID. */
-  doctorLabels: Map<string, string>;
+  /** Registry record of the doctor chosen on the form; null when none was chosen or found. */
+  doctor: Practitioner | null;
   facility: { name?: string; code?: string; kephLevel?: string };
   /** The visit's vitals as the case summary (hie-saf) reports them; null when it could not be loaded. */
   caseSummaryVitals?: CaseSummaryVitals | null;
@@ -342,25 +342,26 @@ export function selectSummaryEncounter(
   return latestFirst.find((e) => !cutoff || !dayjs(e.encounterDatetime).isAfter(cutoff)) ?? null;
 }
 
-/** Splits a licensed-provider label into name, designation and registration number (PUID). */
-export function parseDoctorLabel(
-  label: string,
-  designationPattern: string,
-  registrationPattern: string,
+/**
+ * The doctor chosen on the discharge form, as the Health Worker Registry records them. Without a
+ * registry record only the saved national ID is known; without an ID it is blank. Never the
+ * encounter provider, who is whoever filled in the form.
+ */
+export function doctorDetails(
+  nationalId: string,
+  practitioner: Practitioner | null,
 ): { name: string; designation: string; registrationNumber: string } {
-  const capture = (pattern: string) => {
-    try {
-      return (pattern && new RegExp(pattern).exec(label)?.[1]?.trim()) || '';
-    } catch {
-      return '';
-    }
+  if (!nationalId) return { name: '', designation: '', registrationNumber: '' };
+  const { membership, professional_details: professional } = practitioner ?? {};
+  const designation = professional?.profession || membership?.specialty || professional?.specialty || '';
+  return {
+    name: membership?.full_name?.trim() || `National ID ${nationalId}`,
+    designation: designation
+      .trim()
+      .toLowerCase()
+      .replace(/\b\w/g, (ch) => ch.toUpperCase()),
+    registrationNumber: membership?.registration_id?.trim() ?? '',
   };
-  const designation = capture(designationPattern);
-  const registrationNumber = capture(registrationPattern);
-  // The name is everything before the first " - (" (or " (" when there is no dash).
-  const name = label.split(/\s+-\s+\(|\s+\(/)[0].trim();
-  const titleCase = designation.toLowerCase().replace(/\b\w/g, (ch) => ch.toUpperCase());
-  return { name, designation: titleCase, registrationNumber };
 }
 
 const byDatetime = (a: { encounterDatetime: string }, b: { encounterDatetime: string }) =>
@@ -372,7 +373,7 @@ const byDatetime = (a: { encounterDatetime: string }, b: { encounterDatetime: st
  * blank box (to fill in by hand) or "None recorded", never a guess.
  */
 export function buildDischargeSummaryModel(sources: SummarySources, config: SummaryConfig): DischargeSummaryModel {
-  const { encounter, visit, patient, allergies, doctorLabels, facility, caseSummaryVitals } = sources;
+  const { encounter, visit, patient, allergies, facility, caseSummaryVitals } = sources;
   const { wardDischarge, adt, concepts } = config;
   const { fields, summary } = wardDischarge;
 
@@ -396,10 +397,6 @@ export function buildDischargeSummaryModel(sources: SummarySources, config: Summ
       return fields[key].answers.find((a) => a.conceptUuid === coded.uuid)?.label ?? coded.display ?? '';
     }
     if (DISCHARGE_FIELD_KINDS[key] === 'date') return dayjs(dateOnly(value)).format(DATE);
-    if (DISCHARGE_FIELD_KINDS[key] === 'doctor') {
-      const id = String(Number(value));
-      return doctorLabels.get(id) ?? `National ID ${id}`;
-    }
     return String(value);
   };
 
@@ -528,12 +525,7 @@ export function buildDischargeSummaryModel(sources: SummarySources, config: Summ
 
   const person = patient?.person;
   const recordedAt = encounter.encounterDatetime;
-  const doctorLabel = answer('doctor') || encounter.encounterProviders?.[0]?.provider?.display || '';
-  const doctor = parseDoctorLabel(
-    doctorLabel,
-    summary.doctorDesignationPattern,
-    summary.doctorRegistrationNumberPattern,
-  );
+  const doctor = doctorDetails(answer('doctor'), sources.doctor);
   const doctorText = join([doctor.name, doctor.designation && `(${doctor.designation})`]);
   const nokRelationship = attribute(patient, summary.nextOfKinRelationshipAttributeTypeUuid);
 

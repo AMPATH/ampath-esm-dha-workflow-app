@@ -32,6 +32,26 @@ interface ProviderAttribute {
 const findAttribute = (attributes: ProviderAttribute[], name: string) =>
   attributes.find((a) => a.attributeType?.display?.trim().toLowerCase().includes(name.toLowerCase()))?.value;
 
+/** One Health Worker Registry record, or null when the registry has none. Throws when it reports an error. */
+async function searchPractitioner(
+  identifierType: 'National ID' | 'id',
+  identifierValue: string,
+  locationUuid: string,
+): Promise<Practitioner | null> {
+  const hieBaseUrl = await getHieBaseUrl();
+  const params = new URLSearchParams({ identifierType, identifierValue, locationUuid });
+  const res = await openmrsFetch(`${hieBaseUrl}/practitioner/search?${params.toString()}`);
+  const row = Array.isArray(res?.data) ? res.data[0] : res?.data;
+  // Registry failures arrive as HTTP 200 with { error, message: "<text>" }; a record is { message: {…} } or bare.
+  if (row?.error) throw new Error(String(row.message ?? row.error));
+  const record = row?.message ?? row;
+  if (record?.error) throw new Error(String(record.error));
+  return record ?? null;
+}
+
+export const fetchPractitionerByNationalId = (nationalId: string, locationUuid: string) =>
+  searchPractitioner('National ID', nationalId, locationUuid);
+
 /**
  * The logged-in health worker's registry record, looked up the same way as the HIE header banner:
  * provider attributes (National ID, else licence number) → {hieBaseUrl}/practitioner/search.
@@ -43,17 +63,9 @@ async function fetchPractitioner(providerUuid: string, locationUuid: string): Pr
   const licenceNumber = findAttribute(attributes, 'Licence Number');
   if (!nationalId && !licenceNumber) return null;
 
-  const hieBaseUrl = await getHieBaseUrl();
-  const params = new URLSearchParams(
-    nationalId
-      ? { identifierType: 'National ID', identifierValue: nationalId, locationUuid }
-      : { identifierType: 'id', identifierValue: licenceNumber, locationUuid },
-  );
-  const res = await openmrsFetch(`${hieBaseUrl}/practitioner/search?${params.toString()}`);
-  const data = res?.data;
-  const record = Array.isArray(data) ? (data[0]?.message ?? data[0]) : (data?.message ?? data);
-  if (record?.error) throw new Error(String(record.error));
-  return record ?? null;
+  return nationalId
+    ? fetchPractitionerByNationalId(nationalId, locationUuid)
+    : searchPractitioner('id', licenceNumber, locationUuid);
 }
 
 /**
