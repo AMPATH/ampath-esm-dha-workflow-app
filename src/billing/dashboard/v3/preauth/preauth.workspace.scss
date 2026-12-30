@@ -430,3 +430,69 @@
   border: 1px solid var(--cds-border-subtle-01, #e0e0e0);
   background: #ffffff;
 }
+
+/* Compact buttons in the form: no empty icon space on the right of text-only buttons */
+.form :global(.cds--btn--sm:not(.cds--btn--icon-only)) {
+  padding-inline-end: 0.75rem;
+  min-block-size: 2rem;
+}
+
+/* A required document still missing after Submit preauth was tried: outlined in red */
+.docRowError {
+  outline: 1px solid var(--cds-support-error, #da1e28);
+  outline-offset: -1px;
+  border-radius: 0.25rem;
+  background: var(--cds-notification-background-error, #fff1f1);
+  margin-block-end: 0.375rem;
+
+  &:hover {
+    background: var(--cds-notification-background-error, #fff1f1);
+  }
+}
+
+/* Skeletons while the form's data loads: same shapes as the rows and fields they stand in for */
+.skeletonRow {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 1rem;
+  border-bottom: 1px solid var(--cds-border-subtle, #e0e0e0);
+}
+
+.skeletonIcon {
+  inline-size: 2.25rem;
+  block-size: 2.25rem;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.skeletonText {
+  flex: 1;
+  min-inline-size: 0;
+
+  :global(.cds--skeleton__text) {
+    margin-block-end: 0.375rem;
+  }
+}
+
+.skeletonButton {
+  inline-size: 6.5rem;
+  block-size: 1.5rem;
+  flex-shrink: 0;
+}
+
+.skeletonField {
+  inline-size: 100%;
+  block-size: 2rem;
+}
+
+.fieldSkeleton {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  min-inline-size: 0;
+
+  :global(.cds--skeleton__text) {
+    margin: 0;
+  }
+}
